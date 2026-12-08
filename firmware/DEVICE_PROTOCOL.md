@@ -8,7 +8,7 @@
 4. Put `device_id` and the one-time token into the ESP32's private firmware configuration. Never commit either token to a public repository.
 5. ESP32 downloads the active schedule, stores it locally and synchronises its RTC using Sri Lanka local time (`Asia/Colombo`, UTC+05:30). Use the same weekday convention as JavaScript/Postgres: Sunday = 0, Monday = 1, … Saturday = 6. The device must keep reminder and slot logic working while temporarily offline.
 6. Before a scheduled dose, ESP32 activates the buzzer. At the planned time, the patient presses the hardware button. Firmware validates the due slot, commands the servo/driver to release the indexed compartment, and posts a `button_pressed` event.
-7. The app logs the button confirmation, not proof of swallowing. The app may notify the guardian.
+7. `button_pressed` records a request only. After a physical sensor confirms the compartment opened, firmware sends `compartment_opened` with `sensor_confirmed: true`; only this creates a medication log. It proves compartment access, not swallowing.
 8. Send a heartbeat at least once per minute while Wi-Fi is available; the app marks the device offline after five minutes without a recent heartbeat. Heartbeats report battery percentage, voltage and firmware version.
 
 ## API endpoint
@@ -75,7 +75,7 @@ Response contains active schedule rows, including schedule ID, slot number, time
 }
 ```
 
-Use a new unique event ID for each physical event. If the network request is retried, reuse the same event ID so the backend can deduplicate it. Send `button_pressed` after firmware has validated the current dose and accepted the user button action. If the mechanism has a separate confirmation that a compartment actually opened, send `compartment_opened` as an additional event.
+Use a new unique event ID for each physical event. If the network request is retried, reuse the same event ID so the backend can deduplicate it. Send `button_pressed` after local firmware validates the due dose and accepts the button action. This event is a request only. After a physical sensor confirms that the compartment actually opened, send `compartment_opened` with `payload.sensor_confirmed: true`. Only the latter creates a medication log.
 
 ## Event types
 
@@ -115,7 +115,7 @@ The actual battery, servo model, driver, buzzer, board revision and average curr
 - Manual emergency access and jam/fault handling
 - Maximum Wi-Fi retry duty cycle and telemetry interval
 
-The ESP32 must not unlock a slot merely because it receives a network command. It should make the local due-slot check against its locally stored schedule and protect against duplicate releases. A repeated HTTP request must reuse the same `event_id`; the backend deduplicates both the hardware event and the dose log.
+The ESP32 must not unlock a slot merely because it receives a network command. It must make the local due-slot check against its locally stored schedule and protect against duplicate releases across reboot. The backend additionally validates local Sri Lanka date/time, weekday, start/end date and slot mapping. A repeated HTTP request must reuse the same `event_id`; a unique database index prevents duplicate logs for the same schedule occurrence.
 
 
 ## Reminder timing and slot convention
@@ -123,3 +123,8 @@ The ESP32 must not unlock a slot merely because it receives a network command. I
 `medication_schedules.reminder_minutes` contains the configured lead times as minute values (default `[15, 5]`). Firmware should use these as local alarm offsets and sound the buzzer according to the final agreed alarm pattern. The current database convention is one weekday per schedule row, with a unique physical slot per weekly dose. The initial product layout assumes 7 days × 3 planned intake periods = 21 slots. One slot currently represents one medicine record/intake. Confirm the mechanical loading convention before programming live dispensing.
 
 **Required field:** Button event payloads must contain `scheduled_for` as a timezone-aware ISO-8601 timestamp. The backend uses it to reconcile scheduled reminders and missed-dose records.
+
+
+## Backend validation update (Edge Function version 6)
+
+The server rejects button/compartment events that are missing a stable event ID, have an invalid timezone-aware timestamp, use an unassigned slot, occur before the configured time, fall on an inactive weekday, fall outside the schedule date range, or arrive on a different Sri Lanka local calendar day. Only `compartment_opened` with `sensor_confirmed: true` creates a medication log. The database enforces one log per `(schedule_id, scheduled_for)`.
