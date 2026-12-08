@@ -17,9 +17,15 @@ This checklist separates the items already deployed from the external account se
 
 ## B. Supabase Dashboard actions
 
-### 1. Expose the Data API schema
+### 1. Data API access and table grants
 
-Open the Medimate project in Supabase Dashboard and check **Project Settings → API / Data API** (the exact menu label may change). Ensure the `public` schema is enabled/exposed to the Data API. SQL grants and RLS are already configured; schema exposure is a separate switch.
+- [x] The `public` schema is enabled in the Data API exposed schemas.
+- [x] All 16 public tables have RLS enabled.
+- [x] 15 public tables have SELECT/INSERT/UPDATE/DELETE grants for the `authenticated` role; their RLS policies scope access by user/guardian/doctor relationships.
+- [x] No public table has SELECT access for the `anon` role.
+- [x] `public.device_credentials` intentionally has no client-facing policies or table grants; device credentials are accessed only by privileged server-side code.
+
+Do not expose all 16 tables to anonymous users just to change the dashboard's table counter. Keep the app on authenticated access and retain the RLS policies. The browser uses the Supabase publishable key, not a service-role key.
 
 ### 2. Authentication URL configuration
 
@@ -40,7 +46,7 @@ The app already exposes Google sign-in and preserves the selected role through t
 
 1. Create a Google Cloud **Web application** OAuth client.
 2. Add the local site origin `http://localhost:5500` to Authorized JavaScript origins.
-3. Add the actual GitHub Pages origin after deployment (for example `https://medimateLK.github.io`).
+3. Add the actual GitHub Pages origin after deployment (`https://medimatelk.github.io`).
 4. Add this Authorized redirect URI:
 
    `https://ydoshqpfdcquryungybs.supabase.co/auth/v1/callback`
