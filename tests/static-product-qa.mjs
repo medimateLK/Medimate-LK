@@ -22,6 +22,7 @@ assert.ok(app.includes("if(state.role!=='guardian')return noData('Device control
 assert.ok(app.includes("async function provisionDevice(id)"), 'Device provisioning function exists');
 assert.ok(app.includes("action:'provision'") && app.includes('device_token'), 'Provisioning uses per-device token');
 assert.ok(app.includes('DEVICE_API_URL'), 'Provisioning shows HTTPS endpoint');
+assert.ok(app.includes("join('\\n')"), 'Copied ESP32 configuration uses real newlines between settings');
 assert.ok(app.includes('Set up / replace ESP32 key'), 'Guardian can set up or rotate an ESP32 key');
 assert.ok(app.includes('setInterval(()=>{if(document.visibilityState===\'visible\')refreshDeviceStatus(true);},30000)'), 'Device status polls every 30 seconds while visible');
 assert.ok(app.includes("Date.now()-seen>5*60*1000"), 'Device becomes offline after stale heartbeat');
