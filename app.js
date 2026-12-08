@@ -461,7 +461,7 @@ async function submitForm(form){
     if(state.demo){const id=form.dataset.id||`demo-patient-${Date.now()}`;const row={id,...v,created_by:'demo-user',link_code:form.dataset.id?state.patients.find(p=>p.id===id)?.link_code:'DEMO-'+Math.floor(Math.random()*9999)};state.patients=form.dataset.id?state.patients.map(p=>p.id===id?row:p):[...state.patients,row];closeModal();renderShell();toast('Demo patient saved.','success');return;}
     const patientPayload={...v,date_of_birth:v.date_of_birth||null};let result;if(form.dataset.id){result=await supabase.from('patient_profiles').update(patientPayload).eq('id',form.dataset.id).select().single();}else{result=await supabase.from('patient_profiles').insert({...patientPayload,created_by:state.user.id}).select().single();}
     if(result.error)throw result.error;
-    if(!form.dataset.id){const {error}=await supabase.from('guardian_patient_links').insert({guardian_user_id:state.user.id,patient_id:result.data.id,relationship:'Guardian'});if(error)throw error;}
+    if(!form.dataset.id){const {error}=await supabase.from('guardian_patient_links').insert({guardian_user_id:state.user.id,patient_id:result.data.id,relationship:'Guardian'});if(error){await supabase.from('patient_profiles').delete().eq('id',result.data.id);throw new Error('Patient profile could not be linked to this guardian. The incomplete record was removed. '+error.message);}}
     closeModal();await loadUserData();renderShell();toast('Patient details saved.','success');return;
   }
   if(kind==='save-medicine'){
@@ -505,7 +505,7 @@ async function submitForm(form){
   if(kind==='save-doctor-profile'){
     const payload={registration_number:v.registration_number.trim(),specialization:v.specialization.trim(),workplace:v.workplace.trim()};
     if(state.demo){state.doctorProfile={...state.doctorProfile,...payload,verification_status:'pending'};renderShell();toast('Demo professional details saved.','success');return;}
-    const {error}=await supabase.from('doctor_profiles').update(payload).eq('doctor_user_id',state.user.id);if(error)throw error;
+    const {data:savedDoctor,error}=await supabase.from('doctor_profiles').update(payload).eq('doctor_user_id',state.user.id).select().single();if(error)throw error;if(!savedDoctor)throw new Error('Professional details were not saved.');
     state.doctorProfile={...(state.doctorProfile||{}),...payload};renderShell();toast('Professional details submitted for review.','success');return;
   }
   if(kind==='save-profile'){
@@ -554,7 +554,7 @@ app.addEventListener('click',async e=>{
     if(action==='delete-medicine'){
       if(!confirm('Remove this medicine? Existing history records will be retained where possible.'))return;
       if(state.demo){state.medicines=state.medicines.filter(m=>m.id!==btn.dataset.id);state.schedules=state.schedules.filter(s=>s.medicine_id!==btn.dataset.id);renderShell();toast('Demo medicine removed.','success');return;}
-      const {error}=await supabase.from('medicines').update({is_active:false}).eq('id',btn.dataset.id);if(error)throw error;await loadUserData();renderShell();toast('Medicine deactivated.','success');
+      const {data:updatedMedicine,error}=await supabase.from('medicines').update({is_active:false}).eq('id',btn.dataset.id).select('id').single();if(error)throw error;if(!updatedMedicine)throw new Error('Medicine was not deactivated.');await loadUserData();renderShell();toast('Medicine deactivated.','success');
     }
     if(action==='copy-code'){await navigator.clipboard.writeText(btn.dataset.code);toast('Patient link code copied.','success');}
     if(action==='link-doctor'){await linkDoctor(btn.dataset.id);}
