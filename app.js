@@ -10,11 +10,21 @@ const $$ = (s, root=document) => [...root.querySelectorAll(s)];
 const app = $('#app');
 const state = {
   mode: 'signin', role: 'guardian', demo: false, user: null, profile: null,
-  menuOpen: false, page: 'dashboard', patients: [], medicines: [], schedules: [], devices: [],
+  menuOpen: false, page: 'dashboard', dataLoadErrors: [], patients: [] medicines: [], schedules: [], devices: [],
   slots: [], prescriptions: [], logs: [], messages: [], notifications: [],
   profiles: [], doctorProfile: null, notificationPreferences: null, selectedPatient: '', search: '',
   demoData: null
 };
+
+const THEME_KEY='medimate-theme';
+function themeButtonMarkup(){
+  const dark=document.documentElement.dataset.theme==='dark';
+  const label=dark?'Switch to light mode':'Switch to dark mode';
+  return '<button class="btn-icon theme-toggle" type="button" data-action="toggle-theme" aria-label="'+label+'" title="'+label+'"><span aria-hidden="true">'+(dark?'☀':'☾')+'</span></button>';
+}
+function applySavedTheme(){let theme='light';try{theme=localStorage.getItem(THEME_KEY)==='dark'?'dark':'light';}catch{}document.documentElement.dataset.theme=theme;document.querySelector('meta[name="theme-color"]')?.setAttribute('content',theme==='dark'?'#111d29':'#073b70');}
+function toggleTheme(){const theme=document.documentElement.dataset.theme==='dark'?'light':'dark';document.documentElement.dataset.theme=theme;try{localStorage.setItem(THEME_KEY,theme);}catch{}document.querySelector('meta[name="theme-color"]')?.setAttribute('content',theme==='dark'?'#111d29':'#073b70');document.querySelectorAll('.theme-toggle').forEach(button=>{const label=theme==='dark'?'Switch to light mode':'Switch to dark mode';button.innerHTML='<span aria-hidden="true">'+(theme==='dark'?'☀':'☾')+'</span>';button.setAttribute('aria-label',label);button.title=label;});}
+applySavedTheme();
 
 const roleMeta = {
   guardian: { label: 'Guardian', emoji: '🧑‍🍼', description: 'Manage care, medicines and reminders' },
@@ -120,7 +130,7 @@ function renderAuth(error='',notice='') {
       <div class="brand-foot">© ${new Date().getFullYear()} Medimate LK · Your Smart Medi Care Assistant</div>
     </section>
     <section class="auth-panel">
-      <div class="auth-card">
+      <div class="auth-card"><div class="auth-theme-row">${themeButtonMarkup()}</div>
         <div class="auth-heading"><div class="eyebrow">WELCOME TO MEDIMATE</div><h2>${state.mode==='signup'?'Create your account':'Sign in to continue'}</h2><p>Choose how you use Medimate. The same secure sign-in works across all account types.</p></div>
         <div class="role-grid">
           ${Object.entries(roleMeta).map(([key,r])=>`<button type="button" class="role-choice ${selected===key?'active':''}" data-action="select-role" data-role="${key}"><span class="role-emoji">${r.emoji}</span><strong>${r.label}</strong></button>`).join('')}
@@ -218,13 +228,13 @@ async function init() {
 async function queryTable(table, columns='*', configure=()=>{}) {
   let q=supabase.from(table).select(columns);q=configure(q);
   const {data,error}=await q;
-  if(error){console.warn(`${table}:`,error.message);return [];}
+  if(error){console.error('Medimate data load failed ['+table+']:',error);if(!state.dataLoadErrors.includes(table))state.dataLoadErrors.push(table);return [];}
   return data||[];
 }
 
 async function loadUserData() {
   if(state.demo) return;
-  const uid=state.user.id;
+  const uid=state.user.id;state.dataLoadErrors=[];
   try{
     state.patients=await queryTable('patient_profiles','*',q=>q.order('created_at',{ascending:false}));
     if(state.role==='patient') state.patients=state.patients.filter(p=>p.linked_user_id===uid);
@@ -271,14 +281,14 @@ function renderShell() {
     <section class="main-column">
       <header class="topbar">
         <div class="topbar-left"><button class="mobile-menu-button btn-icon" type="button" data-action="toggle-nav" aria-label="Open navigation">☰</button><img class="mobile-brand" src="assets/medimate-logo.png" alt="Medimate"><div class="page-context"><strong>${esc(current[2])}</strong><span>${role==='guardian'?'Care management workspace':role==='doctor'?'Clinical care workspace':'Your personal medicine space'}</span></div></div>
-        <div class="topbar-right">
+        <div class="topbar-right">${themeButtonMarkup()}
           ${state.demo?'<span class="demo-label">DEMO MODE</span>':''}
           <button class="btn-icon" type="button" title="Notifications" data-action="navigate" data-page="notifications">♢${state.notifications.some(n=>!n.is_read)?'<i style="display:block;width:6px;height:6px;background:#e34e5b;border-radius:50%;margin:-25px 0 0 20px"></i>':''}</button>
           <div class="profile-pill"><div class="avatar">${esc(initial)}</div><div class="user-copy"><strong>${esc(state.profile?.full_name||roleMeta[role].label)}</strong><span>${esc(roleMeta[role].label)}</span></div></div>
           <button class="btn-icon" type="button" title="Sign out" data-action="logout">↪</button>
         </div>
       </header>
-      <main class="content" id="page-content">${renderCurrentPage()}</main>
+      ${state.dataLoadErrors.length?`<div class="data-load-warning" role="status"><strong>Some saved information could not be loaded.</strong><span>Check these areas: ${state.dataLoadErrors.map(esc).join(", ")}. Refresh after checking account access.</span></div>`:""}<main class="content" id="page-content">${renderCurrentPage()}</main>
     </section>
   </div>`;
 }
@@ -528,6 +538,7 @@ async function linkDoctor(patientId){
 app.addEventListener('click',async e=>{
   const btn=e.target.closest('[data-action]');if(!btn)return;const action=btn.dataset.action;
   try{
+    if(action==='toggle-theme'){toggleTheme();return;}
     if(action==='toggle-nav'){state.menuOpen=!state.menuOpen;renderShell();return;}
     if(action==='close-nav'){state.menuOpen=false;renderShell();return;}
     if(action==='select-role'){state.role=btn.dataset.role;renderAuth();}
