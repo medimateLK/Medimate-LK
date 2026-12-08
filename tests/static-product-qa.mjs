@@ -35,7 +35,7 @@ assert.ok(app.includes('data-form="save-schedule"'), 'Schedule form exists');
 assert.ok(app.includes("if(kind==='save-schedule')"), 'Schedule save handler exists');
 assert.ok(app.includes("data-action=\"edit-schedule\""), 'Guardian can edit schedules');
 assert.ok(app.includes("data-action=\"toggle-schedule\""), 'Guardian can pause/reactivate schedules');
-assert.ok(app.includes("supabase.rpc('save_medication_schedule'") && app.includes('The selected dispenser slot is already assigned'), 'Slot reservation and conflict checks run atomically in the database');
+assert.ok(app.includes("supabase.rpc('save_medication_schedule'") && hardeningMigration.includes('The selected dispenser slot is already assigned'), 'Slot reservation and conflict checks run atomically in the database');
 assert.ok(hardeningMigration.includes('FOR UPDATE') && hardeningMigration.includes('The previous dispenser slot could not be released'), 'Schedule edits lock and release the previous physical slot transactionally');
 
 assert.ok(app.includes('async function compressImage(file)'), 'Image compression is asynchronous');
