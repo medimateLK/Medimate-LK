@@ -41,6 +41,8 @@ The schema, relationships, RLS policies, private storage policies and `medimate-
 
 ### Required dashboard check: Data API exposure
 
+The screenshot error seen during the initial QA was traced to a recursive `patient_profiles` RLS policy (`42P17`), not to missing Data API exposure. That RLS cycle has been corrected in the committed migration. **Do not disable RLS to hide a data-loading error.** Only change Data API schema exposure if a genuine schema-cache / API-exposure error is observed in current logs.
+
 New Supabase projects may not automatically expose tables through the Data API. In the Supabase Dashboard, open **Project Settings → API / Data API** (the exact label can vary), enable the `public` schema for the Data API, and verify the application tables are exposed. The database grants and RLS policies have already been added; API exposure is a separate setting.
 
 ### Authentication settings
@@ -167,6 +169,5 @@ This is a first-order estimate. Replace configured capacity and average current 
 - `supabase/migrations/202612090001_guard_duplicate_schedule_occurrences.sql` — one-dose-per-schedule-occurrence database guard
 - `supabase/migrations/202612090002_fix_patient_profile_rls_recursion_and_rollback.sql` — fixes recursive patient-profile RLS evaluation and permits safe cleanup when initial Guardian linking fails
 - `supabase/migrations/202612090003_restrict_dispenser_reads_to_guardians.sql` — limits dispenser, slot and hardware-event reads to the managing Guardian
-- `supabase/migrations/202612090002_restrict_dispenser_reads_to_guardians.sql` — restrict device, slot and event reads to linked Guardians
 - `supabase/GO_LIVE_CHECKLIST.md` — remaining dashboard/provider setup, hardware commissioning and admin tasks
 - `PROJECT_PLAN_SI.md` — client-facing project plan in Sinhala
