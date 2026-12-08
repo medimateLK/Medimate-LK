@@ -229,7 +229,7 @@ LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path TO ''
 SET row_security TO 'off'
-AS $
+AS $create_patient$
 DECLARE
   v_user_id uuid := auth.uid();
   v_patient public.patient_profiles%ROWTYPE;
@@ -264,7 +264,7 @@ BEGIN
 
   RETURN to_jsonb(v_patient);
 END;
-$;
+$create_patient$;
 
 -- Atomic schedule/physical-slot reservation; browser clients cannot write either table.
 CREATE OR REPLACE FUNCTION public.save_medication_schedule(
@@ -278,7 +278,7 @@ LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path TO ''
 SET row_security TO 'off'
-AS $
+AS $save_schedule$
 DECLARE
   v_user_id uuid := auth.uid();
   v_current public.medication_schedules%ROWTYPE;
@@ -400,7 +400,7 @@ BEGIN
 
   RETURN to_jsonb(v_saved);
 END;
-$;
+$save_schedule$;
 
 -- The deployed Edge Function emits device_sensor; the old CHECK rejected it.
 ALTER TABLE public.medication_logs
