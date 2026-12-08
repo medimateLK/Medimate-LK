@@ -269,10 +269,25 @@ async function init() {
 }
 
 async function queryTable(table, columns='*', configure=q=>q) {
-  let q=supabase.from(table).select(columns);q=configure(q);
-  const {data,error}=await q;
-  if(error){console.error('Medimate data load failed ['+table+']:',error);if(!state.dataLoadErrors.includes(table))state.dataLoadErrors.push(table);return [];}
-  return data||[];
+  try {
+    let query=supabase.from(table).select(columns);
+    if(typeof configure==='function'){
+      const configured=configure(query);
+      if(configured)query=configured;
+    }
+    const response=await query;
+    if(!response||typeof response!=='object'){
+      throw new Error('Supabase returned no response object.');
+    }
+    const {data,error}=response;
+    if(error)throw error;
+    if(data==null)return [];
+    return Array.isArray(data)?data:[data];
+  }catch(error){
+    console.error('Medimate data load failed ['+table+']:',error);
+    if(!state.dataLoadErrors.includes(table))state.dataLoadErrors.push(table);
+    return [];
+  }
 }
 
 async function loadUserData() {
@@ -298,8 +313,14 @@ async function loadUserData() {
     state.notificationPreferences=(await queryTable('notification_preferences','*',q=>q.eq('user_id',uid)))[0]||null;
     state.medicines=await Promise.all(state.medicines.map(async m=>{
       if(!m.image_path)return m;
-      const {data}=await supabase.storage.from(MEDIMATE_CONFIG.STORAGE_BUCKET).createSignedUrl(m.image_path,300);
-      return {...m,image_url:data?.signedUrl||null};
+      try {
+        const result=await supabase.storage.from(MEDIMATE_CONFIG.STORAGE_BUCKET).createSignedUrl(m.image_path,300);
+        if(result?.error)console.warn('Medicine image URL could not be refreshed:',result.error.message);
+        return {...m,image_url:result?.data?.signedUrl||null};
+      } catch(error) {
+        console.warn('Medicine image URL could not be refreshed:',error);
+        return {...m,image_url:null};
+      }
     }));
     const devIds=state.devices.map(d=>d.id);
     state.slots=devIds.length?await queryTable('device_slots','*',q=>q.in('device_id',devIds).order('slot_number')):[];
@@ -342,7 +363,16 @@ function renderShell() {
 function head(title,description,action='') { return `<div class="page-head"><div><h1>${title}</h1><p>${description}</p></div>${action?`<div class="page-actions">${action}</div>`:''}</div>`; }
 function pageTitle() { const v=(navMap[state.role]||[]).find(x=>x[0]===state.page);return v?.[2]||'Dashboard'; }
 function renderCurrentPage() {
-  if(state.role==='doctor' && state.profile?.account_status==='pending') return renderDoctorPending();
+  if(state.role==='doctor' && state.profile?.account_status==='pending'){
+    switch(state.page){
+      case 'dashboard':return renderDoctorPending();
+      case 'settings':return renderSettings();
+      case 'patients':return renderDoctorVerificationRequired('Connected patients');
+      case 'prescriptions':return renderDoctorVerificationRequired('Prescriptions');
+      case 'messages':return renderDoctorVerificationRequired('Messages');
+      default:return renderDoctorPending();
+    }
+  }
   switch(state.page){
     case 'dashboard':return state.role==='doctor'?renderDoctorDashboard():state.role==='patient'?renderPatientDashboard():renderGuardianDashboard();
     case 'patients':return state.role==='doctor'?renderDoctorPatients():renderPatients();
@@ -357,7 +387,34 @@ function renderCurrentPage() {
     default:return renderGuardianDashboard();
   }
 }
-function renderDoctorPending(){const d=state.doctorProfile||{};return `${head('Doctor account review','Complete your professional details. Patient records become available after verification.')}<div class="card"><div style="font-size:40px">🩺</div><h3 style="color:var(--navy)">Verification pending</h3><p style="font-size:12px;color:var(--muted);line-height:1.7">For patient privacy, doctor accounts need verification before accessing linked patient information. Submit your professional registration details for Medimate administrator review.</p><div class="tag">Role: Doctor · Status: Pending</div><form data-form="save-doctor-profile" class="form-grid" style="margin-top:18px"><div class="field full"><label>Medical registration number</label><input name="registration_number" value="${esc(d.registration_number||'')}" placeholder="SLMC / professional registration number" required></div><div class="field"><label>Specialisation</label><input name="specialization" value="${esc(d.specialization||'')}" placeholder="General Physician"></div><div class="field"><label>Hospital / workplace</label><input name="workplace" value="${esc(d.workplace||'')}" placeholder="Hospital / clinic"></div><div class="form-actions field full"><button class="btn btn-primary">Save professional details</button></div></form></div>`;}
+function renderDoctorPending(){
+  const d=state.doctorProfile||{};
+  const detailsSaved=Boolean(String(d.registration_number||'').trim()&&String(d.specialization||'').trim()&&String(d.workplace||'').trim());
+  return `${head('Doctor account review','Submit and maintain your professional registration details.')}
+  <div class="card">
+    <div style="font-size:40px">🩺</div>
+    <h3 style="color:var(--navy)">${detailsSaved?'Professional details received':'Complete your professional details'}</h3>
+    <p style="font-size:12px;color:var(--muted);line-height:1.7">${detailsSaved?'Your professional details are saved. Your account is waiting for Medimate administrator verification.':'Enter your professional registration information and save it for Medimate administrator review.'} Patient records remain protected until verification is complete.</p>
+    <div class="tag">Doctor account · ${esc(d.verification_status||'pending').replaceAll('_',' ')}</div>
+    ${detailsSaved?'<div class="alert alert-success" style="margin-top:14px">Your registration details are saved in your account. You do not need to enter them again.</div>':''}
+    <form data-form="save-doctor-profile" class="form-grid" style="margin-top:18px">
+      <div class="field full"><label>Medical registration number *</label><input name="registration_number" value="${esc(d.registration_number||'')}" placeholder="SLMC / professional registration number" required></div>
+      <div class="field"><label>Specialisation *</label><input name="specialization" value="${esc(d.specialization||'')}" placeholder="General Physician" required></div>
+      <div class="field"><label>Hospital / workplace *</label><input name="workplace" value="${esc(d.workplace||'')}" placeholder="Hospital / clinic" required></div>
+      <div class="form-actions field full"><button class="btn btn-primary">${detailsSaved?'Update professional details':'Save professional details'}</button></div>
+    </form>
+  </div>`;
+}
+function renderDoctorVerificationRequired(section){
+  return `${head(section,'This clinical section is protected until your professional account is verified.')}
+  <div class="card">
+    <div style="font-size:36px">🔒</div>
+    <h3 style="color:var(--navy)">Administrator verification required</h3>
+    <p style="color:var(--muted);font-size:13px;line-height:1.7">Your doctor account is registered, but patient-linked information is not available yet. This protects patient privacy. Your professional details are saved and awaiting review.</p>
+    <div class="tag">Verification status: ${esc(state.doctorProfile?.verification_status||'pending')}</div>
+    <div class="page-actions" style="margin-top:16px"><button class="btn btn-primary" data-action="navigate" data-page="dashboard">View account status</button><button class="btn btn-outline" data-action="navigate" data-page="settings">Open profile settings</button></div>
+  </div>`;
+}
 
 function renderGuardianDashboard(){
   const patient=activePatient();const id=patient?.id;const meds=state.medicines.filter(m=>m.patient_id===id&&m.is_active);const schedules=todaySchedules(id);const device=state.devices.find(d=>d.patient_id===id);
@@ -688,10 +745,22 @@ async function submitForm(form){
     const {data:savedMessage,error}=await supabase.from('messages').insert(payload).select().single();if(error)throw error;if(!savedMessage)throw new Error('Message was not saved.');await loadUserData();renderShell();toast('Message sent.','success');return;
   }
   if(kind==='save-doctor-profile'){
-    const payload={registration_number:v.registration_number.trim(),specialization:v.specialization.trim(),workplace:v.workplace.trim()};
-    if(state.demo){state.doctorProfile={...state.doctorProfile,...payload,verification_status:'pending'};renderShell();toast('Demo professional details saved.','success');return;}
-    const {data:savedDoctor,error}=await supabase.from('doctor_profiles').update(payload).eq('doctor_user_id',state.user.id).select().single();if(error)throw error;if(!savedDoctor)throw new Error('Professional details were not saved.');
-    state.doctorProfile={...(state.doctorProfile||{}),...payload};renderShell();toast('Professional details submitted for review.','success');return;
+    const payload={
+      doctor_user_id:state.user.id,
+      registration_number:String(v.registration_number||'').trim(),
+      specialization:String(v.specialization||'').trim(),
+      workplace:String(v.workplace||'').trim(),
+      verification_status:'pending'
+    };
+    if(!payload.registration_number||!payload.specialization||!payload.workplace)throw new Error('Complete all three professional fields before saving.');
+    if(state.demo){state.doctorProfile={...state.doctorProfile,...payload};renderShell();toast('Demo professional details saved.','success');return;}
+    const {data:savedDoctor,error}=await supabase.from('doctor_profiles').upsert(payload,{onConflict:'doctor_user_id'}).select().single();
+    if(error)throw error;
+    if(!savedDoctor)throw new Error('Professional details were not saved. No database record was returned.');
+    state.doctorProfile=savedDoctor;
+    renderShell();
+    toast('Professional details saved. Administrator verification is still pending.','success');
+    return;
   }
   if(kind==='save-profile'){
     const payload={full_name:v.full_name,phone:v.phone};if(state.demo){state.profile={...state.profile,...payload};renderShell();toast('Demo profile updated.','success');return;}
