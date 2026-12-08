@@ -92,14 +92,14 @@ The portal is a local setup page served by the ESP32. It is not hosted by the Me
 
 After the ESP32 connects and its first schedule request succeeds:
 
-- the Edge Function sets the database device status to `online`;
-- `last_seen_at` and `last_sync_at` are updated;
+- the Edge Function sets the database device status to `online` and updates `last_seen_at`;
+- `last_sync_at` is updated only after production firmware sends `schedule_synced`, which must happen after the device validates and stores the new schedule locally. The connection-test sketch does not send this event because it does not persist a schedule;
 - the Guardian Device card shows **Online**, the last heartbeat/sync, firmware version and battery telemetry where available;
 - the page refreshes device status every 30 seconds while it is open. A manual **Refresh now** action is also available.
 
 The app considers the device offline when there has been no valid `last_seen_at` in the previous five minutes. A recent connection does not mean the motor, RTC, battery gauge or sensors have been commissioned. A fresh device with no heartbeat yet stays Offline.
 
-The connection-test sketch sends a heartbeat every 60 seconds and requests the schedule at boot and approximately every five minutes. It prints schedule entries for commissioning but does not cache them for offline dispensing. It reports Wi-Fi signal strength and firmware version. It does not report battery percentage or voltage because no battery-monitor hardware/calibration has been specified yet; those fields correctly remain blank rather than showing invented values.
+The connection-test sketch sends a heartbeat every 60 seconds and requests the schedule at boot and approximately every five minutes. It prints schedule entries for commissioning but does not cache them for offline dispensing or send `schedule_synced`. Production firmware must send `schedule_synced` only after it has validated and safely committed the new local schedule. It reports Wi-Fi signal strength and firmware version. It does not report battery percentage or voltage because no battery-monitor hardware/calibration has been specified yet; those fields correctly remain blank rather than showing invented values.
 
 ## 6. API reference
 
