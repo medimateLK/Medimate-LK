@@ -269,7 +269,7 @@ $create_patient$;
 -- Atomic schedule/physical-slot reservation; browser clients cannot write either table.
 CREATE OR REPLACE FUNCTION public.save_medication_schedule(
   p_schedule_id uuid, p_patient_id uuid, p_medicine_id uuid, p_device_id uuid,
-  p_slot_number smallint, p_days_of_week smallint[], p_scheduled_time time,
+  p_slot_number integer, p_days_of_week smallint[], p_scheduled_time time,
   p_dose_amount numeric, p_dose_unit text, p_reminder_minutes integer[],
   p_start_date date, p_end_date date, p_is_active boolean
 )
@@ -526,7 +526,7 @@ GRANT EXECUTE ON FUNCTION public.complete_social_role(text) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.link_patient_with_code(text) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.link_doctor_by_email(uuid, text) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.create_patient_with_guardian(text, date, text, text, text, text, text, text, text) TO authenticated;
-GRANT EXECUTE ON FUNCTION public.save_medication_schedule(uuid, uuid, uuid, uuid, smallint, smallint[], time, numeric, text, integer[], date, date, boolean) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.save_medication_schedule(uuid, uuid, uuid, uuid, integer, smallint[], time, numeric, text, integer[], date, date, boolean) TO authenticated;
 
 -- Future objects are secure by default; server role remains privileged.
 ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public
