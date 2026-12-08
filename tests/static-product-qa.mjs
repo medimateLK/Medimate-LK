@@ -66,7 +66,7 @@ assert.doesNotMatch(firmware, /\.setInsecure\s*\(/, 'ESP32 never disables HTTPS 
 assert.ok(firmware.includes('"get_schedule"') && firmware.includes('"heartbeat"'), 'ESP32 downloads schedules and sends heartbeat');
 assert.ok(guide.toLowerCase().includes('device token'), 'Setup guide explains the one-time device token');
 assert.ok(guide.includes('functions/v1/medimate-device'), 'Setup guide documents deployed endpoint');
-assert.ok(guide.includes('does **not** drive a motor/servo'), 'Guide marks firmware as connection-test only');
+assert.ok(guide.includes('does **not** drive a servo'), 'Guide marks firmware as connection-test only');
 assert.ok(protocol.includes('scheduled_for'), 'Protocol documents mandatory dose event timestamp');
 
 console.log('Medimate static product QA passed: role permissions, schedules, slot reservation, image optimization, auth recovery, browser navigation, device onboarding, HTTPS and setup documentation.');
