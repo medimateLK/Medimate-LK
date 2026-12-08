@@ -69,6 +69,10 @@ assert.ok(hardeningMigration.includes('enforce_schedule_patient_integrity') && h
 assert.ok(hardeningMigration.includes("'device_sensor'::text") && hardeningMigration.includes("DROP POLICY IF EXISTS logs_insert_guardian"), 'Sensor confirmation is accepted and clients cannot forge dose logs');
 assert.ok(hardeningMigration.includes('DROP POLICY IF EXISTS doctor_patient_insert') && hardeningMigration.includes('GRANT EXECUTE ON FUNCTION public.link_doctor_by_email'), 'Doctor links are created only through the verified-doctor RPC');
 assert.ok(hardeningMigration.includes('REVOKE ALL PRIVILEGES ON ALL TABLES IN SCHEMA public FROM anon, authenticated'), 'Browser database privileges follow least privilege');
+assert.ok(app.includes("supabase.rpc('create_patient_with_guardian'") && hardeningMigration.includes('CREATE OR REPLACE FUNCTION public.create_patient_with_guardian'), 'Patient creation and Guardian linking are atomic');
+assert.ok(app.includes("supabase.rpc('save_medication_schedule'") && hardeningMigration.includes('CREATE OR REPLACE FUNCTION public.save_medication_schedule'), 'Schedule and dispenser-slot changes are atomic');
+assert.ok(!app.includes("supabase.from('medication_schedules').insert") && !app.includes("supabase.from('medication_schedules').update") && !app.includes("supabase.from('device_slots').update"), 'Browser cannot partially write schedule/slot mappings');
+assert.ok(!app.includes("supabase.from('guardian_patient_links').insert") && !app.includes("supabase.from('patient_profiles').insert"), 'Patient profile and Guardian link are created only through the validated RPC');
 assert.ok(!app.includes('Check Supabase Data API exposure and RLS settings.'), 'Unexpected data-load failures do not show the misleading generic Data API message');
 assert.ok(rlsMigration.includes('app_private.can_access_patient(id)'), 'Patient profile visibility uses the server-side relationship helper');
 assert.ok(rlsMigration.includes('guardian_user_id = (select auth.uid())'), 'Guardian relationship rows are isolated to their owner');
