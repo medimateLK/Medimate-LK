@@ -10,7 +10,7 @@ const $$ = (s, root=document) => [...root.querySelectorAll(s)];
 const app = $('#app');
 const state = {
   mode: 'signin', role: 'guardian', demo: false, user: null, profile: null,
-  page: 'dashboard', patients: [], medicines: [], schedules: [], devices: [],
+  menuOpen: false, page: 'dashboard', patients: [], medicines: [], schedules: [], devices: [],
   slots: [], prescriptions: [], logs: [], messages: [], notifications: [],
   profiles: [], doctorProfile: null, notificationPreferences: null, selectedPatient: '', search: '',
   demoData: null
@@ -256,19 +256,21 @@ async function loadUserData() {
 
 function renderShell() {
   const role=state.role;const nav=navMap[role]||navMap.guardian;
+  if(!nav.some(n=>n[0]===state.page)) state.page='dashboard';
   const current=nav.find(n=>n[0]===state.page)||nav[0];
   const initial=(state.profile?.full_name||state.user?.email||'M')[0].toUpperCase();
   app.innerHTML=`
-  <div class="app-shell">
+  <div class="app-shell ${state.menuOpen?'menu-open':''}">
+    <button class="nav-scrim" type="button" data-action="close-nav" aria-label="Close navigation"></button>
     <aside class="sidebar">
-      <div class="sidebar-brand"><img src="assets/medimate-logo.png" alt="Medimate"></div>
+      <div class="sidebar-brand"><img src="assets/medimate-logo.png" alt="Medimate"><button class="sidebar-close btn-icon" type="button" data-action="close-nav" aria-label="Close navigation">×</button></div>
       <div class="side-caption">${esc(roleMeta[role]?.label||role)} workspace</div>
       <nav class="nav-list">${nav.map(([id,icon,label])=>`<button class="nav-item ${state.page===id?'active':''}" data-action="navigate" data-page="${id}"><span class="nav-ico">${icon}</span><span>${label}</span></button>`).join('')}</nav>
       <div class="sidebar-bottom"><div class="sidebar-note"><strong>♡ Your smart Medi Care Assistant</strong>Small reminders. Better routines. More connected care.</div></div>
     </aside>
     <section class="main-column">
       <header class="topbar">
-        <div class="topbar-left"><img class="mobile-brand" src="assets/medimate-logo.png" alt="Medimate"><div class="page-context"><strong>${esc(current[2])}</strong><span>${role==='guardian'?'Care management workspace':role==='doctor'?'Clinical care workspace':'Your personal medicine space'}</span></div></div>
+        <div class="topbar-left"><button class="mobile-menu-button btn-icon" type="button" data-action="toggle-nav" aria-label="Open navigation">☰</button><img class="mobile-brand" src="assets/medimate-logo.png" alt="Medimate"><div class="page-context"><strong>${esc(current[2])}</strong><span>${role==='guardian'?'Care management workspace':role==='doctor'?'Clinical care workspace':'Your personal medicine space'}</span></div></div>
         <div class="topbar-right">
           ${state.demo?'<span class="demo-label">DEMO MODE</span>':''}
           <button class="btn-icon" type="button" title="Notifications" data-action="navigate" data-page="notifications">♢${state.notifications.some(n=>!n.is_read)?'<i style="display:block;width:6px;height:6px;background:#e34e5b;border-radius:50%;margin:-25px 0 0 20px"></i>':''}</button>
@@ -354,6 +356,7 @@ function patientCard(p,doctor=false){const medCount=state.medicines.filter(m=>m.
 
 function patientOptions(selected=''){return state.patients.map(p=>`<option value="${esc(p.id)}" ${p.id===selected?'selected':''}>${esc(p.full_name)}</option>`).join('');}
 function renderPatients(){
+  if(state.role!=='guardian') return noData('Patient profiles are managed by guardians','This account has read-only access to its own linked patient profile.','♙');
   const add=`<button class="btn btn-primary btn-small" data-action="open-modal" data-modal="patient">＋ Add patient</button>`;
   return `${head('My patients','Create and manage the people whose medicine routines you support.',add)}
   ${state.patients.length?`<div class="grid grid-2">${state.patients.map(p=>`${patientCard(p)}<div class="card" style="margin-top:-8px;border-top:0;border-radius:0 0 15px 15px"><div class="card-head"><div><h3>Patient link code</h3><p>Share this one-time code with the patient</p></div><button class="btn btn-outline btn-small" data-action="copy-code" data-code="${esc(p.link_code||'')}" ${p.link_code?'':'disabled'}>Copy</button></div><div class="code-display">${esc(p.link_code||'Already linked')}</div><div class="form-actions" style="justify-content:flex-start"><button class="btn btn-outline btn-small" data-action="edit-patient" data-id="${esc(p.id)}">Edit details</button><button class="btn btn-secondary btn-small" data-action="link-doctor" data-id="${esc(p.id)}">＋ Connect doctor</button></div></div>`).join('')}</div>`:noData('No patient profiles yet','Add your first patient. You can then add medicines, assign a device and build a medicine schedule.','♙')}
@@ -525,13 +528,15 @@ async function linkDoctor(patientId){
 app.addEventListener('click',async e=>{
   const btn=e.target.closest('[data-action]');if(!btn)return;const action=btn.dataset.action;
   try{
+    if(action==='toggle-nav'){state.menuOpen=!state.menuOpen;renderShell();return;}
+    if(action==='close-nav'){state.menuOpen=false;renderShell();return;}
     if(action==='select-role'){state.role=btn.dataset.role;renderAuth();}
     if(action==='toggle-auth'){state.mode=state.mode==='signup'?'signin':'signup';renderAuth();}
     if(action==='demo'){setDemo(state.role);}
     if(action==='google-signin'){await handleGoogle();}
-    if(action==='navigate'){state.page=btn.dataset.page;renderShell();}
+    if(action==='navigate'){state.menuOpen=false;state.page=btn.dataset.page;renderShell();}
     if(action==='logout'){if(!state.demo)await supabase.auth.signOut();Object.assign(state,{mode:'signin',role:'guardian',demo:false,user:null,profile:null,page:'dashboard',patients:[],medicines:[],schedules:[],devices:[],prescriptions:[],logs:[],messages:[],notifications:[],profiles:[],doctorProfile:null,notificationPreferences:null,selectedPatient:'',demoData:null});renderAuth();}
-    if(action==='open-modal'){if(btn.dataset.patient)state.selectedPatient=btn.dataset.patient;renderModal(btn.dataset.modal);}
+    if(action==='open-modal'){if(btn.dataset.modal==='patient'&&state.role!=='guardian')throw new Error('Only a guardian can create or manage patient profiles.');if(btn.dataset.patient)state.selectedPatient=btn.dataset.patient;renderModal(btn.dataset.modal);}
     if(action==='close-modal'){closeModal();}
     if(action==='edit-patient'){renderModal('patient',btn.dataset.id);}
     if(action==='edit-medicine'){renderModal('medicine',btn.dataset.id);}
