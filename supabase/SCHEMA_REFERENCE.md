@@ -44,7 +44,7 @@ The schema was applied to the connected Supabase project. All listed public tabl
 
 ## Device Edge Function
 
-Function: `medimate-device` (deployed, ACTIVE version 6; JWT gateway verification disabled because the function performs its own per-action authentication).
+Function: `medimate-device` (deployed, ACTIVE version 7; JWT gateway verification disabled because the function performs its own per-action authentication).
 
 Actions:
 
