@@ -207,3 +207,171 @@ td{color:#36566e}tr:last-child td{border-bottom:0}
 @media(prefers-reduced-motion:reduce){
   .sidebar,.nav-scrim{transition:none}
 }
+
+
+/* Medimate LK — unified readable controls, accessible text sizing and theme system */
+:root{
+  color-scheme:light;
+  --btn-primary-start:#073b70;
+  --btn-primary-end:#087c9d;
+}
+.btn{font-size:14px;min-height:46px;border-radius:12px;padding:12px 17px;letter-spacing:.005em}
+.btn-small{font-size:12px;min-height:40px;padding:9px 13px;border-radius:10px}
+.btn-icon{width:42px;height:42px;min-height:42px;display:inline-flex;align-items:center;justify-content:center;font-size:18px}
+.btn-primary{background:linear-gradient(105deg,var(--btn-primary-start),var(--btn-primary-end));color:#fff}
+.btn-secondary{background:#e3f6f5;color:#075e69;border:1px solid #b9e6e4}
+.btn-outline{background:#fff;color:#073b70;border:1px solid #bdd0df}
+.btn-danger{background:#fff0f1;color:#a62736;border:1px solid #f1c5ca}
+.btn:focus-visible,.btn-icon:focus-visible,.nav-item:focus-visible,.role-choice:focus-visible{outline:3px solid #16aeb8;outline-offset:3px}
+.field label{font-size:13px}
+.field small{font-size:12px;line-height:1.45}
+.field input,.field select,.field textarea{font-size:15px;min-height:48px}
+.page-head h1{font-size:clamp(23px,2.3vw,30px)}
+.page-head p{font-size:13px;line-height:1.55}
+.card-head h3,.section-title h2{font-size:15px}
+.card-head p,.metric-label,.metric-note,.list-row small,.notice-copy p,.patient-card p{font-size:12px;line-height:1.5}
+.list-row strong,.patient-card h3{font-size:13px}
+.status{font-size:11px;padding:6px 10px}
+.tag{font-size:11px;padding:6px 9px}
+th{font-size:11px}
+td{font-size:12px}
+.table-wrap{border-color:var(--line)}
+.theme-toggle{flex:0 0 42px;font-size:20px;font-weight:800}
+.auth-theme-row{display:flex;justify-content:flex-end;margin:-8px -8px 4px}
+.data-load-warning{margin:14px clamp(13px,2.6vw,34px) 0;padding:13px 15px;border:1px solid #e3b766;background:#fff8e9;color:#704b10;border-radius:12px;display:grid;gap:4px;font-size:12px;line-height:1.5}
+.data-load-warning strong{font-size:13px}
+.data-load-warning span{font-size:12px}
+@media(max-width:760px){
+  .btn{font-size:13px;min-height:44px;padding:11px 14px}
+  .btn-small{font-size:12px;min-height:40px;padding:9px 12px}
+  .field label{font-size:13px}
+  .page-head p{font-size:12px}
+  .card-head p,.metric-label,.metric-note,.list-row small,.notice-copy p,.patient-card p{font-size:12px}
+  .data-load-warning{margin:10px 12px 0}
+}
+
+/* User-selectable dark theme; applies to Guardian, Patient, Doctor and authentication. */
+html[data-theme="dark"]{
+  color-scheme:dark;
+  --navy:#a8d3ff;
+  --navy-2:#8fc4f1;
+  --teal:#37c5cb;
+  --teal-dark:#61d9df;
+  --ink:#e6eef7;
+  --muted:#b0c0cf;
+  --line:#34495d;
+  --bg:#101a25;
+  --white:#1b2b3a;
+  --green:#4bc49a;
+  --amber:#edbd62;
+  --red:#ff7c87;
+  --blue:#78b4f5;
+  --shadow:0 14px 36px rgba(0,0,0,.25);
+  --btn-primary-start:#125889;
+  --btn-primary-end:#087e86;
+}
+html[data-theme="dark"] body,
+html[data-theme="dark"] .app-root,
+html[data-theme="dark"] .app-shell,
+html[data-theme="dark"] .main-column,
+html[data-theme="dark"] .content{background:#101a25;color:var(--ink)}
+html[data-theme="dark"] .auth-wrap{background:#101a25}
+html[data-theme="dark"] .auth-panel{background:linear-gradient(135deg,#122333,#142637 55%,#132b34)}
+html[data-theme="dark"] .auth-card,
+html[data-theme="dark"] .card,
+html[data-theme="dark"] .modal,
+html[data-theme="dark"] .profile-pill{
+  background:#1b2b3a;border-color:#34495d;color:var(--ink);box-shadow:var(--shadow)
+}
+html[data-theme="dark"] .auth-heading h2,
+html[data-theme="dark"] .page-head h1,
+html[data-theme="dark"] .card-head h3,
+html[data-theme="dark"] .section-title h2,
+html[data-theme="dark"] .patient-card h3,
+html[data-theme="dark"] .modal-head h3,
+html[data-theme="dark"] .profile-pill strong,
+html[data-theme="dark"] .page-context strong{color:#c9e4ff}
+html[data-theme="dark"] .auth-heading p,
+html[data-theme="dark"] .page-head p,
+html[data-theme="dark"] .card-head p,
+html[data-theme="dark"] .metric-label,
+html[data-theme="dark"] .metric-note,
+html[data-theme="dark"] .patient-card p,
+html[data-theme="dark"] .profile-pill span,
+html[data-theme="dark"] .page-context span{color:#b0c0cf}
+html[data-theme="dark"] .role-choice{background:#192a39;border-color:#405568;color:#c0d1df}
+html[data-theme="dark"] .role-choice strong{color:#e5eff9}
+html[data-theme="dark"] .role-choice.active{background:#173f49;border-color:#37c5cb;color:#e8ffff}
+html[data-theme="dark"] .field label{color:#c2d5e5}
+html[data-theme="dark"] .field input,
+html[data-theme="dark"] .field select,
+html[data-theme="dark"] .field textarea,
+html[data-theme="dark"] .message-form input{
+  background:#122231;border-color:#42586b;color:#ecf4fc
+}
+html[data-theme="dark"] .field input::placeholder,
+html[data-theme="dark"] .field textarea::placeholder,
+html[data-theme="dark"] .message-form input::placeholder{color:#91a5b8}
+html[data-theme="dark"] .field input:focus,
+html[data-theme="dark"] .field select:focus,
+html[data-theme="dark"] .field textarea:focus{border-color:#41c3cb;box-shadow:0 0 0 3px rgba(65,195,203,.16)}
+html[data-theme="dark"] .topbar{background:rgba(19,34,48,.96);border-bottom-color:#34495d}
+html[data-theme="dark"] .topbar .btn-icon,
+html[data-theme="dark"] .theme-toggle{background:#1c3041;color:#d9edff;border-color:#425a70}
+html[data-theme="dark"] .banner{background:linear-gradient(110deg,#17364a,#174b58 60%,#16535b);border-color:#2a5d68}
+html[data-theme="dark"] .banner h2{color:#e4f5ff}
+html[data-theme="dark"] .banner p{color:#c1d8e6}
+html[data-theme="dark"] .list-row,
+html[data-theme="dark"] .table-wrap,
+html[data-theme="dark"] table,
+html[data-theme="dark"] .empty,
+html[data-theme="dark"] .message,
+html[data-theme="dark"] .search-box{
+  background:#182a39;border-color:#34495d;color:#e7f0f8
+}
+html[data-theme="dark"] .list-row strong,
+html[data-theme="dark"] .notice-copy strong,
+html[data-theme="dark"] .empty strong,
+html[data-theme="dark"] td{color:#dceafa}
+html[data-theme="dark"] th{background:#203548;color:#b9d4e9;border-color:#34495d}
+html[data-theme="dark"] td{border-color:#34495d}
+html[data-theme="dark"] .list-row small,
+html[data-theme="dark"] .notice-copy p,
+html[data-theme="dark"] .notice-copy small,
+html[data-theme="dark"] .empty p{color:#aebfd0}
+html[data-theme="dark"] .btn-outline{background:#1a3041;color:#dcedfb;border-color:#4a6378}
+html[data-theme="dark"] .btn-secondary{background:#17424c;color:#c4f7f4;border-color:#28636b}
+html[data-theme="dark"] .btn-ghost{color:#c1d0df}
+html[data-theme="dark"] .btn-danger{background:#512c37;color:#ffd7dc;border-color:#78404a}
+html[data-theme="dark"] .tag{background:#263b4d;color:#c4d9e8}
+html[data-theme="dark"] .status{background:#174b40;color:#baf3df}
+html[data-theme="dark"] .status.pending{background:#55411f;color:#ffe0a0}
+html[data-theme="dark"] .status.missed,
+html[data-theme="dark"] .status.offline{background:#542c37;color:#ffd2d8}
+html[data-theme="dark"] .status.neutral{background:#2a3b4a;color:#c2d0dc}
+html[data-theme="dark"] .status.info{background:#233f61;color:#c4e1ff}
+html[data-theme="dark"] .metric-icon{background:#17444d;color:#7ce3e4}
+html[data-theme="dark"] .metric-icon.blue{background:#203d5d;color:#9ac8ff}
+html[data-theme="dark"] .metric-icon.green{background:#17483d;color:#8de2c0}
+html[data-theme="dark"] .metric-icon.amber{background:#514025;color:#f6d18b}
+html[data-theme="dark"] .progress{background:#2b4051}
+html[data-theme="dark"] .slot{background:#1b3745;border-color:#315c68;color:#b6f2ee}
+html[data-theme="dark"] .slot small{color:#b3cad5}
+html[data-theme="dark"] .patient-avatar{background:linear-gradient(135deg,#254653,#263f5c)}
+html[data-theme="dark"] .message{background:#203649;color:#e1edf7}
+html[data-theme="dark"] .message.mine{background:#16434a;color:#d7ffff}
+html[data-theme="dark"] .message small{color:#b0c4d2}
+html[data-theme="dark"] .alert-info{background:#1e3850;color:#c9e5ff;border-color:#365875}
+html[data-theme="dark"] .alert-warning{background:#4b3b22;color:#ffe0a5;border-color:#765a2d}
+html[data-theme="dark"] .alert-success{background:#173f36;color:#c2f1dc;border-color:#28604e}
+html[data-theme="dark"] .alert-danger{background:#4d2932;color:#ffd2d8;border-color:#78404a}
+html[data-theme="dark"] .modal-backdrop{background:rgba(0,0,0,.68)}
+html[data-theme="dark"] .close-modal{background:#2b4051;color:#e0ebf5}
+html[data-theme="dark"] .code-display{background:#15293a;color:#cae6ff;border-color:#43657c}
+html[data-theme="dark"] .data-load-warning{background:#4b3b22;color:#ffe0a5;border-color:#765a2d}
+html[data-theme="dark"] .auth-separator{color:#9eafbe}
+html[data-theme="dark"] .auth-separator:before,
+html[data-theme="dark"] .auth-separator:after{background:#34495d}
+html[data-theme="dark"] .text-link{color:#62d7df}
+html[data-theme="dark"] .splash{background:#101a25}
+html[data-theme="dark"] .splash img{background:#fff;border-radius:12px}
