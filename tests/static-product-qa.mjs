@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 
-const [app, config, firmware, guide, protocol, edge, rlsMigration, deviceRls, hardeningMigration] = await Promise.all([
+const [app, config, firmware, guide, protocol, edge, rlsMigration, deviceRls, hardeningMigration, leastPrivilegeMigration, workflow] = await Promise.all([
   readFile(new URL('../app.js', import.meta.url), 'utf8'),
   readFile(new URL('../config.js', import.meta.url), 'utf8'),
   readFile(new URL('../firmware/ESP32_Connection_Test.ino', import.meta.url), 'utf8'),
@@ -10,7 +10,9 @@ const [app, config, firmware, guide, protocol, edge, rlsMigration, deviceRls, ha
   readFile(new URL('../supabase/functions/medimate-device/index.ts', import.meta.url), 'utf8'),
   readFile(new URL('../supabase/migrations/202612090002_fix_patient_profile_rls_recursion_and_rollback.sql', import.meta.url), 'utf8'),
   readFile(new URL('../supabase/migrations/202612090003_restrict_dispenser_reads_to_guardians.sql', import.meta.url), 'utf8'),
-  readFile(new URL('../supabase/migrations/202612090004_role_data_integrity_hardening.sql', import.meta.url), 'utf8')
+  readFile(new URL('../supabase/migrations/202612090004_role_data_integrity_hardening.sql', import.meta.url), 'utf8'),
+  readFile(new URL('../supabase/migrations/202612090005_client_least_privilege_after_rpc_deploy.sql', import.meta.url), 'utf8'),
+  readFile(new URL('../.github/workflows/deploy.yml', import.meta.url), 'utf8')
 ]);
 
 const guardianNav = app.match(/guardian:\s*\[([\s\S]*?)\],\s*patient:/)?.[1] || '';
@@ -68,7 +70,10 @@ assert.ok(hardeningMigration.includes('profiles_protect_authorization_fields') &
 assert.ok(hardeningMigration.includes('enforce_schedule_patient_integrity') && hardeningMigration.includes('enforce_device_slot_integrity') && hardeningMigration.includes('enforce_medication_log_integrity'), 'Database enforces patient-consistent schedules, slots and dose logs');
 assert.ok(hardeningMigration.includes("'device_sensor'::text") && hardeningMigration.includes("DROP POLICY IF EXISTS logs_insert_guardian"), 'Sensor confirmation is accepted and clients cannot forge dose logs');
 assert.ok(hardeningMigration.includes('DROP POLICY IF EXISTS doctor_patient_insert') && hardeningMigration.includes('GRANT EXECUTE ON FUNCTION public.link_doctor_by_email'), 'Doctor links are created only through the verified-doctor RPC');
-assert.ok(hardeningMigration.includes('REVOKE ALL PRIVILEGES ON ALL TABLES IN SCHEMA public FROM anon, authenticated'), 'Browser database privileges follow least privilege');
+assert.ok(leastPrivilegeMigration.includes('REVOKE ALL PRIVILEGES ON ALL TABLES IN SCHEMA public FROM anon, authenticated'), 'Browser database privileges follow least privilege after frontend deployment');
+assert.ok(hardeningMigration.includes('Atomic patient creation') && !hardeningMigration.includes('REVOKE ALL PRIVILEGES ON ALL TABLES IN SCHEMA public FROM anon, authenticated'), 'The first database migration remains compatible with the currently deployed frontend');
+assert.ok(leastPrivilegeMigration.includes('DROP POLICY IF EXISTS schedules_insert') && leastPrivilegeMigration.includes('DROP POLICY IF EXISTS slots_update'), 'Legacy direct schedule and slot writes are removed after atomic RPC deployment');
+assert.ok(workflow.includes('pull_request:') && workflow.includes("if: github.event_name != 'pull_request'"), 'Pull requests run validation without deploying to production');
 assert.ok(app.includes("supabase.rpc('create_patient_with_guardian'") && hardeningMigration.includes('CREATE OR REPLACE FUNCTION public.create_patient_with_guardian'), 'Patient creation and Guardian linking are atomic');
 assert.ok(app.includes("supabase.rpc('save_medication_schedule'") && hardeningMigration.includes('CREATE OR REPLACE FUNCTION public.save_medication_schedule'), 'Schedule and dispenser-slot changes are atomic');
 assert.ok(!app.includes("supabase.from('medication_schedules').insert") && !app.includes("supabase.from('medication_schedules').update") && !app.includes("supabase.from('device_slots').update"), 'Browser cannot partially write schedule/slot mappings');
