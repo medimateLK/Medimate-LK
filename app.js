@@ -70,7 +70,7 @@ const demoSeed = () => ({
   devices: [{id:'demo-device-1',patient_id:'demo-patient-1',device_code:'MD-DEMO-001',device_name:'Medimate Smart Dispenser',status:'online',battery_percent:86,battery_voltage:4.02,battery_capacity_mah:5000,average_current_ma:80,battery_estimated_minutes:3225,firmware_version:'demo-1.0',last_seen_at:new Date().toISOString()}],
   prescriptions: [{id:'demo-rx-1',patient_id:'demo-patient-1',doctor_name:'Dr. Nimal Perera',clinic_name:'Central Medical Centre',prescription_date:'2026-12-01',file_name:'Prescription_Dec_01.pdf',notes:'Regular medication review'}],
   logs: [
-    {id:'demo-log-1',patient_id:'demo-patient-1',schedule_id:'demo-sch-1',medicine_id:'demo-med-1',device_id:'demo-device-1',slot_number:1,status:'taken',confirmation_source:'device_button',confirmed_at:new Date(new Date().setHours(8,5,0,0)).toISOString(),scheduled_for:new Date(new Date().setHours(8,0,0,0)).toISOString()},
+    {id:'demo-log-1',patient_id:'demo-patient-1',schedule_id:'demo-sch-1',medicine_id:'demo-med-1',device_id:'demo-device-1',slot_number:1,status:'taken',confirmation_source:'device_sensor',confirmed_at:new Date(new Date().setHours(8,5,0,0)).toISOString(),scheduled_for:new Date(new Date().setHours(8,0,0,0)).toISOString()},
     {id:'demo-log-2',patient_id:'demo-patient-1',schedule_id:'demo-sch-2',medicine_id:'demo-med-2',device_id:'demo-device-1',slot_number:2,status:'delayed',confirmation_source:'device_button',confirmed_at:new Date(new Date().setHours(13,20,0,0)).toISOString(),scheduled_for:new Date(new Date().setHours(13,0,0,0)).toISOString()},
     {id:'demo-log-3',patient_id:'demo-patient-1',schedule_id:'demo-sch-3',medicine_id:'demo-med-3',device_id:'demo-device-1',slot_number:3,status:'taken',confirmation_source:'device_button',confirmed_at:new Date(new Date().setHours(20,3,0,0)).toISOString(),scheduled_for:new Date(new Date().setHours(20,0,0,0)).toISOString()}
   ],
@@ -102,13 +102,15 @@ async function refreshDeviceStatus(silent=false){
   const {data,error}=await supabase.from('devices').select('*').in('patient_id',ids);
   if(error){console.warn('Device status refresh failed:',error.message);if(!silent)toast('Could not refresh device status.','error');return false;}
   state.devices=data||[];
-  if(state.page==='device')renderShell();
+  const deviceIds=state.devices.map(device=>device.id);
+  if(deviceIds.length){const events=await supabase.from('device_events').select('*').in('device_id',deviceIds).order('occurred_at',{ascending:false}).limit(30);if(!events.error)state.deviceEvents=events.data||[];else console.warn('Device event refresh failed:',events.error.message);}else state.deviceEvents=[];
+  if(state.page==='device'||(state.page==='dashboard'&&!$('#modal-backdrop')&&!$('#device-token-modal')))renderShell();
   if(!silent)toast('Device status refreshed.','success');
   return true;
 }
 function syncDevicePolling(){
   if(window.medimateDevicePoll)clearInterval(window.medimateDevicePoll);
-  if(state.user&&!state.demo&&state.role==='guardian'&&state.page==='device'){
+  if(state.user&&!state.demo&&state.role==='guardian'&&['device','dashboard'].includes(state.page)){
     window.medimateDevicePoll=setInterval(()=>{if(document.visibilityState==='visible')refreshDeviceStatus(true);},30000);
   }
 }
@@ -459,7 +461,7 @@ function renderDevices(){
 
 function renderHistory(){
   const patient=activePatient();const rows=state.logs.filter(l=>!patient||l.patient_id===patient.id).sort((a,b)=>new Date(b.confirmed_at||b.created_at)-new Date(a.confirmed_at||a.created_at));
-  return `${head('Medicine history','Review confirmed doses, missed doses and device activity.')}${rows.length?`<div class="card"><div class="card-head"><div><h3>Recent medication activity</h3><p>Button confirmations and manually recorded events</p></div><span class="tag">${rows.length} records</span></div><div class="table-wrap"><table><thead><tr><th>Medicine</th><th>Date & time</th><th>Slot</th><th>Status</th><th>Confirmation</th></tr></thead><tbody>${rows.map(l=>`<tr><td>${esc(medicineName(l.medicine_id))}</td><td>${dateTime(l.confirmed_at||l.created_at)}</td><td>${l.slot_number||'—'}</td><td>${statusBadge(l.status)}</td><td>${esc((l.confirmation_source||'manual').replaceAll('_',' '))}</td></tr>`).join('')}</tbody></table></div><p class="metric-note">A device-sensor confirmation records that the compartment-open sensor detected access. It cannot verify swallowing.</p></div>`:noData('No medication history yet','Once a device button event or guardian confirmation is recorded, it will appear here.','◷')}`;
+  return `${head('Medicine history','Review confirmed doses, missed doses and device activity.')}${rows.length?`<div class="card"><div class="card-head"><div><h3>Recent medication activity</h3><p>Compartment sensor confirmations and guardian records</p></div><span class="tag">${rows.length} records</span></div><div class="table-wrap"><table><thead><tr><th>Medicine</th><th>Date & time</th><th>Slot</th><th>Status</th><th>Confirmation</th></tr></thead><tbody>${rows.map(l=>`<tr><td>${esc(medicineName(l.medicine_id))}</td><td>${dateTime(l.confirmed_at||l.created_at)}</td><td>${l.slot_number||'—'}</td><td>${statusBadge(l.status)}</td><td>${esc((l.confirmation_source||'manual').replaceAll('_',' '))}</td></tr>`).join('')}</tbody></table></div><p class="metric-note">A device-sensor confirmation records that the compartment-open sensor detected access. It cannot verify swallowing.</p></div>`:noData('No medication history yet','Once a compartment sensor confirms an opening or a guardian records a dose, it will appear here.','◷')}`;
 }
 
 function contactOptions(patientId){
@@ -734,9 +736,9 @@ app.addEventListener('click',async e=>{
       if(!device||!schedule)throw new Error('Add an active schedule to this demo device first.');
       const now=new Date();const scheduled=new Date(now);const [hh,mm]=String(schedule.scheduled_time).split(':');scheduled.setHours(Number(hh),Number(mm),0,0);
       const eventId=`demo-event-${Date.now()}`;
-      state.logs.unshift({id:eventId,patient_id:device.patient_id,schedule_id:schedule.id,medicine_id:schedule.medicine_id,device_id:device.id,slot_number:schedule.slot_number,status:'taken',confirmation_source:'device_button',scheduled_for:scheduled.toISOString(),confirmed_at:now.toISOString(),notes:'Simulated ESP32 button confirmation'});
-      state.notifications.unshift({id:`demo-notice-${Date.now()}`,recipient_user_id:state.user.id,patient_id:device.patient_id,title:'Medicine confirmation received',body:`Demo button confirmation received for slot ${schedule.slot_number}.`,category:'medication',is_read:false,created_at:now.toISOString()});
-      renderShell();toast('Simulated device button event recorded.','success');return;
+      state.logs.unshift({id:eventId,patient_id:device.patient_id,schedule_id:schedule.id,medicine_id:schedule.medicine_id,device_id:device.id,slot_number:schedule.slot_number,status:'taken',confirmation_source:'device_button',scheduled_for:scheduled.toISOString(),confirmed_at:now.toISOString(),notes:'Demo-only simulated compartment sensor confirmation'});
+      state.notifications.unshift({id:`demo-notice-${Date.now()}`,recipient_user_id:state.user.id,patient_id:device.patient_id,title:'Compartment sensor confirmation',body:`Demo compartment sensor confirmation received for slot ${schedule.slot_number}.`,category:'medication',is_read:false,created_at:now.toISOString()});
+      renderShell();toast('Demo compartment sensor event recorded.','success');return;
     }
     if(action==='provision-device'){await provisionDevice(btn.dataset.id);}
     if(action==='configure-slots'){state.selectedPatient=state.devices.find(d=>d.id===btn.dataset.id)?.patient_id||state.selectedPatient;navigateToPage('schedule');}
