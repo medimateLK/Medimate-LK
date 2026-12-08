@@ -9,7 +9,7 @@ This checklist separates the items already deployed from the external account se
 - [x] Guardian, Patient and verified-Doctor relationship/access rules.
 - [x] Private Storage bucket `medimate-private` and object policies.
 - [x] Device auto-provisioning of 21 slot records.
-- [x] Device Edge Function `medimate-device` (active version 7).
+- [x] Device Edge Function `medimate-device` (active version 8).
 - [x] Device token provisioning: random token shown once; SHA-256 hash stored server-side.
 - [x] Device heartbeat / battery telemetry endpoint and estimated-runtime calculation fields.
 - [x] Device event validation against Sri Lanka local schedule, weekday, start/end date and physical slot.
