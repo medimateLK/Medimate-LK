@@ -19,6 +19,9 @@ This checklist separates the items already deployed from the external account se
 - [x] Unique database index blocks duplicate logs for one schedule occurrence.
 - [x] Supabase Cron job `medimate-minute-reminders`, active once per minute.
 - [x] In-app Guardian and Patient pre-reminders, deduplication and configurable missed-dose grace logic.
+- [x] Migration 202612090004: role protection, patient-level integrity triggers, sensor-source compatibility and atomic patient/schedule RPCs.
+- [x] Migration 202612090005: least-privilege browser grants applied after the new RPC-based frontend was deployed.
+- [x] Transaction smoke test after both migrations: patient + Guardian link, medicine, device + 21 slots, schedule move + old-slot release, and sensor log; all test records rolled back.
 
 ## B. Supabase Dashboard actions
 
@@ -26,11 +29,13 @@ This checklist separates the items already deployed from the external account se
 
 - [x] The `public` schema is enabled in the Data API exposed schemas.
 - [x] All 16 public tables have RLS enabled.
-- [x] 15 public tables have SELECT/INSERT/UPDATE/DELETE grants for the `authenticated` role; their RLS policies scope access by user/guardian/doctor relationships.
+- [x] The 15 application tables expose authenticated SELECT access with RLS; `device_credentials` remains server-only.
+- [x] Browser writes use least-privilege column grants. Patient creation, Guardian linking, schedule/slot changes and Doctor linking use validated RPCs; dose logs are server/device-function writes only.
+- [x] Browser clients cannot change `profiles.role`, `profiles.account_status`, `profiles.role_confirmed` or `doctor_profiles.verification_status`.
 - [x] No public table has SELECT access for the `anon` role.
 - [x] `public.device_credentials` intentionally has no client-facing policies or table grants; device credentials are accessed only by privileged server-side code.
 
-Do not expose all 16 tables to anonymous users just to change the dashboard's table counter. Keep the app on authenticated access and retain the RLS policies. The browser uses the Supabase publishable key, not a service-role key.
+Do not expose tables to anonymous users just to change the dashboard's table counter. Keep RLS enabled. The browser uses the Supabase publishable key, not a service-role key.
 
 ### 2. Authentication URL configuration
 
@@ -64,14 +69,15 @@ The app already exposes Google sign-in and preserves the selected role through t
 - [x] Source archive extracted and application files committed to `main`.
 - [x] GitHub Actions deployment workflow configured.
 - [x] Browser Supabase configuration and JavaScript syntax checks passed.
-- [x] GitHub Pages artifact uploaded and deployment reported successful.
+- [x] GitHub Pages artifact uploaded and deployment reported successful (workflow run 48157591294; production HTTP smoke checks passed).
+- [x] Audited frontend cache version deployed: `app.js?v=20261209-0415`.
 - [x] Live URL: https://medimatelk.github.io/Medimate-LK/
 - [ ] Add the live URL to Supabase Authentication → URL Configuration as the Site URL and allowed redirect URL.
 - [ ] Open the live app on a phone and desktop, then test the complete Guardian, Patient and Doctor sign-in flows with synthetic accounts.
 
 ## D. Doctor verification and connections
 
-Doctor self-registration is pending by design. An authorised Medimate administrator must verify the clinician's identity/registration before activating the account. Use the exact registered email in the admin-only SQL procedure documented in the project README. Do not provide administrator privileges or self-verification to doctors. A Guardian can then connect an approved doctor from the relevant patient record.
+Doctor self-registration is pending by design. Registration number, specialisation and workplace are saved while the account remains pending. An authorised Medimate administrator must independently verify the clinician's identity/registration, then run `supabase/admin/verify_doctor.sql` in the Supabase SQL Editor with the exact registered email. The script requires all three fields before setting the Doctor profile to verified and activating the account. Do not provide administrator privileges or self-verification to doctors. A Guardian can then connect an approved doctor from the relevant patient record.
 
 ## E. ESP32 commissioning
 
