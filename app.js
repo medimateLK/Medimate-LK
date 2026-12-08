@@ -225,14 +225,14 @@ async function handleAuthSubmit(form) {
     const {data,error}=await supabase.auth.signUp({email,password,options:{data:{desired_role:state.role,full_name:fullName},emailRedirectTo:location.origin+location.pathname}});
     if(error) throw error;
     if(!data.session){renderAuth('',`A confirmation email has been sent to ${email}. Confirm your email, then sign in as ${roleMeta[state.role].label}.`);return;}
-    state.user=data.user; state.profile=await createOrLoadProfile(data.user,state.role); state.role=state.profile.role; ensureExitGuard(); sessionStorage.removeItem('medimate_role'); await loadUserData(); renderShell();
+    state.user=data.user; state.profile=await createOrLoadProfile(data.user,state.role); state.role=state.profile.role; restoreRouteForRole(state.role); ensureExitGuard(); sessionStorage.removeItem('medimate_role'); await loadUserData(); renderShell();
   }else{
     const {data,error}=await supabase.auth.signInWithPassword({email,password});
     if(error) throw error;
     const profile=await createOrLoadProfile(data.user);
     // The authenticated profile is authoritative: the same credentials work from any browser/device.
     if(profile.account_status==='suspended'){await supabase.auth.signOut();throw new Error('This account is currently suspended. Please contact Medimate support.');}
-    state.user=data.user;state.profile=profile;state.role=profile.role;ensureExitGuard();sessionStorage.removeItem('medimate_role');await loadUserData();renderShell();
+    state.user=data.user;state.profile=profile;state.role=profile.role;restoreRouteForRole(state.role);ensureExitGuard();sessionStorage.removeItem('medimate_role');await loadUserData();renderShell();
   }
 }
 
@@ -332,7 +332,7 @@ function renderShell() {
           <button class="btn-icon" type="button" title="Sign out" data-action="logout">↪</button>
         </div>
       </header>
-      ${state.dataLoadErrors.length?`<div class="data-load-warning" role="status"><strong>Some saved information could not be loaded.</strong><span>Check these areas: ${state.dataLoadErrors.map(esc).join(", ")}. Refresh after checking account access.</span></div>`:""}<main class="content" id="page-content">${renderCurrentPage()}</main>
+      ${state.dataLoadErrors.length?`<div class="data-load-warning" role="status"><strong>Some saved information could not be loaded.</strong><span>Unavailable sections: ${state.dataLoadErrors.map(esc).join(", ")}. Your saved records are not deleted. Retry after checking your connection.</span><button class="btn btn-outline btn-small" type="button" data-action="retry-data-load">↻ Retry loading</button></div>`:""}<main class="content" id="page-content">${renderCurrentPage()}</main>
     </section>
   </div>`;
   syncDevicePolling();
@@ -706,6 +706,7 @@ app.addEventListener('click',async e=>{
     if(action==='demo'){setDemo(state.role);}
     if(action==='google-signin'){await handleGoogle();}
     if(action==='navigate'){navigateToPage(btn.dataset.page);}
+    if(action==='retry-data-load'){await loadUserData();renderShell();if(!state.dataLoadErrors.length)toast('Saved information refreshed.','success');else toast('Some sections are still unavailable. Please try again later.','error');return;}
     if(action==='edit-schedule'){if(state.role!=='guardian')throw new Error('Only guardians can edit schedules.');renderModal('schedule',btn.dataset.id);return;}
     if(action==='toggle-schedule'){
       if(state.role!=='guardian')throw new Error('Only guardians can manage schedules.');
