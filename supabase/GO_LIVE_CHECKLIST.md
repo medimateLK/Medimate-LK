@@ -9,9 +9,12 @@ This checklist separates the items already deployed from the external account se
 - [x] Guardian, Patient and verified-Doctor relationship/access rules.
 - [x] Private Storage bucket `medimate-private` and object policies.
 - [x] Device auto-provisioning of 21 slot records.
-- [x] Device Edge Function `medimate-device` (active version 5).
+- [x] Device Edge Function `medimate-device` (active version 6).
 - [x] Device token provisioning: random token shown once; SHA-256 hash stored server-side.
 - [x] Device heartbeat / battery telemetry endpoint and estimated-runtime calculation fields.
+- [x] Device event validation against Sri Lanka local schedule, weekday, start/end date and physical slot.
+- [x] Medication logs require sensor-confirmed `compartment_opened`; button presses alone do not mark a dose taken.
+- [x] Unique database index blocks duplicate logs for one schedule occurrence.
 - [x] Supabase Cron job `medimate-minute-reminders`, active once per minute.
 - [x] In-app Guardian and Patient pre-reminders, deduplication and configurable missed-dose grace logic.
 
@@ -84,7 +87,8 @@ Before real medication is loaded:
 - [ ] Provision each device from the Guardian Device page and store its one-time device token only in private ESP32 firmware configuration.
 - [ ] Keep a local schedule and RTC so buzzer/servo operation does not depend on continuous Wi-Fi.
 - [ ] Send a heartbeat at least once per minute while online.
-- [ ] For `button_pressed`, send a unique `event_id`, `slot_number` and `payload.scheduled_for` as an ISO 8601 timestamp including the Sri Lanka `+05:30` timezone offset.
+- [ ] For `button_pressed`, send a stable `event_id`, `slot_number` and `payload.scheduled_for` as a timezone-aware ISO 8601 timestamp. This records a request only.
+- [ ] After a physical compartment sensor confirms an opening, send a separate `compartment_opened` event with `payload.sensor_confirmed: true` and the same scheduled occurrence timestamp.
 - [ ] Test retry/deduplication, invalid slot, servo jam, power failure, RTC reset, Wi-Fi loss, manual emergency access and low battery.
 
 The remaining-runtime value is an estimate, not a guaranteed runtime. It must be calibrated after the final battery, regulator, servo and firmware duty cycle are selected.
@@ -110,5 +114,5 @@ The current deployed Cron job creates in-app records only. It does not send What
 - [ ] Verify Guardian sees the correct patient's devices, battery and activity.
 - [ ] Test schedule changes and slot assignments before syncing to the physical device.
 - [ ] Confirm one physical slot represents exactly one medicine intake in the current MVP. If a single dose/compartment must contain several different medicines, the schedule/slot model needs a dose-group extension before use.
-- [ ] Confirm the `button_pressed` event represents patient button confirmation/compartment release request, not proof of swallowing.
+- [ ] Confirm `button_pressed` represents a request only; only sensor-confirmed `compartment_opened` creates a medication log, and neither event proves swallowing.
 - [ ] Do not use the demo as a certified medical device or for clinical decision-making until appropriate testing, risk controls and regulatory review are completed.
