@@ -125,13 +125,7 @@ Do not make this SQL available to browser users. A Guardian then connects a veri
 
 ## 4. ESP32 device integration
 
-See [the step-by-step ESP32 setup guide](firmware/README_ESP32_SETUP.md) and [the API protocol](firmware/DEVICE_PROTOCOL.md). A first-boot Wi-Fi configuration portal and secure network commissioning sketch are included at `firmware/ESP32_Connection_Test.ino`. The connection-test firmware should:
-
-- Keep the locally synced schedule and operate the RTC/buzzer/servo without relying on continuous Wi-Fi.
-- Sound the reminder before the dose time.
-- Validate the due slot, then operate the agreed motor/servo mechanism after the button press.
-- Send an idempotent `button_pressed` event with device ID, device token, event ID, slot number and battery telemetry.
-- Send periodic `heartbeat` events for online status and battery updates.
+See [the step-by-step ESP32 setup guide](firmware/README_ESP32_SETUP.md) and [the API protocol](firmware/DEVICE_PROTOCOL.md). A first-boot Wi-Fi configuration portal and secure network commissioning sketch are included at `firmware/ESP32_Connection_Test.ino`. The checked-in `ESP32_Connection_Test.ino` is a commissioning sketch only. It starts a Wi-Fi setup portal, authenticates over HTTPS, prints the active schedule response and sends heartbeat telemetry. It does **not** persist schedules locally, operate an RTC/buzzer/motor/servo, or dispense medication. Production firmware must be developed and bench-tested against the actual hardware before use.
 
 The Edge Function is deployed at:
 
