@@ -25,10 +25,10 @@ Open the Medimate project in Supabase Dashboard and check **Project Settings →
 
 In **Authentication → URL Configuration**:
 
-- Set the production Site URL after GitHub Pages is enabled.
+- Set the production Site URL to `https://medimatelk.github.io/Medimate-LK/`.
 - Add `http://localhost:5500/**` for local testing.
 - Add `http://127.0.0.1:5500/**` for local testing.
-- After publishing, add `https://medimateLK.github.io/Medimate-LK/**` (or the actual Pages URL if the repository name differs).
+- Add `https://medimatelk.github.io/Medimate-LK/**` as an allowed redirect URL.
 
 ### 3. Email confirmation delivery
 
@@ -48,13 +48,15 @@ The app already exposes Google sign-in and preserves the selected role through t
 5. In Supabase **Authentication → Providers → Google**, enable Google and paste the Client ID and Client Secret.
 6. Test Guardian, Patient and Doctor role selection with separate test accounts. Never put the Google Client Secret in this repository.
 
-## C. GitHub Pages actions
+## C. GitHub Pages deployment
 
-The connected Medimate LK GitHub account is `medimateLK`. The GitHub connector currently does not expose a repository-creation action and no Medimate repository was visible when checked. Create a repository named `Medimate-LK` while signed into that account, upload the contents of this project folder to the repository root, and enable **Settings → Pages → Deploy from a branch → main → /(root)**.
-
-Then add the actual Pages URL to Supabase Auth URL Configuration and Google Cloud OAuth origins/redirect settings as required.
-
-Do not commit device tokens, OAuth secrets, Supabase service-role keys, prescription files or real patient data. The `config.js` key is a publishable/browser key and is intentionally the only Supabase key in the browser project.
+- [x] Source archive extracted and application files committed to `main`.
+- [x] GitHub Actions deployment workflow configured.
+- [x] Browser Supabase configuration and JavaScript syntax checks passed.
+- [x] GitHub Pages artifact uploaded and deployment reported successful.
+- [x] Live URL: https://medimatelk.github.io/Medimate-LK/
+- [ ] Add the live URL to Supabase Authentication → URL Configuration as the Site URL and allowed redirect URL.
+- [ ] Open the live app on a phone and desktop, then test the complete Guardian, Patient and Doctor sign-in flows with synthetic accounts.
 
 ## D. Doctor verification and connections
 
