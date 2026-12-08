@@ -38,6 +38,14 @@ assert.match(app, /1600\/Math\.max\(bitmap\.width,bitmap\.height\)/, 'Image long
 assert.match(app, /optimized\.size>5\*1024\*1024/, 'Optimized image is checked against storage limit');
 assert.match(app, /uploadedImagePath/, 'Failed medicine writes clean up uploaded image');
 assert.match(app, /update\(\{full_name:providerName/, 'Google profile metadata can fill a missing name');
+assert.match(app, /user\.identities\?\.find\(identity=>identity\.provider==='google'\)/, 'Google identity profile name is used as a fallback');
+const patientDashboard = app.match(/function renderPatientDashboard\(\)\s*\{([\s\S]*?)\nfunction renderDoctorDashboard/)?.[1] || '';
+const doctorPatients = app.match(/function renderDoctorPatients\(\)\s*\{([\s\S]*?)\nfunction renderDoctorPrescriptions/)?.[1] || '';
+assert.doesNotMatch(patientDashboard, /state\.devices|deviceDisplayStatus|battery_percent|device_code/, 'Patient dashboard must not expose device telemetry');
+assert.doesNotMatch(doctorPatients, /state\.devices|deviceDisplayStatus|battery_percent|device_code/, 'Doctor workspace must not expose Guardian device controls or telemetry');
+const scheduleView = app.match(/function renderSchedule\(\)\s*\{([\s\S]*?)\nfunction renderSlotMap/)?.[1] || '';
+assert.match(scheduleView, /guardian\?[^;]*slot_number/s, 'Slot column is Guardian-only');
+assert.match(scheduleView, /guardian\?\s*.*renderSlotMap\(patient\?\.id\)/s, 'Compartment map is Guardian-only');
 
 assert.match(app, /resetPasswordForEmail/, 'Password reset email request exists');
 assert.match(app, /PASSWORD_RECOVERY/, 'Password recovery session is detected');
@@ -47,7 +55,7 @@ assert.match(app, /profile\.role;ensureExitGuard\(\)/, 'Role is derived from the
 assert.match(app, /window\.addEventListener\('popstate'/, 'Browser Back/Forward is handled');
 assert.equal((app.match(/addEventListener\('popstate'/g)||[]).length, 1, 'Only one popstate listener should be registered');
 assert.match(app, /showExitConfirmation\(\)/, 'Back from the app root asks before exit');
-assert.match(app, /window\.addEventListener\('beforeunload'/, 'Closing/navigating away gets browser confirmation');
+assert.doesNotMatch(app, /window\.addEventListener\('beforeunload'/, 'Refreshing the current page must not trigger an exit confirmation');
 assert.match(app, /Stay in app/, 'Exit confirmation lets the user remain in the app');
 assert.match(app, /Leave app/, 'Exit confirmation offers an explicit leave action');
 
@@ -66,5 +74,8 @@ assert.match(guide, /Device Token/, 'Setup guide documents token retrieval');
 assert.match(guide, /functions\/v1\/medimate-device/, 'Setup guide contains the correct deployed endpoint');
 assert.match(guide, /does \*\*not\*\* drive a servo/, 'Setup guide distinguishes connection test from dispensing firmware');
 assert.match(protocol, /scheduled_for/, 'Device protocol documents mandatory button event timestamp');
+
+assert.match(app, /lastMedimateUrl/, 'Last internal route is retained for the app exit guard');
+assert.match(app, /history\.pushState\(\{medimateExitGuard:true\}/, 'In-app exit guard is available');
 
 console.log('Medimate static product QA passed: role separation, schedules, slot claims, image optimization, auth recovery, routing, device onboarding, HTTPS and documentation.');
