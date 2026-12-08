@@ -375,3 +375,12 @@ html[data-theme="dark"] .auth-separator:after{background:#34495d}
 html[data-theme="dark"] .text-link{color:#62d7df}
 html[data-theme="dark"] .splash{background:#101a25}
 html[data-theme="dark"] .splash img{background:#fff;border-radius:12px}
+
+
+/* ESP32 setup and exit-confirmation details */
+.device-config-copy{display:block;white-space:pre-wrap;overflow-wrap:anywhere;background:#edf3f9;border:1px solid #d1deeb;border-radius:10px;padding:12px;font:12px/1.55 ui-monospace,SFMono-Regular,Consolas,monospace;color:#173650;user-select:text}
+.device-steps{padding-left:22px;line-height:1.65;color:var(--text,#233447)}
+.device-steps li{margin:8px 0;padding-left:4px}
+.modal p{line-height:1.6}
+@media(max-width:600px){.device-config-copy{font-size:11px;padding:10px}.device-steps{font-size:13px}}
+html[data-theme="dark"] .device-config-copy{background:#15293a;color:#cfe8ff;border-color:#43657c}
