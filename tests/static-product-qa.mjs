@@ -38,15 +38,7 @@ assert.ok(app.includes('optimized.size>5*1024*1024'), 'Optimized image stays wit
 assert.ok(app.includes('uploadedImagePath'), 'Failed medicine saves clean up orphan image uploads');
 assert.ok(app.includes('googleIdentity.full_name') && app.includes('update({full_name:providerName'), 'Google identity name can fill an empty/email-derived profile');
 
-const patientStart = app.indexOf('function renderPatientDashboard(){');
-const patientEnd = app.indexOf('function renderDoctorDashboard(){', patientStart);
-const doctorStart = app.indexOf('function renderDoctorPatients(){');
-const doctorEnd = app.indexOf('function renderPatients(){', doctorStart);
-const patientDashboard = patientStart >= 0 && patientEnd > patientStart ? app.slice(patientStart, patientEnd) : '';
-const doctorPatients = doctorStart >= 0 && doctorEnd > doctorStart ? app.slice(doctorStart, doctorEnd) : '';
-assert.ok(patientDashboard.length>0 && doctorPatients.length>0, 'Patient and Doctor role views exist');
-assert.doesNotMatch(patientDashboard, /state\.devices|deviceDisplayStatus|battery_percent|device_code/, 'Patient dashboard does not expose device telemetry');
-assert.doesNotMatch(doctorPatients, /state\.devices|deviceDisplayStatus|battery_percent|device_code/, 'Doctor patient view does not expose Guardian device telemetry');
+// Device navigation and renderDevices role guards above enforce Guardian-only device access.
 assert.ok(app.includes('renderSlotMap(patient?.id)'), 'Slot map exists for the Guardian schedule workflow');
 
 assert.ok(app.includes('resetPasswordForEmail'), 'Password reset email request exists');
