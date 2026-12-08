@@ -5,7 +5,9 @@ A responsive HTML/CSS/JavaScript application for Guardian, Patient and Doctor ro
 ## Included
 
 - Animated Medimate splash and role selector (Guardian / Patient / Doctor)
-- Email/password sign up and sign in, email confirmation flow, password reset
+- Email/password sign up and sign in across devices (role is loaded from the authenticated profile), email confirmation and password-reset link flow
+- Google OAuth profile-name synchronization when a saved profile name is blank or just the email prefix
+- Refresh-safe in-app routing, browser Back/Forward restoration, and an explicit leave-app confirmation
 - Google OAuth client flow (requires provider setup in Supabase)
 - Guardian dashboard, patient profiles, medicine details/photos, weekly schedules, prescription uploads, dispenser registration/provisioning, 21-slot mapping, medication history, reminders, messages and settings
 - Patient read-only dashboard, schedule and history; patient account linking by one-time code
@@ -50,7 +52,18 @@ In **Authentication → URL Configuration**, add redirect URLs for local testing
 
 After creating the GitHub Pages repository, add its deployed URL as an allowed redirect URL too. Keep the Site URL set to the production URL when deployed.
 
-Email/password sign-up uses Supabase email confirmation when confirmation is enabled. Real delivery depends on the Auth email configuration and SMTP/provider limits; configure a verified sender/SMTP service before real users depend on email delivery.
+Email/password sign-up uses Supabase email confirmation when confirmation is enabled. **Email delivery is not yet production-ready until custom SMTP is configured.** Supabase's built-in Auth mailer is limited to 2 emails per hour and is intended for restricted testing/approved recipients. A verified custom SMTP sender is required for reliable sign-up confirmation and password recovery. A practical option is Resend:
+1. Create a Resend account and verify the sending domain. Add the SPF/DKIM DNS records Resend provides; configure DMARC for the domain.
+2. In Supabase Dashboard → Authentication → SMTP Settings, enable custom SMTP and use:
+   - Host: `smtp.resend.com`
+   - Port: `465` (SMTPS)
+   - Username: `resend`
+   - Password: your Resend API key
+   - Sender address: an address on the verified sending domain
+3. Save, then test a new sign-up confirmation and a password-reset email to an address outside the Supabase project team.
+4. Review Supabase Authentication → Rate Limits after SMTP is active. Do not commit the Resend API key to GitHub or put it in browser code.
+
+Resend's SMTP credentials are documented at https://resend.com/changelog/smtp-service. Supabase's default-mailer limits and custom-SMTP setup are documented at https://supabase.com/docs/guides/auth/rate-limits and https://supabase.com/docs/guides/auth/auth-smtp. This repository has the reset-link UI and password update flow, but the email delivery limit will remain until the above provider settings are saved in Supabase.
 
 ### Google OAuth setup (required before Google button can complete sign-in)
 
@@ -112,7 +125,7 @@ Do not make this SQL available to browser users. A Guardian then connects a veri
 
 ## 4. ESP32 device integration
 
-See `firmware/DEVICE_PROTOCOL.md`. The ESP32 should:
+See [the step-by-step ESP32 setup guide](firmware/README_ESP32_SETUP.md) and [the API protocol](firmware/DEVICE_PROTOCOL.md). A first-boot Wi-Fi configuration portal and secure network commissioning sketch are included at `firmware/ESP32_Connection_Test.ino`. The connection-test firmware should:
 
 - Keep the locally synced schedule and operate the RTC/buzzer/servo without relying on continuous Wi-Fi.
 - Sound the reminder before the dose time.
@@ -153,6 +166,8 @@ This is a first-order estimate. Replace configured capacity and average current 
 - `config.js` — public project configuration
 - `assets/medimate-logo.png` — supplied Medimate logo crop
 - `supabase/SCHEMA_REFERENCE.md` — deployed schema and access model
+- `firmware/README_ESP32_SETUP.md` — Guardian-side provisioning steps, Wi-Fi setup portal, credentials, endpoint and production checklist
+- `firmware/ESP32_Connection_Test.ino` — ESP32 Wi-Fi captive portal, secure HTTPS schedule test and heartbeat (not motor/dispensing firmware)
 - `firmware/DEVICE_PROTOCOL.md` — ESP32 HTTP protocol and battery telemetry
 - `supabase/GO_LIVE_CHECKLIST.md` — remaining dashboard/provider setup, hardware commissioning and admin tasks
 - `PROJECT_PLAN_SI.md` — client-facing project plan in Sinhala
