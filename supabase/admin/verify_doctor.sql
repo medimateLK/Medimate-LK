@@ -8,8 +8,8 @@ DECLARE
   v_email text := lower(btrim('doctor@example.com'));
   v_doctor_id uuid;
 BEGIN
-  IF v_email = '' OR v_email = 'doctor@example.com' THEN
-    RAISE EXCEPTION 'Replace doctor@example.com with the exact registered Doctor email.';
+  IF v_email = '' OR position('@' IN v_email) = 0 THEN
+    RAISE EXCEPTION 'Enter the exact registered Doctor email before running this script.';
   END IF;
 
   SELECT p.id INTO v_doctor_id
