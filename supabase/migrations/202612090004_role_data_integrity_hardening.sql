@@ -439,7 +439,6 @@ DROP POLICY IF EXISTS slots_delete ON public.device_slots;
 DROP POLICY IF EXISTS devices_update ON public.devices;
 DROP POLICY IF EXISTS devices_delete ON public.devices;
 DROP POLICY IF EXISTS messages_update_read ON public.messages;
-DROP POLICY IF EXISTS guardian_links_delete ON public.guardian_patient_links;
 DROP POLICY IF EXISTS medicines_delete ON public.medicines;
 DROP POLICY IF EXISTS prescriptions_update ON public.prescriptions;
 DROP POLICY IF EXISTS prescriptions_delete ON public.prescriptions;
