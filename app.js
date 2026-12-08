@@ -418,7 +418,7 @@ function renderShell() {
 function head(title,description,action='') { return `<div class="page-head"><div><h1>${title}</h1><p>${description}</p></div>${action?`<div class="page-actions">${action}</div>`:''}</div>`; }
 function pageTitle() { const v=(navMap[state.role]||[]).find(x=>x[0]===state.page);return v?.[2]||'Dashboard'; }
 function renderCurrentPage() {
-  if(state.role==='doctor' && state.profile?.account_status==='pending'){
+  if(state.role==='doctor' && (state.profile?.account_status!=='active' || state.doctorProfile?.verification_status!=='verified')){
     switch(state.page){
       case 'dashboard':return renderDoctorPending();
       case 'settings':return renderSettings();
