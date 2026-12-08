@@ -533,18 +533,51 @@ function renderModal(type,id=''){
 async function compressImage(file){
   if(!file||!file.type?.startsWith('image/'))return file;
   if(!['image/jpeg','image/png','image/webp'].includes(file.type))throw new Error('Choose a JPG, PNG or WebP image.');
-  let bitmap;
-  try{bitmap=await createImageBitmap(file,{imageOrientation:'from-image'});}catch{bitmap=await createImageBitmap(file);}
+  let source=null,cleanup=()=>{};
+  if(typeof createImageBitmap==='function'){
+    try{source=await createImageBitmap(file,{imageOrientation:'from-image'});}
+    catch{try{source=await createImageBitmap(file);}catch{source=null;}}
+  }
+  if(!source){
+    const objectUrl=URL.createObjectURL(file);
+    try{
+      source=await new Promise((resolve,reject)=>{
+        const image=new Image();
+        image.onload=()=>resolve(image);
+        image.onerror=()=>reject(new Error('This image could not be decoded on this device. Try a JPG or PNG photo.'));
+        image.src=objectUrl;
+      });
+      cleanup=()=>URL.revokeObjectURL(objectUrl);
+    }catch(error){URL.revokeObjectURL(objectUrl);throw error;}
+  }
   try{
-    const scale=Math.min(1,1600/Math.max(bitmap.width,bitmap.height));
-    const canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.round(bitmap.width*scale));canvas.height=Math.max(1,Math.round(bitmap.height*scale));
-    const ctx=canvas.getContext('2d',{alpha:false});ctx.fillStyle='#ffffff';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(bitmap,0,0,canvas.width,canvas.height);
-    const encode=q=>new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',q));
-    let blob=await encode(0.86);if(!blob)return file;
-    if(blob.size>2.5*1024*1024){const smaller=await encode(0.78);if(smaller&&smaller.size<blob.size)blob=smaller;}
+    const sourceWidth=source.width||source.naturalWidth,sourceHeight=source.height||source.naturalHeight;
+    if(!sourceWidth||!sourceHeight)throw new Error('The selected image has invalid dimensions.');
+    const canvas=document.createElement('canvas');
+    const ctx=canvas.getContext('2d',{alpha:false});
+    if(!ctx)throw new Error('This browser cannot prepare the selected image for upload.');
+    const drawAt=maxEdge=>{
+      const scale=Math.min(1,maxEdge/Math.max(sourceWidth,sourceHeight));
+      canvas.width=Math.max(1,Math.round(sourceWidth*scale));
+      canvas.height=Math.max(1,Math.round(sourceHeight*scale));
+      ctx.fillStyle='#ffffff';
+      ctx.fillRect(0,0,canvas.width,canvas.height);
+      ctx.drawImage(source,0,0,canvas.width,canvas.height);
+    };
+    const encode=quality=>new Promise((resolve,reject)=>{
+      canvas.toBlob(blob=>blob?resolve(blob):reject(new Error('Image compression failed. Try another photo.')),'image/jpeg',quality);
+    });
+    drawAt(1600);
+    let blob=await encode(0.86);
+    if(blob.size>4.8*1024*1024)blob=await encode(0.72);
+    if(blob.size>4.8*1024*1024){drawAt(1280);blob=await encode(0.68);}
+    if(blob.size>5*1024*1024)throw new Error('This photo is still larger than 5 MB after compression. Choose a smaller image.');
     const name=(file.name.replace(/\.[^.]+$/,'')||'medimate-photo')+'.jpg';
     return new File([blob],name,{type:'image/jpeg',lastModified:Date.now()});
-  }finally{bitmap.close?.();}
+  }finally{
+    source.close?.();
+    cleanup();
+  }
 }
 
 async function submitForm(form){
