@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 
-const [app, config, firmware, guide, protocol, edge, rlsMigration, deviceRls] = await Promise.all([
+const [app, config, firmware, guide, protocol, edge, rlsMigration, deviceRls, hardeningMigration, leastPrivilegeMigration, workflow] = await Promise.all([
   readFile(new URL('../app.js', import.meta.url), 'utf8'),
   readFile(new URL('../config.js', import.meta.url), 'utf8'),
   readFile(new URL('../firmware/ESP32_Connection_Test.ino', import.meta.url), 'utf8'),
@@ -9,7 +9,10 @@ const [app, config, firmware, guide, protocol, edge, rlsMigration, deviceRls] = 
   readFile(new URL('../firmware/DEVICE_PROTOCOL.md', import.meta.url), 'utf8'),
   readFile(new URL('../supabase/functions/medimate-device/index.ts', import.meta.url), 'utf8'),
   readFile(new URL('../supabase/migrations/202612090002_fix_patient_profile_rls_recursion_and_rollback.sql', import.meta.url), 'utf8'),
-  readFile(new URL('../supabase/migrations/202612090003_restrict_dispenser_reads_to_guardians.sql', import.meta.url), 'utf8')
+  readFile(new URL('../supabase/migrations/202612090003_restrict_dispenser_reads_to_guardians.sql', import.meta.url), 'utf8'),
+  readFile(new URL('../supabase/migrations/202612090004_role_data_integrity_hardening.sql', import.meta.url), 'utf8'),
+  readFile(new URL('../supabase/migrations/202612090005_client_least_privilege_after_rpc_deploy.sql', import.meta.url), 'utf8'),
+  readFile(new URL('../.github/workflows/deploy.yml', import.meta.url), 'utf8')
 ]);
 
 const guardianNav = app.match(/guardian:\s*\[([\s\S]*?)\],\s*patient:/)?.[1] || '';
@@ -32,8 +35,8 @@ assert.ok(app.includes('data-form="save-schedule"'), 'Schedule form exists');
 assert.ok(app.includes("if(kind==='save-schedule')"), 'Schedule save handler exists');
 assert.ok(app.includes("data-action=\"edit-schedule\""), 'Guardian can edit schedules');
 assert.ok(app.includes("data-action=\"toggle-schedule\""), 'Guardian can pause/reactivate schedules');
-assert.ok(app.includes('slotQuery.or(') && app.includes("slotQuery.is('schedule_id',null)"), 'Slot reservation checks current assignment and unassigned slot');
-assert.ok(app.includes('The slot could not be reserved'), 'Slot conflicts get explicit feedback');
+assert.ok(app.includes("supabase.rpc('save_medication_schedule'") && hardeningMigration.includes('The selected dispenser slot is already assigned'), 'Slot reservation and conflict checks run atomically in the database');
+assert.ok(hardeningMigration.includes('FOR UPDATE') && hardeningMigration.includes('The previous dispenser slot could not be released'), 'Schedule edits lock and release the previous physical slot transactionally');
 
 assert.ok(app.includes('async function compressImage(file)'), 'Image compression is asynchronous');
 assert.ok(app.includes('createImageBitmap'), 'Image decoder honours orientation');
@@ -57,10 +60,28 @@ assert.ok(app.includes('signInWithPassword'), 'Email/password sign-in is impleme
 assert.ok(app.includes('state.role=profile.role'), 'Role is loaded from authenticated profile across devices');
 assert.ok(app.includes('restoreRouteForRole(state.role)'), 'A successful email/password sign-in restores a valid requested page for the authenticated role');
 assert.ok(app.includes('data-action="retry-data-load"') && app.includes("if(action==='retry-data-load')"), 'A recoverable data-load warning has an explicit retry action');
+assert.ok(app.includes('return null;') && app.includes('if(rows!==null)state[keys[index]]=rows;'), 'Failed table reads preserve previously loaded records instead of replacing them with empty arrays');
+assert.ok(app.includes('async function finishSavedMutation(message)') && app.includes('saved change is still stored'), 'Successful writes remain visible when a follow-up refresh fails');
+assert.ok(app.includes('state.medicines=current?state.medicines.map') && app.includes('state.prescriptions=[savedPrescription,...state.prescriptions]'), 'Saved form records are applied optimistically before refreshing');
+assert.ok(app.includes('colomboDateISO(l.scheduled_for||l.confirmed_at)') && app.includes('todayWeekday()'), 'Dose status and schedule weekdays use the Asia/Colombo calendar date');
+assert.ok(!app.includes("verification_status:'pending'"), 'Doctor verification status is database-owned and cannot be reset by a client upsert');
+assert.ok(!app.includes("device_code:v.device_code.trim(),status:'offline'"), 'Device online/offline status is database/service-owned');
+assert.ok(hardeningMigration.includes('profiles_protect_authorization_fields') && hardeningMigration.includes('prevent_profile_role_escalation'), 'Database blocks users from changing their own role and account status');
+assert.ok(hardeningMigration.includes('enforce_schedule_patient_integrity') && hardeningMigration.includes('enforce_device_slot_integrity') && hardeningMigration.includes('enforce_medication_log_integrity'), 'Database enforces patient-consistent schedules, slots and dose logs');
+assert.ok(hardeningMigration.includes("'device_sensor'::text") && hardeningMigration.includes("DROP POLICY IF EXISTS logs_insert_guardian"), 'Sensor confirmation is accepted and clients cannot forge dose logs');
+assert.ok(hardeningMigration.includes('DROP POLICY IF EXISTS doctor_patient_insert') && hardeningMigration.includes('GRANT EXECUTE ON FUNCTION public.link_doctor_by_email'), 'Doctor links are created only through the verified-doctor RPC');
+assert.ok(leastPrivilegeMigration.includes('REVOKE ALL PRIVILEGES ON ALL TABLES IN SCHEMA public FROM anon, authenticated'), 'Browser database privileges follow least privilege after frontend deployment');
+assert.ok(hardeningMigration.includes('Atomic patient creation') && !hardeningMigration.includes('REVOKE ALL PRIVILEGES ON ALL TABLES IN SCHEMA public FROM anon, authenticated'), 'The first database migration remains compatible with the currently deployed frontend');
+assert.ok(leastPrivilegeMigration.includes('DROP POLICY IF EXISTS schedules_insert') && leastPrivilegeMigration.includes('DROP POLICY IF EXISTS slots_update'), 'Legacy direct schedule and slot writes are removed after atomic RPC deployment');
+assert.ok(workflow.includes('pull_request:') && workflow.includes("if: github.event_name != 'pull_request'"), 'Pull requests run validation without deploying to production');
+assert.ok(app.includes("supabase.rpc('create_patient_with_guardian'") && hardeningMigration.includes('CREATE OR REPLACE FUNCTION public.create_patient_with_guardian'), 'Patient creation and Guardian linking are atomic');
+assert.ok(app.includes("supabase.rpc('save_medication_schedule'") && hardeningMigration.includes('CREATE OR REPLACE FUNCTION public.save_medication_schedule'), 'Schedule and dispenser-slot changes are atomic');
+assert.ok(!app.includes("supabase.from('medication_schedules').insert") && !app.includes("supabase.from('medication_schedules').update") && !app.includes("supabase.from('device_slots').update"), 'Browser cannot partially write schedule/slot mappings');
+assert.ok(!app.includes("supabase.from('guardian_patient_links').insert") && !app.includes("supabase.from('patient_profiles').insert"), 'Patient profile and Guardian link are created only through the validated RPC');
 assert.ok(!app.includes('Check Supabase Data API exposure and RLS settings.'), 'Unexpected data-load failures do not show the misleading generic Data API message');
 assert.ok(rlsMigration.includes('app_private.can_access_patient(id)'), 'Patient profile visibility uses the server-side relationship helper');
 assert.ok(rlsMigration.includes('guardian_user_id = (select auth.uid())'), 'Guardian relationship rows are isolated to their owner');
-assert.ok(rlsMigration.includes('or created_by = (select auth.uid())'), 'Patient-profile insert/link failure can clean up a creator-owned orphan');
+assert.ok(hardeningMigration.includes('INSERT INTO public.guardian_patient_links') && hardeningMigration.includes('RETURN to_jsonb(v_patient)'), 'Patient profile and Guardian relationship commit in one database transaction');
 assert.ok(deviceRls.includes('using (app_private.can_manage_patient(patient_id))') && deviceRls.includes('public.device_slots') && deviceRls.includes('public.device_events'), 'Only Guardians who manage a patient can read device, slot and hardware event data');
 assert.ok(app.includes("window.addEventListener('popstate'"), 'Browser Back/Forward is handled');
 assert.equal((app.match(/addEventListener\('popstate'/g)||[]).length, 1, 'One popstate listener is registered');
@@ -91,4 +112,4 @@ assert.equal('Bearer eyJhbGciOiJIUzI1NiJ9'.replace(new RegExp('^Bearer\\s+', 'i'
 assert.ok(edge.includes('Duplicate release events are blocked'), 'Duplicate dose confirmations are rejected');
 assert.ok(edge.includes('button_pressed') && edge.includes('compartment_opened'), 'Button press and physical compartment-open events are distinct');
 
-console.log('Medimate static product QA passed: role permissions, schedules, slot reservation, image optimization, auth recovery, browser navigation, Guardian device telemetry, secure onboarding, schedule validation and sensor-confirmed event semantics.');
+console.log('Medimate static product QA passed: role permissions, resilient data refresh, save retention, schedules, patient-level integrity, least-privilege database access, image optimization, auth recovery, navigation, device telemetry and sensor-confirmed event semantics.');

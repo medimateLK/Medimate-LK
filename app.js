@@ -83,7 +83,19 @@ function esc(value='') { return String(value ?? '').replace(/[&<>"']/g, c => ({'
 function fmtDate(value) { if(!value) return '—'; const d = new Date(value+'T00:00:00'); return Number.isNaN(d.getTime()) ? esc(value) : d.toLocaleDateString('en-LK',{day:'2-digit',month:'short',year:'numeric'}); }
 function fmtTime(value) { if(!value) return '—'; const [h,m] = String(value).split(':'); const d=new Date(); d.setHours(Number(h),Number(m),0,0); return d.toLocaleTimeString('en-LK',{hour:'numeric',minute:'2-digit'}); }
 function dateTime(value) { if(!value) return '—'; return new Date(value).toLocaleString('en-LK',{day:'2-digit',month:'short',hour:'numeric',minute:'2-digit'}); }
-function todayISO() { const d=new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; }
+function colomboDateParts(value=new Date()) {
+  const parts=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Colombo',year:'numeric',month:'2-digit',day:'2-digit',weekday:'short'}).formatToParts(new Date(value));
+  return Object.fromEntries(parts.filter(p=>p.type!=='literal').map(p=>[p.type,p.value]));
+}
+function colomboDateISO(value) {
+  if(!value)return '';
+  const date=new Date(value);
+  if(Number.isNaN(date.getTime()))return '';
+  const p=colomboDateParts(date);
+  return `${p.year}-${p.month}-${p.day}`;
+}
+function todayISO() { return colomboDateISO(new Date()); }
+function todayWeekday() { return ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].indexOf(colomboDateParts(new Date()).weekday); }
 function toast(message,type='') { const node=document.createElement('div'); node.className=`toast ${type}`; node.textContent=message; $('#toast-root').append(node); setTimeout(()=>node.remove(),3600); }
 function statusBadge(status) { const s=String(status||'pending').toLowerCase(); const cls=['taken','online','verified','active'].includes(s)?'':(['pending','delayed'].includes(s)?'pending':(['missed','offline','rejected'].includes(s)?'missed':'neutral')); return `<span class="status ${cls}">${esc(s.replaceAll('_',' '))}</span>`; }
 function noData(title,desc,icon='✦') { return `<div class="empty"><div class="empty-icon">${icon}</div><strong>${esc(title)}</strong><p>${esc(desc)}</p></div>`; }
@@ -115,12 +127,12 @@ function syncDevicePolling(){
   }
 }
 function todaySchedules(patientId) {
-  const day=new Date().getDay();
+  const day=todayWeekday();
   return state.schedules.filter(s=>s.patient_id===patientId&&s.is_active&&(s.days_of_week||[]).includes(day)).sort((a,b)=>String(a.scheduled_time).localeCompare(String(b.scheduled_time)));
 }
 function scheduleTodayStatus(schedule) {
   const today=todayISO();
-  const log=state.logs.find(l=>l.schedule_id===schedule.id && String(l.scheduled_for||l.confirmed_at||'').slice(0,10)===today);
+  const log=state.logs.find(l=>l.schedule_id===schedule.id && colomboDateISO(l.scheduled_for||l.confirmed_at)===today);
   return log?.status||'pending';
 }
 function isDemoId(id) { return String(id||'').startsWith('demo-'); }
@@ -203,8 +215,12 @@ async function createOrLoadProfile(user, preferredRole) {
     if(!updateError&&updatedProfile)profile=updatedProfile;
   }
   if(profile.role==='doctor'){
-    const {data:dp}=await supabase.from('doctor_profiles').select('doctor_user_id').eq('doctor_user_id',user.id).maybeSingle();
-    if(!dp) await supabase.from('doctor_profiles').insert({doctor_user_id:user.id,verification_status:'pending'});
+    const {data:dp,error:doctorProfileError}=await supabase.from('doctor_profiles').select('doctor_user_id').eq('doctor_user_id',user.id).maybeSingle();
+    if(doctorProfileError)throw doctorProfileError;
+    if(!dp){
+      const {error:doctorInsertError}=await supabase.from('doctor_profiles').insert({doctor_user_id:user.id});
+      if(doctorInsertError&&doctorInsertError.code!=='23505')throw doctorInsertError;
+    }
   }
   return profile;
 }
@@ -286,20 +302,30 @@ async function queryTable(table, columns='*', configure=q=>q) {
   }catch(error){
     console.error('Medimate data load failed ['+table+']:',error);
     if(!state.dataLoadErrors.includes(table))state.dataLoadErrors.push(table);
-    return [];
+    return null;
   }
 }
 
 async function loadUserData() {
-  if(state.demo) return;
-  const uid=state.user.id;state.dataLoadErrors=[];
+  if(state.demo) return true;
+  const uid=state.user.id;
+  const snapshot={
+    patients:state.patients,medicines:state.medicines,schedules:state.schedules,
+    devices:state.devices,prescriptions:state.prescriptions,logs:state.logs,
+    messages:state.messages,notifications:state.notifications,profiles:state.profiles,
+    doctorProfile:state.doctorProfile,notificationPreferences:state.notificationPreferences,
+    slots:state.slots,deviceEvents:state.deviceEvents,selectedPatient:state.selectedPatient
+  };
+  state.dataLoadErrors=[];
   try{
-    state.patients=await queryTable('patient_profiles','*',q=>q.order('created_at',{ascending:false}));
-    if(state.role==='patient') state.patients=state.patients.filter(p=>p.linked_user_id===uid);
-    if(state.role==='doctor') state.patients=state.patients;
+    const loadedPatients=await queryTable('patient_profiles','*',q=>q.order('created_at',{ascending:false}));
+    if(loadedPatients!==null)state.patients=loadedPatients;
+    if(state.role==='patient')state.patients=state.patients.filter(p=>p.linked_user_id===uid);
+
     const ids=state.patients.map(p=>p.id);
-    const byPatient=(q)=>ids.length?q.in('patient_id',ids):q.eq('patient_id','00000000-0000-0000-0000-000000000000');
-    [state.medicines,state.schedules,state.devices,state.prescriptions,state.logs,state.messages,state.notifications,state.profiles]=await Promise.all([
+    const byPatient=q=>ids.length?q.in('patient_id',ids):q.eq('patient_id','00000000-0000-0000-0000-000000000000');
+    const keys=['medicines','schedules','devices','prescriptions','logs','messages','notifications','profiles'];
+    const loaded=await Promise.all([
       queryTable('medicines','*',byPatient),
       queryTable('medication_schedules','*',q=>byPatient(q).order('scheduled_time')),
       queryTable('devices','*',byPatient),
@@ -309,8 +335,16 @@ async function loadUserData() {
       queryTable('notifications','*',q=>q.order('created_at',{ascending:false}).limit(50)),
       queryTable('profiles','id,role,full_name')
     ]);
-    state.doctorProfile=state.role==='doctor'?await queryTable('doctor_profiles','*',q=>q.eq('doctor_user_id',uid)).then(rows=>rows[0]||null):null;
-    state.notificationPreferences=(await queryTable('notification_preferences','*',q=>q.eq('user_id',uid)))[0]||null;
+    loaded.forEach((rows,index)=>{if(rows!==null)state[keys[index]]=rows;});
+
+    if(state.role==='doctor'){
+      const doctorRows=await queryTable('doctor_profiles','*',q=>q.eq('doctor_user_id',uid));
+      if(doctorRows!==null)state.doctorProfile=doctorRows[0]||null;
+    }else state.doctorProfile=null;
+
+    const preferences=await queryTable('notification_preferences','*',q=>q.eq('user_id',uid));
+    if(preferences!==null)state.notificationPreferences=preferences[0]||null;
+
     state.medicines=await Promise.all(state.medicines.map(async m=>{
       if(!m.image_path)return m;
       try {
@@ -322,12 +356,33 @@ async function loadUserData() {
         return {...m,image_url:null};
       }
     }));
+
     const devIds=state.devices.map(d=>d.id);
-    state.slots=devIds.length?await queryTable('device_slots','*',q=>q.in('device_id',devIds).order('slot_number')):[];
-    state.deviceEvents=state.role==='guardian'&&devIds.length?await queryTable('device_events','*',q=>q.in('device_id',devIds).order('occurred_at',{ascending:false}).limit(30)):[];
+    if(devIds.length){
+      const slots=await queryTable('device_slots','*',q=>q.in('device_id',devIds).order('slot_number'));
+      if(slots!==null)state.slots=slots;
+    }else state.slots=[];
+
+    if(state.role==='guardian'&&devIds.length){
+      const events=await queryTable('device_events','*',q=>q.in('device_id',devIds).order('occurred_at',{ascending:false}).limit(30));
+      if(events!==null)state.deviceEvents=events;
+    }else state.deviceEvents=[];
+
     state.selectedPatient=state.patients.some(p=>p.id===state.selectedPatient)?state.selectedPatient:(state.patients[0]?.id||'');
-  }catch(e){console.error('Medimate data loading stopped unexpectedly:',e);if(!state.dataLoadErrors.includes('data processing'))state.dataLoadErrors.push('data processing');const reason=String(e?.message||'Unexpected data loading problem.');toast('Data refresh stopped: '+reason.slice(0,180),'error');return false;}
+  }catch(error){
+    console.error('Medimate data loading stopped unexpectedly:',error);
+    Object.assign(state,snapshot);
+    if(!state.dataLoadErrors.includes('data processing'))state.dataLoadErrors.push('data processing');
+  }
   return state.dataLoadErrors.length===0;
+}
+
+async function finishSavedMutation(message){
+  const refreshed=await loadUserData();
+  renderShell();
+  const notice=refreshed?message:`${message} Some sections could not refresh. Your saved change is still stored; use Retry loading when your connection is stable.`;
+  toast(notice,'success');
+  return refreshed;
 }
 
 function renderShell() {
@@ -573,7 +628,7 @@ function renderModal(type,id=''){
       <div class="field"><label>Dose unit</label><select name="dose_unit">${['tablet','capsule','ml','puff','unit'].map(x=>`<option ${(existing?.dose_unit||'tablet')===x?'selected':''}>${x}</option>`).join('')}</select></div>
       <div class="field"><label>Device</label><select name="device_id"><option value="">No device assigned</option>${devices.map(d=>`<option value="${esc(d.id)}" ${d.id===selectedDevice?'selected':''}>${esc(d.device_code)} · ${esc(d.device_name)}</option>`).join('')}</select></div>
       <div class="field full"><label>Physical slot (1–21)</label><select name="slot_number"><option value="">No slot assigned</option>${slotOptions}</select><small>Only slots that are currently free are selectable. If you change the device, reopen this form to reload its slot list.</small></div>
-      <div class="field full"><label>Weekday for this slot *</label><select name="day_of_week" required>${['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'].map((d,i)=>`<option value="${i}" ${Number(existing?.days_of_week?.[0]??new Date().getDay())===i?'selected':''}>${d}</option>`).join('')}</select><small>This product layout uses a dedicated slot for one weekly dose on one weekday. Create separate records for other weekdays or intake times.</small></div>
+      <div class="field full"><label>Weekday for this slot *</label><select name="day_of_week" required>${['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'].map((d,i)=>`<option value="${i}" ${Number(existing?.days_of_week?.[0]??todayWeekday())===i?'selected':''}>${d}</option>`).join('')}</select><small>This product layout uses a dedicated slot for one weekly dose on one weekday. Create separate records for other weekdays or intake times.</small></div>
       <div class="field"><label>Start date</label><input type="date" name="start_date" value="${esc(existing?.start_date||todayISO())}"></div>
       <div class="field"><label>End date (optional)</label><input type="date" name="end_date" value="${esc(existing?.end_date||'')}"></div>
       <div class="field"><label>Guardian reminder</label><select name="guardian_reminder"><option value="15" ${Number(existing?.reminder_minutes?.[0]??pref.guardian_lead_minutes??15)===15?'selected':''}>15 minutes</option><option value="10" ${Number(existing?.reminder_minutes?.[0]??pref.guardian_lead_minutes??15)===10?'selected':''}>10 minutes</option><option value="5" ${Number(existing?.reminder_minutes?.[0]??pref.guardian_lead_minutes??15)===5?'selected':''}>5 minutes</option></select></div>
@@ -642,14 +697,44 @@ async function submitForm(form){
   const patientId=v.patient_id||activePatient()?.id;
   if(kind==='link-patient'){
     if(state.demo){toast('Demo mode: patient linking is simulated.','success');return;}
-    const {error}=await supabase.rpc('link_patient_with_code',{p_code:v.code});if(error)throw error;await loadUserData();renderShell();toast('Your patient profile is connected.','success');return;
+    const {data:linkedPatientId,error}=await supabase.rpc('link_patient_with_code',{p_code:v.code});
+    if(error)throw error;
+    if(!linkedPatientId)throw new Error('The patient link was not confirmed by the database.');
+    const linkedRows=await queryTable('patient_profiles','*',q=>q.eq('id',linkedPatientId));
+    if(linkedRows!==null&&linkedRows[0]){
+      state.patients=[...state.patients.filter(p=>p.id!==linkedPatientId),linkedRows[0]];
+      state.selectedPatient=linkedPatientId;
+    }
+    await finishSavedMutation('Your patient profile is connected.');
+    return;
   }
   if(kind==='save-patient'){
     if(state.demo){const id=form.dataset.id||`demo-patient-${Date.now()}`;const row={id,...v,created_by:'demo-user',link_code:form.dataset.id?state.patients.find(p=>p.id===id)?.link_code:'DEMO-'+Math.floor(Math.random()*9999)};state.patients=form.dataset.id?state.patients.map(p=>p.id===id?row:p):[...state.patients,row];closeModal();renderShell();toast('Demo patient saved.','success');return;}
-    const patientPayload={...v,date_of_birth:v.date_of_birth||null};let result;if(form.dataset.id){result=await supabase.from('patient_profiles').update(patientPayload).eq('id',form.dataset.id).select().single();}else{result=await supabase.from('patient_profiles').insert({...patientPayload,created_by:state.user.id}).select().single();}
-    if(result.error)throw result.error;
-    if(!form.dataset.id){const {error}=await supabase.from('guardian_patient_links').insert({guardian_user_id:state.user.id,patient_id:result.data.id,relationship:'Guardian'});if(error){await supabase.from('patient_profiles').delete().eq('id',result.data.id);throw new Error('Patient profile could not be linked to this guardian. The incomplete record was removed. '+error.message);}}
-    closeModal();await loadUserData();renderShell();toast('Patient details saved.','success');return;
+    const patientPayload={...v,date_of_birth:v.date_of_birth||null};
+    let savedPatient;
+    if(form.dataset.id){
+      const {data,error}=await supabase.from('patient_profiles').update(patientPayload).eq('id',form.dataset.id).select().single();
+      if(error)throw error;
+      savedPatient=data;
+    }else{
+      const {data,error}=await supabase.rpc('create_patient_with_guardian',{
+        p_full_name:patientPayload.full_name,
+        p_date_of_birth:patientPayload.date_of_birth,
+        p_gender:patientPayload.gender||null,
+        p_phone:patientPayload.phone||null,
+        p_email:patientPayload.email||null,
+        p_address:patientPayload.address||null,
+        p_emergency_contact_name:patientPayload.emergency_contact_name||null,
+        p_emergency_contact_phone:patientPayload.emergency_contact_phone||null,
+        p_medical_notes:patientPayload.medical_notes||null
+      });
+      if(error)throw error;
+      savedPatient=Array.isArray(data)?data[0]:data;
+    }
+    if(!savedPatient)throw new Error('Patient details were not saved. No database record was returned.');
+    state.patients=form.dataset.id?state.patients.map(p=>p.id===savedPatient.id?savedPatient:p):[savedPatient,...state.patients];
+    state.selectedPatient=savedPatient.id;
+    closeModal();await finishSavedMutation('Patient details saved.');return;
   }
   if(kind==='save-medicine'){
     const current=form.dataset.id?state.medicines.find(m=>m.id===form.dataset.id):null;
@@ -669,13 +754,26 @@ async function submitForm(form){
       const {error:uploadError}=await supabase.storage.from(MEDIMATE_CONFIG.STORAGE_BUCKET).upload(path,optimized,{contentType:'image/jpeg',upsert:false});
       if(uploadError)throw uploadError;imagePath=path;uploadedImagePath=path;
     }
-    const payload={patient_id:patientId,created_by:current?.created_by||state.user.id,name:v.name,strength:v.strength,dosage_form:v.dosage_form,dose_amount:Number(v.dose_amount),dose_unit:v.dose_unit,route:v.route,start_date:v.start_date||null,end_date:v.end_date||null,instructions:v.instructions,is_active:current?.is_active??true,image_path:imagePath};
-    const q=form.dataset.id?supabase.from('medicines').update(payload).eq('id',form.dataset.id):supabase.from('medicines').insert(payload);const {data:savedMedicine,error}=await q.select().single();if(error){if(uploadedImagePath)await supabase.storage.from(MEDIMATE_CONFIG.STORAGE_BUCKET).remove([uploadedImagePath]);throw error;}if(!savedMedicine){if(uploadedImagePath)await supabase.storage.from(MEDIMATE_CONFIG.STORAGE_BUCKET).remove([uploadedImagePath]);throw new Error('Medicine was not saved. No database row was returned.');}if(uploadedImagePath&&current?.image_path)await supabase.storage.from(MEDIMATE_CONFIG.STORAGE_BUCKET).remove([current.image_path]);closeModal();await loadUserData();renderShell();toast('Medicine saved.','success');return;
+    const payload={name:v.name,strength:v.strength,dosage_form:v.dosage_form,dose_amount:Number(v.dose_amount),dose_unit:v.dose_unit,route:v.route,start_date:v.start_date||null,end_date:v.end_date||null,instructions:v.instructions,is_active:current?.is_active??true,image_path:imagePath};
+    if(!current){payload.patient_id=patientId;payload.created_by=state.user.id;}
+    const q=current?supabase.from('medicines').update(payload).eq('id',current.id):supabase.from('medicines').insert(payload);
+    const {data:savedMedicine,error}=await q.select().single();
+    if(error){if(uploadedImagePath)await supabase.storage.from(MEDIMATE_CONFIG.STORAGE_BUCKET).remove([uploadedImagePath]);throw error;}
+    if(!savedMedicine){if(uploadedImagePath)await supabase.storage.from(MEDIMATE_CONFIG.STORAGE_BUCKET).remove([uploadedImagePath]);throw new Error('Medicine was not saved. No database row was returned.');}
+    if(uploadedImagePath&&current?.image_path)await supabase.storage.from(MEDIMATE_CONFIG.STORAGE_BUCKET).remove([current.image_path]);
+    state.medicines=current?state.medicines.map(m=>m.id===savedMedicine.id?savedMedicine:m):[savedMedicine,...state.medicines];
+    closeModal();await finishSavedMutation('Medicine saved.');return;
   }
   if(kind==='save-device'){
-    const payload={patient_id:patientId,device_name:v.device_name||'Medimate Smart Dispenser',device_code:v.device_code.trim(),status:'offline',battery_capacity_mah:v.battery_capacity_mah?Number(v.battery_capacity_mah):null,average_current_ma:v.average_current_ma?Number(v.average_current_ma):null};
+    const payload={patient_id:patientId,device_name:v.device_name||'Medimate Smart Dispenser',device_code:v.device_code.trim(),battery_capacity_mah:v.battery_capacity_mah?Number(v.battery_capacity_mah):null,average_current_ma:v.average_current_ma?Number(v.average_current_ma):null};
     if(state.demo){const id=`demo-device-${Date.now()}`;state.devices.push({id,...payload,battery_percent:null});for(let n=1;n<=21;n++)state.slots.push({id:`${id}-${n}`,device_id:id,slot_number:n,slot_label:`Slot ${String(n).padStart(2,'0')}`});closeModal();renderShell();toast('Demo device and 21 slots created.','success');return;}
-    const {data:savedDevice,error}=await supabase.from('devices').insert(payload).select().single();if(error)throw error;if(!savedDevice)throw new Error('Device was not saved.');closeModal();await loadUserData();renderShell();toast('Device registered with 21 empty slots.','success');return;
+    const {data:savedDevice,error}=await supabase.from('devices').insert(payload).select().single();
+    if(error)throw error;
+    if(!savedDevice)throw new Error('Device was not saved.');
+    state.devices=[savedDevice,...state.devices];
+    const localSlots=Array.from({length:21},(_,i)=>({id:`local-slot-${savedDevice.id}-${i+1}`,device_id:savedDevice.id,slot_number:i+1,slot_label:`Slot ${String(i+1).padStart(2,'0')}`,medicine_id:null,schedule_id:null}));
+    state.slots=[...state.slots.filter(s=>s.device_id!==savedDevice.id),...localSlots];
+    closeModal();await finishSavedMutation('Device registered with 21 empty slots.');return;
   }
   if(kind==='save-schedule'){
     if(state.role!=='guardian')throw new Error('Only the guardian can create or edit medicine schedules.');
@@ -694,7 +792,8 @@ async function submitForm(form){
     const targetSlot=deviceId&&slot?state.slots.find(s=>s.device_id===deviceId&&s.slot_number===slot):null;
     if(deviceId&&slot&&!targetSlot)throw new Error('That dispenser slot was not found. Refresh device status and reopen this form.');
     if(targetSlot?.schedule_id&&targetSlot.schedule_id!==current?.id)throw new Error('That slot is already assigned. Choose a free slot.');
-    const payload={patient_id:v.patient_id,medicine_id:v.medicine_id,device_id:deviceId,slot_number:slot,days_of_week:[day],scheduled_time:v.scheduled_time,dose_amount:Number(v.dose_amount),dose_unit:v.dose_unit,reminder_minutes:[Number(v.guardian_reminder||15),Number(v.patient_reminder||5)],start_date:startDate,end_date:endDate,is_active:current?.is_active??true};
+    const payload={medicine_id:v.medicine_id,device_id:deviceId,slot_number:slot,days_of_week:[day],scheduled_time:v.scheduled_time,dose_amount:Number(v.dose_amount),dose_unit:v.dose_unit,reminder_minutes:[Number(v.guardian_reminder||15),Number(v.patient_reminder||5)],start_date:startDate,end_date:endDate,is_active:current?.is_active??true};
+    if(!current)payload.patient_id=v.patient_id;
     if(state.demo){
       const scheduleId=current?.id||`demo-sch-${Date.now()}`;
       state.schedules=current?state.schedules.map(s=>s.id===current.id?{...s,...payload}:s):[...state.schedules,{id:scheduleId,...payload}];
@@ -703,27 +802,35 @@ async function submitForm(form){
       if(deviceId&&slot){const target=state.slots.find(s=>s.device_id===deviceId&&s.slot_number===slot);if(target){target.schedule_id=scheduleId;target.medicine_id=v.medicine_id;}}
       closeModal();renderShell();toast('Demo schedule saved.','success');return;
     }
-    const previous=current?{patient_id:current.patient_id,medicine_id:current.medicine_id,device_id:current.device_id,slot_number:current.slot_number,days_of_week:current.days_of_week,scheduled_time:current.scheduled_time,dose_amount:current.dose_amount,dose_unit:current.dose_unit,reminder_minutes:current.reminder_minutes,start_date:current.start_date,end_date:current.end_date,is_active:current.is_active}:null;
-    const query=current?supabase.from('medication_schedules').update(payload).eq('id',current.id):supabase.from('medication_schedules').insert(payload);
-    const {data:savedSchedule,error}=await query.select().single();
+    const {data:savedSchedule,error}=await supabase.rpc('save_medication_schedule',{
+      p_schedule_id:current?.id||null,
+      p_patient_id:v.patient_id,
+      p_medicine_id:v.medicine_id,
+      p_device_id:deviceId,
+      p_slot_number:slot,
+      p_days_of_week:[day],
+      p_scheduled_time:v.scheduled_time,
+      p_dose_amount:Number(v.dose_amount),
+      p_dose_unit:v.dose_unit,
+      p_reminder_minutes:[Number(v.guardian_reminder||15),Number(v.patient_reminder||5)],
+      p_start_date:startDate,
+      p_end_date:endDate,
+      p_is_active:current?.is_active??true
+    });
     if(error)throw error;
-    const scheduleId=savedSchedule.id;
-    if(deviceId&&slot){
-      let slotQuery=supabase.from('device_slots').update({medicine_id:v.medicine_id,schedule_id:scheduleId,updated_at:new Date().toISOString()}).eq('device_id',deviceId).eq('slot_number',slot);
-      slotQuery=current?slotQuery.or(`schedule_id.is.null,schedule_id.eq.${current.id}`):slotQuery.is('schedule_id',null);
-      const {data:linkedSlot,error:slotError}=await slotQuery.select('id').maybeSingle();
-      if(slotError||!linkedSlot){
-        if(current)await supabase.from('medication_schedules').update(previous).eq('id',scheduleId);
-        else await supabase.from('medication_schedules').delete().eq('id',scheduleId);
-        if(slotError)throw slotError;
-        throw new Error('The slot could not be reserved. The schedule change was rolled back; refresh and choose a free slot.');
-      }
-    }
+    const savedRow=Array.isArray(savedSchedule)?savedSchedule[0]:savedSchedule;
+    if(!savedRow?.id)throw new Error('The schedule and dispenser slot were not saved. No database record was returned.');
+    state.schedules=current?state.schedules.map(s=>s.id===savedRow.id?savedRow:s):[savedRow,...state.schedules];
     if(current?.device_id&&current?.slot_number&&(current.device_id!==deviceId||Number(current.slot_number)!==Number(slot))){
-      const {error:clearError}=await supabase.from('device_slots').update({medicine_id:null,schedule_id:null,updated_at:new Date().toISOString()}).eq('device_id',current.device_id).eq('slot_number',current.slot_number);
-      if(clearError)toast('Schedule saved, but its old slot could not be cleared. Check the slot map.','error');
+      const oldSlot=state.slots.find(s=>s.device_id===current.device_id&&Number(s.slot_number)===Number(current.slot_number));
+      if(oldSlot){oldSlot.schedule_id=null;oldSlot.medicine_id=null;}
     }
-    closeModal();await loadUserData();renderShell();toast(current?'Schedule updated.':'Medication schedule saved.','success');return;
+    if(deviceId&&slot){
+      let target=state.slots.find(s=>s.device_id===deviceId&&Number(s.slot_number)===Number(slot));
+      if(!target){target={id:`local-slot-${deviceId}-${slot}`,device_id:deviceId,slot_number:slot,slot_label:`Slot ${String(slot).padStart(2,'0')}`};state.slots.push(target);}
+      target.schedule_id=savedRow.id;target.medicine_id=v.medicine_id;
+    }
+    closeModal();await finishSavedMutation(current?'Schedule updated.':'Medication schedule saved.');return;
   }
   if(kind==='save-prescription'){
     let filePath=null,fileName=null;const file=fd.get('file');
@@ -737,20 +844,25 @@ async function submitForm(form){
       const {error}=await supabase.storage.from(MEDIMATE_CONFIG.STORAGE_BUCKET).upload(path,uploadFile,{contentType:uploadFile.type||file.type,upsert:false});
       if(error)throw error;filePath=path;
     }
-    const {data:savedPrescription,error}=await supabase.from('prescriptions').insert({patient_id:patientId,uploaded_by:state.user.id,doctor_name:v.doctor_name,clinic_name:v.clinic_name,prescription_date:v.prescription_date||todayISO(),file_path:filePath,file_name:fileName,notes:v.notes}).select().single();if(error){if(filePath)await supabase.storage.from(MEDIMATE_CONFIG.STORAGE_BUCKET).remove([filePath]);throw error;}if(!savedPrescription)throw new Error('Prescription record was not saved.');closeModal();await loadUserData();renderShell();toast('Prescription record saved.','success');return;
+    const {data:savedPrescription,error}=await supabase.from('prescriptions').insert({patient_id:patientId,uploaded_by:state.user.id,doctor_name:v.doctor_name,clinic_name:v.clinic_name,prescription_date:v.prescription_date||todayISO(),file_path:filePath,file_name:fileName,notes:v.notes}).select().single();
+    if(error){if(filePath)await supabase.storage.from(MEDIMATE_CONFIG.STORAGE_BUCKET).remove([filePath]);throw error;}
+    if(!savedPrescription){if(filePath)await supabase.storage.from(MEDIMATE_CONFIG.STORAGE_BUCKET).remove([filePath]);throw new Error('Prescription record was not saved.');}
+    state.prescriptions=[savedPrescription,...state.prescriptions];
+    closeModal();await finishSavedMutation('Prescription record saved.');return;
   }
   if(kind==='send-message'){
     const payload={patient_id:patientId,sender_user_id:state.user?.id,recipient_user_id:v.recipient_user_id,message_text:v.message_text.trim()};
     if(state.demo){state.messages.push({id:`demo-msg-${Date.now()}`,...payload,created_at:new Date().toISOString()});renderShell();toast('Demo message sent.','success');return;}
-    const {data:savedMessage,error}=await supabase.from('messages').insert(payload).select().single();if(error)throw error;if(!savedMessage)throw new Error('Message was not saved.');await loadUserData();renderShell();toast('Message sent.','success');return;
+    const {data:savedMessage,error}=await supabase.from('messages').insert(payload).select().single();if(error)throw error;if(!savedMessage)throw new Error('Message was not saved.');
+    state.messages=[...state.messages,savedMessage];
+    await finishSavedMutation('Message sent.');return;
   }
   if(kind==='save-doctor-profile'){
     const payload={
       doctor_user_id:state.user.id,
       registration_number:String(v.registration_number||'').trim(),
       specialization:String(v.specialization||'').trim(),
-      workplace:String(v.workplace||'').trim(),
-      verification_status:'pending'
+      workplace:String(v.workplace||'').trim()
     };
     if(!payload.registration_number||!payload.specialization||!payload.workplace)throw new Error('Complete all three professional fields before saving.');
     if(state.demo){state.doctorProfile={...state.doctorProfile,...payload};renderShell();toast('Demo professional details saved.','success');return;}
@@ -785,7 +897,13 @@ async function provisionDevice(id){
   const config=[`DEVICE_ID=${data.device_id||id}`,`DEVICE_TOKEN=${token}`,`DEVICE_API_URL=${DEVICE_API_URL}`].join('\n');
   app.insertAdjacentHTML('beforeend',`<div class="modal-backdrop" id="device-token-modal"><div class="modal"><div class="modal-head"><h3>ESP32 setup details</h3><button class="close-modal" data-action="close-device-token">×</button></div><div class="alert alert-warning">This is a secret key shown only once. It replaces any previous key for this dispenser. Never publish it or share it in screenshots.</div><div class="field"><label>Device ID</label><div class="code-display">${esc(data.device_id||id)}</div></div><div class="field"><label>Device token</label><div class="code-display" id="device-token-value">${esc(token)}</div></div><div class="field"><label>HTTPS API endpoint</label><div class="code-display">${esc(DEVICE_API_URL)}</div></div><div class="field"><label>Copy-ready device configuration</label><pre class="device-config-copy" id="device-config-value">${esc(config)}</pre></div><p class="metric-note">Enter these values in the ESP32 local setup page together with your home Wi-Fi credentials. Follow the dedicated ESP32 guide.</p><div class="form-actions"><button class="btn btn-outline" data-action="close-device-token">Close</button><button class="btn btn-primary" data-action="copy-device-config">Copy setup details</button></div></div></div>`);
 }
-async function openPrescription(path){const {data,error}=await supabase.storage.from(MEDIMATE_CONFIG.STORAGE_BUCKET).createSignedUrl(path,300);if(error)throw error;window.open(data.signedUrl,'_blank','noopener');}
+async function openPrescription(path){
+  const result=await supabase.storage.from(MEDIMATE_CONFIG.STORAGE_BUCKET).createSignedUrl(path,300);
+  if(!result||result.error)throw result?.error||new Error('The prescription file could not be opened.');
+  const signedUrl=result.data?.signedUrl;
+  if(!signedUrl)throw new Error('No secure file link was returned. Retry loading and try again.');
+  window.open(signedUrl,'_blank','noopener');
+}
 async function linkDoctor(patientId){
   const email=prompt('Enter the verified Medimate doctor email address:');if(!email)return;
   if(state.demo){toast('Demo mode: doctor link simulated.','success');return;}
@@ -816,9 +934,21 @@ app.addEventListener('click',async e=>{
       const next=btn.dataset.active!=='true';
       if(!confirm(next?'Activate this schedule?':'Pause this schedule? The dispenser will no longer receive this dose until reactivated.'))return;
       if(state.demo){state.schedules=state.schedules.map(s=>s.id===btn.dataset.id?{...s,is_active:next}:s);renderShell();return;}
-      const {data,error}=await supabase.from('medication_schedules').update({is_active:next}).eq('id',btn.dataset.id).select().single();
-      if(error)throw error;if(!data)throw new Error('Schedule status was not updated.');
-      await loadUserData();renderShell();toast(next?'Schedule activated.':'Schedule paused.','success');return;
+      const current=state.schedules.find(s=>s.id===btn.dataset.id);
+      if(!current)throw new Error('The schedule could not be found. Refresh and try again.');
+      const {data,error}=await supabase.rpc('save_medication_schedule',{
+        p_schedule_id:current.id,p_patient_id:current.patient_id,p_medicine_id:current.medicine_id,
+        p_device_id:current.device_id||null,p_slot_number:current.slot_number??null,
+        p_days_of_week:current.days_of_week,p_scheduled_time:current.scheduled_time,
+        p_dose_amount:Number(current.dose_amount),p_dose_unit:current.dose_unit,
+        p_reminder_minutes:current.reminder_minutes,p_start_date:current.start_date,
+        p_end_date:current.end_date||null,p_is_active:next
+      });
+      if(error)throw error;
+      const saved=Array.isArray(data)?data[0]:data;
+      if(!saved?.id)throw new Error('Schedule status was not updated.');
+      state.schedules=state.schedules.map(s=>s.id===saved.id?saved:s);
+      await finishSavedMutation(next?'Schedule activated.':'Schedule paused.');return;
     }
     if(action==='logout'){if(!state.demo)await supabase.auth.signOut();Object.assign(state,{mode:'signin',role:'guardian',demo:false,user:null,profile:null,menuOpen:false,page:'dashboard',dataLoadErrors:[],patients:[],medicines:[],schedules:[],devices:[],deviceEvents:[],prescriptions:[],logs:[],messages:[],notifications:[],profiles:[],doctorProfile:null,notificationPreferences:null,selectedPatient:'',demoData:null,passwordRecovery:false});updateRoute('dashboard',true);renderAuth();}
     if(action==='open-modal'){if(btn.dataset.modal==='patient'&&state.role!=='guardian')throw new Error('Only a guardian can create or manage patient profiles.');if(btn.dataset.patient)state.selectedPatient=btn.dataset.patient;renderModal(btn.dataset.modal);}
@@ -828,7 +958,9 @@ app.addEventListener('click',async e=>{
     if(action==='delete-medicine'){
       if(!confirm('Remove this medicine? Existing history records will be retained where possible.'))return;
       if(state.demo){state.medicines=state.medicines.filter(m=>m.id!==btn.dataset.id);state.schedules=state.schedules.filter(s=>s.medicine_id!==btn.dataset.id);renderShell();toast('Demo medicine removed.','success');return;}
-      const {data:updatedMedicine,error}=await supabase.from('medicines').update({is_active:false}).eq('id',btn.dataset.id).select('id').single();if(error)throw error;if(!updatedMedicine)throw new Error('Medicine was not deactivated.');await loadUserData();renderShell();toast('Medicine deactivated.','success');
+      const {data:updatedMedicine,error}=await supabase.from('medicines').update({is_active:false}).eq('id',btn.dataset.id).select('id').single();if(error)throw error;if(!updatedMedicine)throw new Error('Medicine was not deactivated.');
+      state.medicines=state.medicines.map(m=>m.id===updatedMedicine.id?{...m,is_active:false}:m);
+      await finishSavedMutation('Medicine deactivated.');
     }
     if(action==='copy-code'){await navigator.clipboard.writeText(btn.dataset.code);toast('Patient link code copied.','success');}
     if(action==='link-doctor'){await linkDoctor(btn.dataset.id);}
@@ -851,7 +983,9 @@ app.addEventListener('click',async e=>{
     if(action==='open-prescription'){await openPrescription(btn.dataset.path);}
     if(action==='mark-read'){
       if(state.demo){state.notifications=state.notifications.map(n=>n.id===btn.dataset.id?{...n,is_read:true}:n);renderShell();return;}
-      const {data:updatedNotice,error}=await supabase.from('notifications').update({is_read:true}).eq('id',btn.dataset.id).select('id').single();if(error)throw error;if(!updatedNotice)throw new Error('Notification could not be marked as read.');await loadUserData();renderShell();
+      const {data:updatedNotice,error}=await supabase.from('notifications').update({is_read:true}).eq('id',btn.dataset.id).select('id').single();if(error)throw error;if(!updatedNotice)throw new Error('Notification could not be marked as read.');
+      state.notifications=state.notifications.map(n=>n.id===updatedNotice.id?{...n,is_read:true}:n);
+      await finishSavedMutation('Notification marked as read.');
     }
     if(action==='forgot-password'){state.mode='recovery';renderAuth();return;}
   }catch(err){console.error(err);toast(err.message||'Action could not be completed.','error');}
