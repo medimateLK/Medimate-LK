@@ -710,19 +710,30 @@ async function submitForm(form){
   }
   if(kind==='save-patient'){
     if(state.demo){const id=form.dataset.id||`demo-patient-${Date.now()}`;const row={id,...v,created_by:'demo-user',link_code:form.dataset.id?state.patients.find(p=>p.id===id)?.link_code:'DEMO-'+Math.floor(Math.random()*9999)};state.patients=form.dataset.id?state.patients.map(p=>p.id===id?row:p):[...state.patients,row];closeModal();renderShell();toast('Demo patient saved.','success');return;}
-    const patientPayload={...v,date_of_birth:v.date_of_birth||null};let result;if(form.dataset.id){result=await supabase.from('patient_profiles').update(patientPayload).eq('id',form.dataset.id).select().single();}else{result=await supabase.from('patient_profiles').insert({...patientPayload,created_by:state.user.id}).select().single();}
-    if(result.error)throw result.error;
-    if(!result.data)throw new Error('Patient details were not saved. No database record was returned.');
-    if(!form.dataset.id){
-      const {error:linkError}=await supabase.from('guardian_patient_links').insert({guardian_user_id:state.user.id,patient_id:result.data.id,relationship:'Guardian'});
-      if(linkError){
-        const {error:cleanupError}=await supabase.from('patient_profiles').delete().eq('id',result.data.id);
-        const cleanupMessage=cleanupError?' The incomplete record could not be removed automatically; contact support.':' The incomplete record was removed.';
-        throw new Error('Patient profile could not be linked to this guardian.'+cleanupMessage+' '+linkError.message);
-      }
+    const patientPayload={...v,date_of_birth:v.date_of_birth||null};
+    let savedPatient;
+    if(form.dataset.id){
+      const {data,error}=await supabase.from('patient_profiles').update(patientPayload).eq('id',form.dataset.id).select().single();
+      if(error)throw error;
+      savedPatient=data;
+    }else{
+      const {data,error}=await supabase.rpc('create_patient_with_guardian',{
+        p_full_name:patientPayload.full_name,
+        p_date_of_birth:patientPayload.date_of_birth,
+        p_gender:patientPayload.gender||null,
+        p_phone:patientPayload.phone||null,
+        p_email:patientPayload.email||null,
+        p_address:patientPayload.address||null,
+        p_emergency_contact_name:patientPayload.emergency_contact_name||null,
+        p_emergency_contact_phone:patientPayload.emergency_contact_phone||null,
+        p_medical_notes:patientPayload.medical_notes||null
+      });
+      if(error)throw error;
+      savedPatient=Array.isArray(data)?data[0]:data;
     }
-    state.patients=form.dataset.id?state.patients.map(p=>p.id===result.data.id?result.data:p):[result.data,...state.patients];
-    state.selectedPatient=result.data.id;
+    if(!savedPatient)throw new Error('Patient details were not saved. No database record was returned.');
+    state.patients=form.dataset.id?state.patients.map(p=>p.id===savedPatient.id?savedPatient:p):[savedPatient,...state.patients];
+    state.selectedPatient=savedPatient.id;
     closeModal();await finishSavedMutation('Patient details saved.');return;
   }
   if(kind==='save-medicine'){
@@ -791,40 +802,25 @@ async function submitForm(form){
       if(deviceId&&slot){const target=state.slots.find(s=>s.device_id===deviceId&&s.slot_number===slot);if(target){target.schedule_id=scheduleId;target.medicine_id=v.medicine_id;}}
       closeModal();renderShell();toast('Demo schedule saved.','success');return;
     }
-    const previous=current?{medicine_id:current.medicine_id,device_id:current.device_id,slot_number:current.slot_number,days_of_week:current.days_of_week,scheduled_time:current.scheduled_time,dose_amount:current.dose_amount,dose_unit:current.dose_unit,reminder_minutes:current.reminder_minutes,start_date:current.start_date,end_date:current.end_date,is_active:current.is_active}:null;
-    const query=current?supabase.from('medication_schedules').update(payload).eq('id',current.id):supabase.from('medication_schedules').insert(payload);
-    const {data:savedSchedule,error}=await query.select().single();
+    const {data:savedSchedule,error}=await supabase.rpc('save_medication_schedule',{
+      p_schedule_id:current?.id||null,
+      p_patient_id:v.patient_id,
+      p_medicine_id:v.medicine_id,
+      p_device_id:deviceId,
+      p_slot_number:slot,
+      p_days_of_week:[day],
+      p_scheduled_time:v.scheduled_time,
+      p_dose_amount:Number(v.dose_amount),
+      p_dose_unit:v.dose_unit,
+      p_reminder_minutes:[Number(v.guardian_reminder||15),Number(v.patient_reminder||5)],
+      p_start_date:startDate,
+      p_end_date:endDate,
+      p_is_active:current?.is_active??true
+    });
     if(error)throw error;
-    const scheduleId=savedSchedule.id;
-    if(deviceId&&slot){
-      let slotQuery=supabase.from('device_slots').update({medicine_id:v.medicine_id,schedule_id:scheduleId,updated_at:new Date().toISOString()}).eq('device_id',deviceId).eq('slot_number',slot);
-      slotQuery=current?slotQuery.or(`schedule_id.is.null,schedule_id.eq.${current.id}`):slotQuery.is('schedule_id',null);
-      const {data:linkedSlot,error:slotError}=await slotQuery.select('id').maybeSingle();
-      if(slotError||!linkedSlot){
-        const rollback=current
-          ?await supabase.from('medication_schedules').update(previous).eq('id',scheduleId)
-          :await supabase.from('medication_schedules').delete().eq('id',scheduleId);
-        if(rollback?.error)throw new Error('The slot could not be reserved and the schedule rollback also failed: '+rollback.error.message);
-        if(slotError)throw slotError;
-        throw new Error('The slot could not be reserved. The schedule change was rolled back; refresh and choose a free slot.');
-      }
-    }
-    if(current?.device_id&&current?.slot_number&&(current.device_id!==deviceId||Number(current.slot_number)!==Number(slot))){
-      const {error:clearError}=await supabase.from('device_slots').update({medicine_id:null,schedule_id:null,updated_at:new Date().toISOString()}).eq('device_id',current.device_id).eq('slot_number',current.slot_number);
-      if(clearError){
-        const rollbackErrors=[];
-        if(deviceId&&slot){
-          const release=await supabase.from('device_slots').update({medicine_id:null,schedule_id:null,updated_at:new Date().toISOString()}).eq('device_id',deviceId).eq('slot_number',slot).eq('schedule_id',scheduleId);
-          if(release.error)rollbackErrors.push(release.error.message);
-        }
-        const rollback=current
-          ?await supabase.from('medication_schedules').update(previous).eq('id',scheduleId)
-          :await supabase.from('medication_schedules').delete().eq('id',scheduleId);
-        if(rollback?.error)rollbackErrors.push(rollback.error.message);
-        throw new Error('The previous slot could not be cleared. The schedule change was rolled back.'+(rollbackErrors.length?' Rollback warning: '+rollbackErrors.join('; '):''));
-      }
-    }
-    state.schedules=current?state.schedules.map(s=>s.id===scheduleId?savedSchedule:s):[savedSchedule,...state.schedules];
+    const savedRow=Array.isArray(savedSchedule)?savedSchedule[0]:savedSchedule;
+    if(!savedRow?.id)throw new Error('The schedule and dispenser slot were not saved. No database record was returned.');
+    state.schedules=current?state.schedules.map(s=>s.id===savedRow.id?savedRow:s):[savedRow,...state.schedules];
     if(current?.device_id&&current?.slot_number&&(current.device_id!==deviceId||Number(current.slot_number)!==Number(slot))){
       const oldSlot=state.slots.find(s=>s.device_id===current.device_id&&Number(s.slot_number)===Number(current.slot_number));
       if(oldSlot){oldSlot.schedule_id=null;oldSlot.medicine_id=null;}
@@ -832,7 +828,7 @@ async function submitForm(form){
     if(deviceId&&slot){
       let target=state.slots.find(s=>s.device_id===deviceId&&Number(s.slot_number)===Number(slot));
       if(!target){target={id:`local-slot-${deviceId}-${slot}`,device_id:deviceId,slot_number:slot,slot_label:`Slot ${String(slot).padStart(2,'0')}`};state.slots.push(target);}
-      target.schedule_id=scheduleId;target.medicine_id=v.medicine_id;
+      target.schedule_id=savedRow.id;target.medicine_id=v.medicine_id;
     }
     closeModal();await finishSavedMutation(current?'Schedule updated.':'Medication schedule saved.');return;
   }
@@ -938,9 +934,20 @@ app.addEventListener('click',async e=>{
       const next=btn.dataset.active!=='true';
       if(!confirm(next?'Activate this schedule?':'Pause this schedule? The dispenser will no longer receive this dose until reactivated.'))return;
       if(state.demo){state.schedules=state.schedules.map(s=>s.id===btn.dataset.id?{...s,is_active:next}:s);renderShell();return;}
-      const {data,error}=await supabase.from('medication_schedules').update({is_active:next}).eq('id',btn.dataset.id).select().single();
-      if(error)throw error;if(!data)throw new Error('Schedule status was not updated.');
-      state.schedules=state.schedules.map(s=>s.id===data.id?data:s);
+      const current=state.schedules.find(s=>s.id===btn.dataset.id);
+      if(!current)throw new Error('The schedule could not be found. Refresh and try again.');
+      const {data,error}=await supabase.rpc('save_medication_schedule',{
+        p_schedule_id:current.id,p_patient_id:current.patient_id,p_medicine_id:current.medicine_id,
+        p_device_id:current.device_id||null,p_slot_number:current.slot_number??null,
+        p_days_of_week:current.days_of_week,p_scheduled_time:current.scheduled_time,
+        p_dose_amount:Number(current.dose_amount),p_dose_unit:current.dose_unit,
+        p_reminder_minutes:current.reminder_minutes,p_start_date:current.start_date,
+        p_end_date:current.end_date||null,p_is_active:next
+      });
+      if(error)throw error;
+      const saved=Array.isArray(data)?data[0]:data;
+      if(!saved?.id)throw new Error('Schedule status was not updated.');
+      state.schedules=state.schedules.map(s=>s.id===saved.id?saved:s);
       await finishSavedMutation(next?'Schedule activated.':'Schedule paused.');return;
     }
     if(action==='logout'){if(!state.demo)await supabase.auth.signOut();Object.assign(state,{mode:'signin',role:'guardian',demo:false,user:null,profile:null,menuOpen:false,page:'dashboard',dataLoadErrors:[],patients:[],medicines:[],schedules:[],devices:[],deviceEvents:[],prescriptions:[],logs:[],messages:[],notifications:[],profiles:[],doctorProfile:null,notificationPreferences:null,selectedPatient:'',demoData:null,passwordRecovery:false});updateRoute('dashboard',true);renderAuth();}
