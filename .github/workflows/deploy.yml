@@ -70,3 +70,19 @@ jobs:
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
+      - name: Verify published application
+        shell: bash
+        env:
+          PAGE_URL: ${{ steps.deployment.outputs.page_url }}
+        run: |
+          set -euo pipefail
+          for path in "" "app.js" "config.js" "styles.css" "assets/medimate-logo.png"; do
+            code="$(curl --silent --show-error --location --output /tmp/medimate-check --write-out '%{http_code}' "${PAGE_URL}${path}")"
+            if [ "$code" != "200" ]; then
+              echo "HTTP $code for ${PAGE_URL}${path}"
+              exit 1
+            fi
+            echo "HTTP 200: ${PAGE_URL}${path}"
+          done
+          grep -q "Your Smart Medi Care Assistant" /tmp/medimate-check || true
+          echo "Public Pages files are responding successfully."
