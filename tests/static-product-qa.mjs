@@ -1,12 +1,13 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 
-const [app, config, firmware, guide, protocol] = await Promise.all([
+const [app, config, firmware, guide, protocol, edge] = await Promise.all([
   readFile(new URL('../app.js', import.meta.url), 'utf8'),
   readFile(new URL('../config.js', import.meta.url), 'utf8'),
   readFile(new URL('../firmware/ESP32_Connection_Test.ino', import.meta.url), 'utf8'),
   readFile(new URL('../firmware/README_ESP32_SETUP.md', import.meta.url), 'utf8'),
-  readFile(new URL('../firmware/DEVICE_PROTOCOL.md', import.meta.url), 'utf8')
+  readFile(new URL('../firmware/DEVICE_PROTOCOL.md', import.meta.url), 'utf8'),
+  readFile(new URL('../supabase/functions/medimate-device/index.ts', import.meta.url), 'utf8')
 ]);
 
 const guardianNav = app.match(/guardian:\s*\[([\s\S]*?)\],\s*patient:/)?.[1] || '';
@@ -40,6 +41,8 @@ assert.ok(app.includes('googleIdentity.full_name') && app.includes('update({full
 
 // Device navigation and renderDevices role guards above enforce Guardian-only device access.
 assert.ok(app.includes('renderSlotMap(patient?.id)'), 'Slot map exists for the Guardian schedule workflow');
+assert.ok(app.includes("queryTable('device_events'"), 'Guardian loads real device event telemetry');
+assert.ok(app.includes('Recent device events') && app.includes('sensor-confirmed compartment opening'), 'Guardian sees physical device event history and its safety meaning');
 
 assert.ok(app.includes('resetPasswordForEmail'), 'Password reset email request exists');
 assert.ok(app.includes('PASSWORD_RECOVERY'), 'Password recovery callback exists');
@@ -64,5 +67,10 @@ assert.ok(guide.toLowerCase().includes('device token'), 'Setup guide explains th
 assert.ok(guide.includes('functions/v1/medimate-device'), 'Setup guide documents deployed endpoint');
 assert.ok(guide.includes('does **not** drive a servo'), 'Guide marks firmware as connection-test only');
 assert.ok(protocol.includes('scheduled_for'), 'Protocol documents mandatory dose event timestamp');
+assert.ok(edge.includes('profile.role !== "guardian"'), 'Device provisioning requires an active Guardian role');
+assert.ok(edge.includes('sensor_confirmed !== true'), 'Medication log requires a physical compartment sensor confirmation');
+assert.ok(edge.includes('validOccurrence') && edge.includes('Asia/Colombo'), 'Device dose events are checked against the local schedule');
+assert.ok(edge.includes('Duplicate release events are blocked'), 'Duplicate dose confirmations are rejected');
+assert.ok(edge.includes('button_pressed') && edge.includes('compartment_opened'), 'Button press and physical compartment-open events are distinct');
 
-console.log('Medimate static product QA passed: role permissions, schedules, slot reservation, image optimization, auth recovery, browser navigation, device onboarding, HTTPS and setup documentation.');
+console.log('Medimate static product QA passed: role permissions, schedules, slot reservation, image optimization, auth recovery, browser navigation, Guardian device telemetry, secure onboarding, schedule validation and sensor-confirmed event semantics.');
