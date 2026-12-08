@@ -23,6 +23,8 @@
 #include <HTTPClient.h>
 #include <WiFiClientSecure.h>
 #include <ArduinoJson.h>
+#include <esp_system.h>
+#include <cstring>
 
 static constexpr int CONFIG_BUTTON_PIN = 0;  // Common BOOT pin. Change for your board if needed.
 static constexpr uint32_t WIFI_TIMEOUT_MS = 25000;
