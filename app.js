@@ -127,7 +127,7 @@ function isDemoId(id) { return String(id||'').startsWith('demo-'); }
 function setDemo(role) {
   state.demo=true; state.role=role; state.user={id:'demo-user',email:'demo@medimate.lk'};
   state.profile={id:'demo-user',role,full_name:role==='doctor'?'Dr. Demo':'Demo '+roleMeta[role].label,account_status:'active'};
-  state.demoData=demoSeed();
+  state.demoData=demoSeed();state.deviceEvents=[];
   state.patients=role==='patient'?[{...state.demoData.patients[0],linked_user_id:'demo-user'}]:state.demoData.patients;
   state.medicines=state.demoData.medicines; state.schedules=state.demoData.schedules; state.devices=state.demoData.devices;
   state.prescriptions=state.demoData.prescriptions; state.logs=state.demoData.logs; state.messages=state.demoData.messages;
@@ -716,7 +716,7 @@ app.addEventListener('click',async e=>{
       if(error)throw error;if(!data)throw new Error('Schedule status was not updated.');
       await loadUserData();renderShell();toast(next?'Schedule activated.':'Schedule paused.','success');return;
     }
-    if(action==='logout'){if(!state.demo)await supabase.auth.signOut();Object.assign(state,{mode:'signin',role:'guardian',demo:false,user:null,profile:null,menuOpen:false,page:'dashboard',dataLoadErrors:[],patients:[],medicines:[],schedules:[],devices:[],prescriptions:[],logs:[],messages:[],notifications:[],profiles:[],doctorProfile:null,notificationPreferences:null,selectedPatient:'',demoData:null,passwordRecovery:false});updateRoute('dashboard',true);renderAuth();}
+    if(action==='logout'){if(!state.demo)await supabase.auth.signOut();Object.assign(state,{mode:'signin',role:'guardian',demo:false,user:null,profile:null,menuOpen:false,page:'dashboard',dataLoadErrors:[],patients:[],medicines:[],schedules:[],devices:[],deviceEvents:[],prescriptions:[],logs:[],messages:[],notifications:[],profiles:[],doctorProfile:null,notificationPreferences:null,selectedPatient:'',demoData:null,passwordRecovery:false});updateRoute('dashboard',true);renderAuth();}
     if(action==='open-modal'){if(btn.dataset.modal==='patient'&&state.role!=='guardian')throw new Error('Only a guardian can create or manage patient profiles.');if(btn.dataset.patient)state.selectedPatient=btn.dataset.patient;renderModal(btn.dataset.modal);}
     if(action==='close-modal'){closeModal();}
     if(action==='edit-patient'){renderModal('patient',btn.dataset.id);}
