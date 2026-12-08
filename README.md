@@ -165,6 +165,7 @@ This is a first-order estimate. Replace configured capacity and average current 
 - `firmware/DEVICE_PROTOCOL.md` — ESP32 HTTP protocol, event validation and battery telemetry
 - `supabase/functions/medimate-device/index.ts` — source for the deployed device Edge Function
 - `supabase/migrations/202612090001_guard_duplicate_schedule_occurrences.sql` — one-dose-per-schedule-occurrence database guard
+- `supabase/migrations/202612090002_fix_patient_profile_rls_recursion_and_rollback.sql` — fixes recursive patient-profile RLS evaluation and permits safe cleanup when initial Guardian linking fails
 - `supabase/migrations/202612090002_restrict_dispenser_reads_to_guardians.sql` — restrict device, slot and event reads to linked Guardians
 - `supabase/GO_LIVE_CHECKLIST.md` — remaining dashboard/provider setup, hardware commissioning and admin tasks
 - `PROJECT_PLAN_SI.md` — client-facing project plan in Sinhala
