@@ -305,7 +305,8 @@ async function loadUserData() {
     state.slots=devIds.length?await queryTable('device_slots','*',q=>q.in('device_id',devIds).order('slot_number')):[];
     state.deviceEvents=state.role==='guardian'&&devIds.length?await queryTable('device_events','*',q=>q.in('device_id',devIds).order('occurred_at',{ascending:false}).limit(30)):[];
     state.selectedPatient=state.patients.some(p=>p.id===state.selectedPatient)?state.selectedPatient:(state.patients[0]?.id||'');
-  }catch(e){console.error('load data',e);toast('Some data could not be loaded. Check Supabase Data API exposure and RLS settings.','error');}
+  }catch(e){console.error('Medimate data loading stopped unexpectedly:',e);if(!state.dataLoadErrors.includes('data processing'))state.dataLoadErrors.push('data processing');const reason=String(e?.message||'Unexpected data loading problem.');toast('Data refresh stopped: '+reason.slice(0,180),'error');return false;}
+  return state.dataLoadErrors.length===0;
 }
 
 function renderShell() {
