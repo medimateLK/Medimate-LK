@@ -78,6 +78,10 @@ assert.ok(protocol.includes('scheduled_for'), 'Protocol documents mandatory dose
 assert.ok(edge.includes('profile.role !== "guardian"'), 'Device provisioning requires an active Guardian role');
 assert.ok(edge.includes('sensor_confirmed !== true'), 'Medication log requires a physical compartment sensor confirmation');
 assert.ok(edge.includes('validOccurrence') && edge.includes('Asia/Colombo'), 'Device dose events are checked against the local schedule');
+assert.ok(edge.includes("!/(Z|[+-]\\d{2}:\\d{2})$/i.test(value)"), 'ESP32 schedule timestamps accept an explicit ISO-8601 timezone offset');
+assert.ok(edge.includes("replace(/^Bearer\\s+/i, \"\")"), 'Device provisioning extracts the bearer JWT correctly');
+assert.ok(new RegExp("(Z|[+-]\\d{2}:\\d{2})$", 'i').test('2026-12-09T08:00:00+05:30'), 'Timezone parser pattern accepts the Sri Lanka UTC+05:30 offset');
+assert.equal('Bearer eyJhbGciOiJIUzI1NiJ9'.replace(new RegExp('^Bearer\\s+', 'i'), ''), 'eyJhbGciOiJIUzI1NiJ9', 'Authorization header parsing removes the Bearer prefix');
 assert.ok(edge.includes('Duplicate release events are blocked'), 'Duplicate dose confirmations are rejected');
 assert.ok(edge.includes('button_pressed') && edge.includes('compartment_opened'), 'Button press and physical compartment-open events are distinct');
 
