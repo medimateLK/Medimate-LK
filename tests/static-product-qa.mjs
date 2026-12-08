@@ -62,6 +62,7 @@ assert.equal((app.match(/addEventListener\('popstate'/g)||[]).length, 1, 'One po
 assert.ok(app.includes('lastMedimateUrl') && app.includes('showExitConfirmation()'), 'App root Back action can show exit confirmation');
 assert.ok(app.includes('Stay in app') && app.includes('Leave app'), 'Exit confirmation supports stay and leave choices');
 assert.doesNotMatch(app, /window\.addEventListener\('beforeunload'/, 'Refresh does not get trapped by an unload prompt');
+assert.ok(app.includes("if($('#page-content')&&!$('#modal-backdrop')&&!$('#device-token-modal')&&!$('#exit-confirm-modal'))renderShell();"), 'Returning from file picker or another app does not destroy an open modal');
 
 assert.ok(config.includes('SUPABASE_PUBLISHABLE_KEY'), 'Browser app uses a publishable key');
 assert.doesNotMatch(config+'\n'+app, /SUPABASE_SERVICE_ROLE_KEY|sb_secret_[A-Za-z0-9_]+/, 'No privileged Supabase key is in browser files');
