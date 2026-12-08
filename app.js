@@ -466,7 +466,7 @@ function renderModal(type,id=''){
   const title={patient:existing?'Edit patient':'Add a patient',medicine:existing?'Edit medicine':'Add a medicine',schedule:existing?'Edit medicine schedule':'Create medicine schedule',prescription:'Upload prescription',device:'Register smart dispenser'}[type]||'Details';
   let fields='';
   if(type==='patient') fields=`<form data-form="save-patient" data-id="${esc(id)}" class="form-grid"><div class="field full"><label>Full name *</label><input name="full_name" value="${esc(existing?.full_name||'')}" required></div><div class="field"><label>Date of birth</label><input type="date" name="date_of_birth" value="${esc(existing?.date_of_birth||'')}"></div><div class="field"><label>Gender</label><select name="gender"><option value="">Select</option>${['Male','Female','Other'].map(v=>`<option ${existing?.gender===v?'selected':''}>${v}</option>`).join('')}</select></div><div class="field"><label>Phone</label><input name="phone" value="${esc(existing?.phone||'')}" placeholder="+94"></div><div class="field"><label>Email</label><input name="email" type="email" value="${esc(existing?.email||'')}"></div><div class="field full"><label>Address</label><input name="address" value="${esc(existing?.address||'')}"></div><div class="field"><label>Emergency contact name</label><input name="emergency_contact_name" value="${esc(existing?.emergency_contact_name||'')}"></div><div class="field"><label>Emergency contact phone</label><input name="emergency_contact_phone" value="${esc(existing?.emergency_contact_phone||'')}"></div><div class="field full"><label>Medical notes</label><textarea name="medical_notes">${esc(existing?.medical_notes||'')}</textarea></div><div class="form-actions field full"><button type="button" class="btn btn-outline" data-action="close-modal">Cancel</button><button class="btn btn-primary">Save patient</button></div></form>`;
-  if(type==='medicine') fields=`<form data-form="save-medicine" data-id="${esc(id)}" class="form-grid"><div class="field full"><label>Patient</label><select name="patient_id" required>${patientOptions(existing?.patient_id||activePatient()?.id)}</select></div><div class="field"><label>Medicine name *</label><input name="name" value="${esc(existing?.name||'')}" required></div><div class="field"><label>Strength</label><input name="strength" value="${esc(existing?.strength||'')}" placeholder="500 mg"></div><div class="field"><label>Dosage form</label><select name="dosage_form"><option>Tablet</option><option>Capsule</option><option>Liquid</option><option>Other</option></select></div><div class="field"><label>Amount per dose</label><input type="number" name="dose_amount" min="0.1" step="0.1" value="${esc(existing?.dose_amount||1)}" required></div><div class="field"><label>Dose unit</label><select name="dose_unit"><option>tablet</option><option>capsule</option><option>ml</option><option>puff</option><option>unit</option></select></div><div class="field"><label>Route</label><select name="route"><option>Oral</option><option>Topical</option><option>Inhalation</option><option>Other</option></select></div><div class="field full"><label>Medicine photo (optional)</label><input name="image" type="file" accept="image/jpeg,image/png"><small>JPG or PNG, maximum 5 MB.</small></div><div class="field"><label>Start date</label><input type="date" name="start_date" value="${esc(existing?.start_date||todayISO())}"></div><div class="field"><label>End date</label><input type="date" name="end_date" value="${esc(existing?.end_date||'')}"></div><div class="field full"><label>Instructions</label><textarea name="instructions" placeholder="Use only the directions on the prescription">${esc(existing?.instructions||'')}</textarea></div><div class="form-actions field full"><button type="button" class="btn btn-outline" data-action="close-modal">Cancel</button><button class="btn btn-primary">Save medicine</button></div></form>`;
+  if(type==='medicine') fields=`<form data-form="save-medicine" data-id="${esc(id)}" class="form-grid"><div class="field full"><label>Patient</label><select name="patient_id" required>${patientOptions(existing?.patient_id||activePatient()?.id)}</select></div><div class="field"><label>Medicine name *</label><input name="name" value="${esc(existing?.name||'')}" required></div><div class="field"><label>Strength</label><input name="strength" value="${esc(existing?.strength||'')}" placeholder="500 mg"></div><div class="field"><label>Dosage form</label><select name="dosage_form"><option>Tablet</option><option>Capsule</option><option>Liquid</option><option>Other</option></select></div><div class="field"><label>Amount per dose</label><input type="number" name="dose_amount" min="0.1" step="0.1" value="${esc(existing?.dose_amount||1)}" required></div><div class="field"><label>Dose unit</label><select name="dose_unit"><option>tablet</option><option>capsule</option><option>ml</option><option>puff</option><option>unit</option></select></div><div class="field"><label>Route</label><select name="route"><option>Oral</option><option>Topical</option><option>Inhalation</option><option>Other</option></select></div><div class="field full"><label>Medicine photo (optional)</label><input name="image" type="file" accept="image/jpeg,image/png"><small>JPG / PNG / WebP · up to 15 MB before upload. Images are resized to max 1600 px and JPEG optimized before saving (5 MB storage limit).</small></div><div class="field"><label>Start date</label><input type="date" name="start_date" value="${esc(existing?.start_date||todayISO())}"></div><div class="field"><label>End date</label><input type="date" name="end_date" value="${esc(existing?.end_date||'')}"></div><div class="field full"><label>Instructions</label><textarea name="instructions" placeholder="Use only the directions on the prescription">${esc(existing?.instructions||'')}</textarea></div><div class="form-actions field full"><button type="button" class="btn btn-outline" data-action="close-modal">Cancel</button><button class="btn btn-primary">Save medicine</button></div></form>`;
   if(type==='schedule') {
     const pref=state.notificationPreferences||{};
     const patient=state.patients.find(x=>x.id===existing?.patient_id)||activePatient();
@@ -501,6 +501,23 @@ function renderModal(type,id=''){
 }
 
 // Form submissions
+async function compressImage(file){
+  if(!file||!file.type?.startsWith('image/'))return file;
+  if(!['image/jpeg','image/png','image/webp'].includes(file.type))throw new Error('Choose a JPG, PNG or WebP image.');
+  let bitmap;
+  try{bitmap=await createImageBitmap(file,{imageOrientation:'from-image'});}catch{bitmap=await createImageBitmap(file);}
+  try{
+    const scale=Math.min(1,1600/Math.max(bitmap.width,bitmap.height));
+    const canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.round(bitmap.width*scale));canvas.height=Math.max(1,Math.round(bitmap.height*scale));
+    const ctx=canvas.getContext('2d',{alpha:false});ctx.fillStyle='#ffffff';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(bitmap,0,0,canvas.width,canvas.height);
+    const encode=q=>new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',q));
+    let blob=await encode(0.86);if(!blob)return file;
+    if(blob.size>2.5*1024*1024){const smaller=await encode(0.78);if(smaller&&smaller.size<blob.size)blob=smaller;}
+    const name=(file.name.replace(/\.[^.]+$/,'')||'medimate-photo')+'.jpg';
+    return new File([blob],name,{type:'image/jpeg',lastModified:Date.now()});
+  }finally{bitmap.close?.();}
+}
+
 async function submitForm(form){
   const kind=form.dataset.form;const fd=new FormData(form);const v=Object.fromEntries(fd.entries());
   const patientId=v.patient_id||activePatient()?.id;
@@ -524,9 +541,17 @@ async function submitForm(form){
       const payload={patient_id:patientId,created_by:'demo-user',name:v.name,strength:v.strength,dosage_form:v.dosage_form,dose_amount:Number(v.dose_amount),dose_unit:v.dose_unit,route:v.route,start_date:v.start_date||null,end_date:v.end_date||null,instructions:v.instructions,is_active:true,image_url:imageUrl};
       const id=form.dataset.id||`demo-med-${Date.now()}`;state.medicines=form.dataset.id?state.medicines.map(m=>m.id===id?{...m,...payload}:m):[...state.medicines,{...payload,id}];closeModal();renderShell();toast('Demo medicine saved.','success');return;
     }
-    if(image&&image.size){if(image.size>5*1024*1024)throw new Error('Please choose a medicine photo smaller than 5 MB.');const ext=image.name.split('.').pop().toLowerCase();const path=`${patientId}/medicines/${crypto.randomUUID()}.${ext}`;const {error:uploadError}=await supabase.storage.from(MEDIMATE_CONFIG.STORAGE_BUCKET).upload(path,image,{contentType:image.type,upsert:false});if(uploadError)throw uploadError;imagePath=path;}
+    let uploadedImagePath=null;
+    if(image&&image.size){
+      if(image.size>15*1024*1024)throw new Error('Original medicine photo must be 15 MB or smaller.');
+      const optimized=await compressImage(image);
+      if(optimized.size>5*1024*1024)throw new Error('The optimized photo is still larger than 5 MB. Choose a smaller image.');
+      const path=`${patientId}/medicines/${crypto.randomUUID()}.jpg`;
+      const {error:uploadError}=await supabase.storage.from(MEDIMATE_CONFIG.STORAGE_BUCKET).upload(path,optimized,{contentType:'image/jpeg',upsert:false});
+      if(uploadError)throw uploadError;imagePath=path;uploadedImagePath=path;
+    }
     const payload={patient_id:patientId,created_by:current?.created_by||state.user.id,name:v.name,strength:v.strength,dosage_form:v.dosage_form,dose_amount:Number(v.dose_amount),dose_unit:v.dose_unit,route:v.route,start_date:v.start_date||null,end_date:v.end_date||null,instructions:v.instructions,is_active:true,image_path:imagePath};
-    const q=form.dataset.id?supabase.from('medicines').update(payload).eq('id',form.dataset.id):supabase.from('medicines').insert(payload);const {data:savedMedicine,error}=await q.select().single();if(error){if(imagePath&&imagePath!==current?.image_path)await supabase.storage.from(MEDIMATE_CONFIG.STORAGE_BUCKET).remove([imagePath]);throw error;}if(!savedMedicine)throw new Error('Medicine was not saved. No database row was returned.');closeModal();await loadUserData();renderShell();toast('Medicine saved.','success');return;
+    const q=form.dataset.id?supabase.from('medicines').update(payload).eq('id',form.dataset.id):supabase.from('medicines').insert(payload);const {data:savedMedicine,error}=await q.select().single();if(error){if(uploadedImagePath)await supabase.storage.from(MEDIMATE_CONFIG.STORAGE_BUCKET).remove([uploadedImagePath]);throw error;}if(!savedMedicine){if(uploadedImagePath)await supabase.storage.from(MEDIMATE_CONFIG.STORAGE_BUCKET).remove([uploadedImagePath]);throw new Error('Medicine was not saved. No database row was returned.');}if(uploadedImagePath&&current?.image_path)await supabase.storage.from(MEDIMATE_CONFIG.STORAGE_BUCKET).remove([current.image_path]);closeModal();await loadUserData();renderShell();toast('Medicine saved.','success');return;
   }
   if(kind==='save-device'){
     const payload={patient_id:patientId,device_name:v.device_name||'Medimate Smart Dispenser',device_code:v.device_code.trim(),status:'offline',battery_capacity_mah:v.battery_capacity_mah?Number(v.battery_capacity_mah):null,average_current_ma:v.average_current_ma?Number(v.average_current_ma):null};
@@ -534,18 +559,63 @@ async function submitForm(form){
     const {data:savedDevice,error}=await supabase.from('devices').insert(payload).select().single();if(error)throw error;if(!savedDevice)throw new Error('Device was not saved.');closeModal();await loadUserData();renderShell();toast('Device registered with 21 empty slots.','success');return;
   }
   if(kind==='save-schedule'){
-    const days=[Number(v.day_of_week)];if(!Number.isInteger(days[0])||days[0]<0||days[0]>6)throw new Error('Choose a weekday.');
-    const slot=v.slot_number?Number(v.slot_number):null;const payload={patient_id:v.patient_id,medicine_id:v.medicine_id,device_id:v.device_id||null,slot_number:slot,days_of_week:days,scheduled_time:v.scheduled_time,dose_amount:Number(v.dose_amount),dose_unit:v.dose_unit,reminder_minutes:[Number(v.guardian_reminder||15),Number(v.patient_reminder||5)],start_date:todayISO(),is_active:true};
-    if(payload.device_id&&!slot)throw new Error('Choose a slot number when a device is selected.');
-    if(state.demo){state.schedules.push({id:`demo-sch-${Date.now()}`,...payload});if(payload.device_id){const slotRec=state.slots.find(s=>s.device_id===payload.device_id&&s.slot_number===slot);if(slotRec){slotRec.medicine_id=payload.medicine_id;}}closeModal();renderShell();toast('Demo schedule saved.','success');return;}
-    const {data,error}=await supabase.from('medication_schedules').insert(payload).select().single();if(error)throw error;
-    if(payload.device_id&&slot){const {data:slotUpdate,error:slotError}=await supabase.from('device_slots').update({medicine_id:payload.medicine_id,schedule_id:data.id,updated_at:new Date().toISOString()}).eq('device_id',payload.device_id).eq('slot_number',slot).select('id').maybeSingle();if(slotError||!slotUpdate){await supabase.from('medication_schedules').delete().eq('id',data.id);if(slotError)throw slotError;throw new Error('The dispenser slot could not be linked. The incomplete schedule was removed; check the device slot map and try again.');}}
-    closeModal();await loadUserData();renderShell();toast('Medication schedule saved.','success');return;
+    if(state.role!=='guardian')throw new Error('Only the guardian can create or edit medicine schedules.');
+    const current=form.dataset.id?state.schedules.find(s=>s.id===form.dataset.id):null;
+    const day=Number(v.day_of_week);
+    if(!Number.isInteger(day)||day<0||day>6)throw new Error('Choose a weekday.');
+    const deviceId=v.device_id||null,slot=deviceId&&v.slot_number?Number(v.slot_number):null;
+    if(deviceId&&!slot)throw new Error('Choose a physical slot for this device.');
+    if(slot&&(!Number.isInteger(slot)||slot<1||slot>21))throw new Error('Slot number must be between 1 and 21.');
+    const medicine=state.medicines.find(m=>m.id===v.medicine_id&&m.patient_id===v.patient_id);
+    if(!medicine)throw new Error('Choose a medicine belonging to the selected patient.');
+    const device=deviceId?state.devices.find(d=>d.id===deviceId&&d.patient_id===v.patient_id):null;
+    if(deviceId&&!device)throw new Error('Choose a dispenser assigned to the selected patient.');
+    const startDate=v.start_date||todayISO(),endDate=v.end_date||null;
+    if(endDate&&endDate<startDate)throw new Error('End date must be on or after the start date.');
+    const targetSlot=deviceId&&slot?state.slots.find(s=>s.device_id===deviceId&&s.slot_number===slot):null;
+    if(deviceId&&slot&&!targetSlot)throw new Error('That dispenser slot was not found. Refresh device status and reopen this form.');
+    if(targetSlot?.schedule_id&&targetSlot.schedule_id!==current?.id)throw new Error('That slot is already assigned. Choose a free slot.');
+    const payload={patient_id:v.patient_id,medicine_id:v.medicine_id,device_id:deviceId,slot_number:slot,days_of_week:[day],scheduled_time:v.scheduled_time,dose_amount:Number(v.dose_amount),dose_unit:v.dose_unit,reminder_minutes:[Number(v.guardian_reminder||15),Number(v.patient_reminder||5)],start_date:startDate,end_date:endDate,is_active:current?.is_active??true};
+    if(state.demo){
+      const scheduleId=current?.id||`demo-sch-${Date.now()}`;
+      state.schedules=current?state.schedules.map(s=>s.id===current.id?{...s,...payload}:s):[...state.schedules,{id:scheduleId,...payload}];
+      const previousSlot=state.slots.find(s=>s.device_id===current?.device_id&&s.slot_number===current?.slot_number);
+      if(previousSlot&&(current.device_id!==deviceId||Number(current.slot_number)!==Number(slot))){previousSlot.schedule_id=null;previousSlot.medicine_id=null;}
+      if(deviceId&&slot){const target=state.slots.find(s=>s.device_id===deviceId&&s.slot_number===slot);if(target){target.schedule_id=scheduleId;target.medicine_id=v.medicine_id;}}
+      closeModal();renderShell();toast('Demo schedule saved.','success');return;
+    }
+    const previous=current?{patient_id:current.patient_id,medicine_id:current.medicine_id,device_id:current.device_id,slot_number:current.slot_number,days_of_week:current.days_of_week,scheduled_time:current.scheduled_time,dose_amount:current.dose_amount,dose_unit:current.dose_unit,reminder_minutes:current.reminder_minutes,start_date:current.start_date,end_date:current.end_date,is_active:current.is_active}:null;
+    const query=current?supabase.from('medication_schedules').update(payload).eq('id',current.id):supabase.from('medication_schedules').insert(payload);
+    const {data:savedSchedule,error}=await query.select().single();
+    if(error)throw error;
+    const scheduleId=savedSchedule.id;
+    if(deviceId&&slot){
+      const {data:linkedSlot,error:slotError}=await supabase.from('device_slots').update({medicine_id:v.medicine_id,schedule_id:scheduleId,updated_at:new Date().toISOString()}).eq('device_id',deviceId).eq('slot_number',slot).select('id').maybeSingle();
+      if(slotError||!linkedSlot){
+        if(current)await supabase.from('medication_schedules').update(previous).eq('id',scheduleId);
+        else await supabase.from('medication_schedules').delete().eq('id',scheduleId);
+        if(slotError)throw slotError;
+        throw new Error('The slot could not be reserved. The schedule change was rolled back; refresh and choose a free slot.');
+      }
+    }
+    if(current?.device_id&&current?.slot_number&&(current.device_id!==deviceId||Number(current.slot_number)!==Number(slot))){
+      const {error:clearError}=await supabase.from('device_slots').update({medicine_id:null,schedule_id:null,updated_at:new Date().toISOString()}).eq('device_id',current.device_id).eq('slot_number',current.slot_number);
+      if(clearError)toast('Schedule saved, but its old slot could not be cleared. Check the slot map.','error');
+    }
+    closeModal();await loadUserData();renderShell();toast(current?'Schedule updated.':'Medication schedule saved.','success');return;
   }
   if(kind==='save-prescription'){
     let filePath=null,fileName=null;const file=fd.get('file');
     if(state.demo){fileName=file?.name||null;state.prescriptions.unshift({id:`demo-rx-${Date.now()}`,patient_id:patientId,doctor_name:v.doctor_name,clinic_name:v.clinic_name,prescription_date:v.prescription_date,file_name:fileName,notes:v.notes});closeModal();renderShell();toast('Demo prescription saved.','success');return;}
-    if(file&&file.size){if(file.size>5*1024*1024)throw new Error('Please choose a file smaller than 5 MB.');const ext=file.name.split('.').pop().toLowerCase();const path=`${patientId}/${crypto.randomUUID()}.${ext}`;const {error}=await supabase.storage.from(MEDIMATE_CONFIG.STORAGE_BUCKET).upload(path,file,{contentType:file.type,upsert:false});if(error)throw error;filePath=path;fileName=file.name;}
+    if(file&&file.size){
+      fileName=file.name;let uploadFile=file;
+      if(file.type.startsWith('image/')){if(file.size>15*1024*1024)throw new Error('Original prescription image must be 15 MB or smaller.');uploadFile=await compressImage(file);}
+      if(uploadFile.size>5*1024*1024)throw new Error('Uploaded file must be 5 MB or smaller after image optimization. PDF files are not compressed.');
+      const ext=uploadFile.type==='image/jpeg'?'jpg':file.name.split('.').pop().toLowerCase();
+      const path=`${patientId}/${crypto.randomUUID()}.${ext}`;
+      const {error}=await supabase.storage.from(MEDIMATE_CONFIG.STORAGE_BUCKET).upload(path,uploadFile,{contentType:uploadFile.type||file.type,upsert:false});
+      if(error)throw error;filePath=path;
+    }
     const {data:savedPrescription,error}=await supabase.from('prescriptions').insert({patient_id:patientId,uploaded_by:state.user.id,doctor_name:v.doctor_name,clinic_name:v.clinic_name,prescription_date:v.prescription_date||todayISO(),file_path:filePath,file_name:fileName,notes:v.notes}).select().single();if(error){if(filePath)await supabase.storage.from(MEDIMATE_CONFIG.STORAGE_BUCKET).remove([filePath]);throw error;}if(!savedPrescription)throw new Error('Prescription record was not saved.');closeModal();await loadUserData();renderShell();toast('Prescription record saved.','success');return;
   }
   if(kind==='send-message'){
