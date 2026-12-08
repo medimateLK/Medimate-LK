@@ -268,7 +268,7 @@ async function init() {
   renderAuth();
 }
 
-async function queryTable(table, columns='*', configure=()=>{}) {
+async function queryTable(table, columns='*', configure=q=>q) {
   let q=supabase.from(table).select(columns);q=configure(q);
   const {data,error}=await q;
   if(error){console.error('Medimate data load failed ['+table+']:',error);if(!state.dataLoadErrors.includes(table))state.dataLoadErrors.push(table);return [];}
