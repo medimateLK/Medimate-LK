@@ -148,7 +148,7 @@ The ESP32 must not unlock a slot merely because it receives a network command. I
 
 ## Backend validation update (Edge Function version 8)
 
-The server rejects button/compartment events that are missing a stable event ID, have an invalid timezone-aware timestamp, use an unassigned slot, occur before the configured time, fall on an inactive weekday, fall outside the schedule date range, or arrive on a different Sri Lanka local calendar day. Only `compartment_opened` with `sensor_confirmed: true` creates a medication log. The database enforces one log per `(schedule_id, scheduled_for)`.
+The server rejects button/compartment events that are missing a stable event ID, have an invalid timezone-aware timestamp, use an unassigned slot, occur before the configured time, fall on an inactive weekday, fall outside the schedule date range, or arrive on a different Sri Lanka local calendar day. Only `compartment_opened` with `sensor_confirmed: true` creates a medication log. The database enforces one log per `(schedule_id, scheduled_for)`. Version 8 correctly extracts the standard `Authorization: Bearer <JWT>` header during Guardian provisioning and accepts timezone offsets such as `+05:30` as well as `Z` timestamps.
 
 
 A production device must send a `schedule_synced` telemetry event only after it has validated the full response and committed the schedule snapshot to non-volatile storage. The backend updates `devices.last_sync_at` on this event, not merely when the HTTP schedule response is requested. The connection-test sketch does not send `schedule_synced` because it only prints the response.
