@@ -58,6 +58,7 @@ assert.ok(app.includes('PASSWORD_RECOVERY'), 'Password recovery callback exists'
 assert.ok(app.includes('updateUser({password:values.password})'), 'User can save a new password');
 assert.ok(app.includes('signInWithPassword'), 'Email/password sign-in is implemented');
 assert.ok(app.includes('state.role=profile.role'), 'Role is loaded from authenticated profile across devices');
+assert.ok(app.includes("state.profile?.account_status!=='active' || state.doctorProfile?.verification_status!=='verified'"), 'Doctor workspace requires both account activation and professional verification');
 assert.ok(app.includes('restoreRouteForRole(state.role)'), 'A successful email/password sign-in restores a valid requested page for the authenticated role');
 assert.ok(app.includes('data-action="retry-data-load"') && app.includes("if(action==='retry-data-load')"), 'A recoverable data-load warning has an explicit retry action');
 assert.ok(app.includes('return null;') && app.includes('if(rows!==null)state[keys[index]]=rows;'), 'Failed table reads preserve previously loaded records instead of replacing them with empty arrays');
