@@ -1,14 +1,15 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 
-const [app, config, firmware, guide, protocol, edge, rlsMigration] = await Promise.all([
+const [app, config, firmware, guide, protocol, edge, rlsMigration, deviceRls] = await Promise.all([
   readFile(new URL('../app.js', import.meta.url), 'utf8'),
   readFile(new URL('../config.js', import.meta.url), 'utf8'),
   readFile(new URL('../firmware/ESP32_Connection_Test.ino', import.meta.url), 'utf8'),
   readFile(new URL('../firmware/README_ESP32_SETUP.md', import.meta.url), 'utf8'),
   readFile(new URL('../firmware/DEVICE_PROTOCOL.md', import.meta.url), 'utf8'),
   readFile(new URL('../supabase/functions/medimate-device/index.ts', import.meta.url), 'utf8'),
-  readFile(new URL('../supabase/migrations/202612090002_fix_patient_profile_rls_recursion_and_rollback.sql', import.meta.url), 'utf8')
+  readFile(new URL('../supabase/migrations/202612090002_fix_patient_profile_rls_recursion_and_rollback.sql', import.meta.url), 'utf8'),
+  readFile(new URL('../supabase/migrations/202612090003_restrict_dispenser_reads_to_guardians.sql', import.meta.url), 'utf8')
 ]);
 
 const guardianNav = app.match(/guardian:\s*\[([\s\S]*?)\],\s*patient:/)?.[1] || '';
@@ -60,6 +61,7 @@ assert.ok(!app.includes('Check Supabase Data API exposure and RLS settings.'), '
 assert.ok(rlsMigration.includes('app_private.can_access_patient(id)'), 'Patient profile visibility uses the server-side relationship helper');
 assert.ok(rlsMigration.includes('guardian_user_id = (select auth.uid())'), 'Guardian relationship rows are isolated to their owner');
 assert.ok(rlsMigration.includes('or created_by = (select auth.uid())'), 'Patient-profile insert/link failure can clean up a creator-owned orphan');
+assert.ok(deviceRls.includes('using (app_private.can_manage_patient(patient_id))') && deviceRls.includes('public.device_slots') && deviceRls.includes('public.device_events'), 'Only Guardians who manage a patient can read device, slot and hardware event data');
 assert.ok(app.includes("window.addEventListener('popstate'"), 'Browser Back/Forward is handled');
 assert.equal((app.match(/addEventListener\('popstate'/g)||[]).length, 1, 'One popstate listener is registered');
 assert.ok(app.includes('lastMedimateUrl') && app.includes('showExitConfirmation()'), 'App root Back action can show exit confirmation');
