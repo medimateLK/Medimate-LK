@@ -1,1 +1,76 @@
+name: Medimate LK - Extract source
 
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  extract-source:
+    if: github.event_name == 'workflow_dispatch' || github.event.head_commit.message != 'Extract Medimate source archive'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Extract uploaded application archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -f Medimate_LK_GitHub_Upload.zip
+          python - <<'PY'
+          import pathlib, zipfile, shutil, sys
+          archive = pathlib.Path("Medimate_LK_GitHub_Upload.zip")
+          tmp = pathlib.Path("_medimate_extract")
+          if tmp.exists():
+              shutil.rmtree(tmp)
+          tmp.mkdir()
+          with zipfile.ZipFile(archive) as z:
+              bad = z.testzip()
+              if bad:
+                  raise SystemExit(f"Corrupt ZIP member: {bad}")
+              z.extractall(tmp)
+          indexes = [p for p in tmp.rglob("*") if p.is_file() and p.name.lower() == "index.html"]
+          if not indexes:
+              print("Archive contents:")
+              for p in sorted(tmp.rglob("*")):
+                  print(p)
+              raise SystemExit("No index.html found in uploaded ZIP; refusing to publish an empty site.")
+          index = sorted(indexes, key=lambda p: (len(p.parts), len(str(p))))[0]
+          root = index.parent
+          print(f"Application root detected: {root}")
+          for item in root.iterdir():
+              target = pathlib.Path(item.name)
+              if target.exists() and target.is_dir() and item.is_dir():
+                  shutil.copytree(item, target, dirs_exist_ok=True)
+              elif item.is_dir():
+                  shutil.copytree(item, target, dirs_exist_ok=True)
+              else:
+                  shutil.copy2(item, target)
+          print("Extracted top-level files:")
+          for p in sorted(pathlib.Path(".").iterdir()):
+              if p.name not in {".git", "_medimate_extract"}:
+                  print(p.name + ("/" if p.is_dir() else ""))
+          shutil.rmtree(tmp)
+          archive.unlink()
+          PY
+
+      - name: Commit extracted application files
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "No extracted source changes to commit."
+          else
+            git commit -m "Extract Medimate source archive"
+            git push origin main
+          fi
