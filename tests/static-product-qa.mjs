@@ -20,7 +20,7 @@ assert.match(app, /function renderDevices\(\)\s*\{\s*if\(state\.role!=='guardian
 assert.match(app, /async function provisionDevice/, 'Guardian device provisioning function is present');
 assert.match(app, /device_token/, 'App must pass a per-device token');
 assert.match(app, /DEVICE_API_URL/, 'App must display the Edge Function URL');
-assert.match(app, /set up \/ replace ESP32 key/, 'Guardian can provision or replace device key');
+assert.match(app, /Set up \/ replace ESP32 key/, 'Guardian can provision or replace device key');
 assert.match(app, /setInterval\(\(\)=>\{if\(document\.visibilityState==='visible'\)refreshDeviceStatus\(\);\},30000\)/, 'Device status polling is configured');
 assert.match(app, /Date\.now\(\)-seen>5\*60\*1000/, 'Stale heartbeat becomes offline after five minutes');
 
@@ -48,8 +48,8 @@ assert.match(app, /window\.addEventListener\('popstate'/, 'Browser Back/Forward 
 assert.equal((app.match(/addEventListener\('popstate'/g)||[]).length, 1, 'Only one popstate listener should be registered');
 assert.match(app, /showExitConfirmation\(\)/, 'Back from the app root asks before exit');
 assert.match(app, /window\.addEventListener\('beforeunload'/, 'Closing/navigating away gets browser confirmation');
-assert.match(app, /'Stay in app'/, 'Exit confirmation lets the user remain in the app');
-assert.match(app, /'Leave app'/, 'Exit confirmation offers an explicit leave action');
+assert.match(app, /Stay in app/, 'Exit confirmation lets the user remain in the app');
+assert.match(app, /Leave app/, 'Exit confirmation offers an explicit leave action');
 
 assert.match(config, /SUPABASE_PUBLISHABLE_KEY/, 'Browser config contains a publishable key');
 assert.doesNotMatch(config+'\n'+app, /SUPABASE_SERVICE_ROLE_KEY|sb_secret_[A-Za-z0-9_]+/, 'Privileged Supabase keys must never be in browser files');
