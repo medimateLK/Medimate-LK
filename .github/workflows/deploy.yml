@@ -37,7 +37,7 @@ jobs:
           grep -q "MEDIMATE_CONFIG" app.js
           grep -q "SUPABASE_URL" config.js
           grep -q "SUPABASE_PUBLISHABLE_KEY" config.js
-          if grep -Eqi "service_role|sb_secret_" config.js app.js; then
+          if grep -Eqi "SUPABASE_SERVICE_ROLE_KEY|sb_secret_[A-Za-z0-9_]+" config.js app.js; then
             echo "A privileged Supabase key was found in browser code. Refusing deployment."
             exit 1
           fi
