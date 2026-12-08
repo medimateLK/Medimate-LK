@@ -104,7 +104,7 @@ Deno.serve(async (req: Request) => {
       if (error) return json({ error: "Could not retrieve device schedule" }, 500);
       const now = new Date().toISOString();
       const { error: updateError } = await admin.from("devices")
-        .update({ status: "online", last_seen_at: now, last_sync_at: now, updated_at: now }).eq("id", deviceId);
+        .update({ status: "online", last_seen_at: now, updated_at: now }).eq("id", deviceId);
       if (updateError) return json({ error: "Schedule was read but device status could not be updated" }, 500);
       return json({ success: true, device_id: deviceId, timezone: "Asia/Colombo", server_time: now, schedules: schedules || [] });
     }
