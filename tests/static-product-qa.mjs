@@ -1,13 +1,14 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 
-const [app, config, firmware, guide, protocol, edge] = await Promise.all([
+const [app, config, firmware, guide, protocol, edge, rlsMigration] = await Promise.all([
   readFile(new URL('../app.js', import.meta.url), 'utf8'),
   readFile(new URL('../config.js', import.meta.url), 'utf8'),
   readFile(new URL('../firmware/ESP32_Connection_Test.ino', import.meta.url), 'utf8'),
   readFile(new URL('../firmware/README_ESP32_SETUP.md', import.meta.url), 'utf8'),
   readFile(new URL('../firmware/DEVICE_PROTOCOL.md', import.meta.url), 'utf8'),
-  readFile(new URL('../supabase/functions/medimate-device/index.ts', import.meta.url), 'utf8')
+  readFile(new URL('../supabase/functions/medimate-device/index.ts', import.meta.url), 'utf8'),
+  readFile(new URL('../supabase/migrations/202612090002_fix_patient_profile_rls_recursion_and_rollback.sql', import.meta.url), 'utf8')
 ]);
 
 const guardianNav = app.match(/guardian:\s*\[([\s\S]*?)\],\s*patient:/)?.[1] || '';
@@ -49,6 +50,11 @@ assert.ok(app.includes('PASSWORD_RECOVERY'), 'Password recovery callback exists'
 assert.ok(app.includes('updateUser({password:values.password})'), 'User can save a new password');
 assert.ok(app.includes('signInWithPassword'), 'Email/password sign-in is implemented');
 assert.ok(app.includes('state.role=profile.role'), 'Role is loaded from authenticated profile across devices');
+assert.ok(app.includes('restoreRouteForRole(state.role)'), 'A successful email/password sign-in restores a valid requested page for the authenticated role');
+assert.ok(app.includes('data-action="retry-data-load"') && app.includes("if(action==='retry-data-load')"), 'A recoverable data-load warning has an explicit retry action');
+assert.ok(rlsMigration.includes('app_private.can_access_patient(id)'), 'Patient profile visibility uses the server-side relationship helper');
+assert.ok(rlsMigration.includes('guardian_user_id = (select auth.uid())'), 'Guardian relationship rows are isolated to their owner');
+assert.ok(rlsMigration.includes('or created_by = (select auth.uid())'), 'Patient-profile insert/link failure can clean up a creator-owned orphan');
 assert.ok(app.includes("window.addEventListener('popstate'"), 'Browser Back/Forward is handled');
 assert.equal((app.match(/addEventListener\('popstate'/g)||[]).length, 1, 'One popstate listener is registered');
 assert.ok(app.includes('lastMedimateUrl') && app.includes('showExitConfirmation()'), 'App root Back action can show exit confirmation');
