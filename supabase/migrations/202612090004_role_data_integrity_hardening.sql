@@ -229,7 +229,8 @@ LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path TO ''
 SET row_security TO 'off'
-AS $\1
+AS $
+DECLARE
   v_user_id uuid := auth.uid();
   v_patient public.patient_profiles%ROWTYPE;
 BEGIN
@@ -277,7 +278,8 @@ LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path TO ''
 SET row_security TO 'off'
-AS $\1
+AS $
+DECLARE
   v_user_id uuid := auth.uid();
   v_current public.medication_schedules%ROWTYPE;
   v_saved public.medication_schedules%ROWTYPE;
