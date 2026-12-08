@@ -36,7 +36,9 @@ assert.ok(app.includes('The slot could not be reserved'), 'Slot conflicts get ex
 
 assert.ok(app.includes('async function compressImage(file)'), 'Image compression is asynchronous');
 assert.ok(app.includes('createImageBitmap'), 'Image decoder honours orientation');
-assert.ok(app.includes('1600/Math.max(bitmap.width,bitmap.height)'), 'Image longest edge is limited');
+assert.ok(app.includes('drawAt(1600)') && app.includes('drawAt(1280)'), 'Image dimensions are reduced progressively before upload');
+assert.ok(app.includes("typeof createImageBitmap==='function'") && app.includes('new Image()') && app.includes('URL.revokeObjectURL'), 'Image decoding has a mobile-browser fallback and cleans up object URLs');
+assert.ok(app.includes("canvas.toBlob(blob=>blob?resolve(blob):reject("), 'Image compression fails clearly instead of uploading an uncompressed unsupported image');
 assert.ok(app.includes('optimized.size>5*1024*1024'), 'Optimized image stays within storage limit');
 assert.ok(app.includes('uploadedImagePath'), 'Failed medicine saves clean up orphan image uploads');
 assert.ok(app.includes('googleIdentity.full_name') && app.includes('update({full_name:providerName'), 'Google identity name can fill an empty/email-derived profile');
