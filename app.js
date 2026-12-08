@@ -503,7 +503,7 @@ function renderModal(type,id=''){
       return `<option value="${n}" ${Number(existing?.slot_number)===n?'selected':''} ${occupied?'disabled':''}>Slot ${String(n).padStart(2,'0')}${label}</option>`;
     }).join('');
     fields=`<form data-form="save-schedule" data-id="${esc(id)}" class="form-grid">
-      <div class="field full"><label>Patient</label><select name="patient_id" required>${patientOptions(patient?.id)}</select></div>
+      ${patient?`<input type="hidden" name="patient_id" value="${esc(patient.id)}"><div class="field full"><label>Patient</label><select disabled>${patientOptions(patient.id)}</select><small>Choose a different patient from the schedule page before adding a new schedule.</small></div>`:''}
       <div class="field full"><label>Medicine *</label><select name="medicine_id" required>${medicines.map(m=>`<option value="${esc(m.id)}" ${m.id===existing?.medicine_id?'selected':''}>${esc(m.name)} ${esc(m.strength||'')}</option>`).join('')}</select></div>
       <div class="field"><label>Time *</label><input name="scheduled_time" type="time" value="${esc(String(existing?.scheduled_time||'').slice(0,5))}" required></div>
       <div class="field"><label>Dose amount</label><input name="dose_amount" type="number" min="0.1" step="0.1" value="${esc(existing?.dose_amount??1)}" required></div>
@@ -723,7 +723,6 @@ app.addEventListener('click',async e=>{
     }
     if(action==='copy-code'){await navigator.clipboard.writeText(btn.dataset.code);toast('Patient link code copied.','success');}
     if(action==='link-doctor'){await linkDoctor(btn.dataset.id);}
-    if(action==='patient-filter'){state.selectedPatient=btn.value;renderShell();}
     if(action==='select-patient'){state.selectedPatient=btn.dataset.id;navigateToPage(btn.dataset.page||'dashboard');}
     if(action==='simulate-dose'){
       if(!state.demo){throw new Error('Device events must come from the ESP32 hardware in a live account.');}
@@ -747,6 +746,26 @@ app.addEventListener('click',async e=>{
     }
     if(action==='forgot-password'){state.mode='recovery';renderAuth();return;}
   }catch(err){console.error(err);toast(err.message||'Action could not be completed.','error');}
+});
+
+app.addEventListener('change',e=>{
+  const field=e.target;
+  if(field.matches('select[data-action="patient-filter"]')){
+    state.selectedPatient=field.value;renderShell();return;
+  }
+  if(field.matches('select[name="device_id"]')){
+    const form=field.closest('form[data-form="save-schedule"]');if(!form)return;
+    const slots=form.querySelector('select[name="slot_number"]');if(!slots)return;
+    const scheduleId=form.dataset.id||'';
+    const selectedDevice=field.value;
+    const current=state.schedules.find(s=>s.id===scheduleId);
+    const selectedSlot=current?.device_id===selectedDevice?Number(current.slot_number):0;
+    slots.innerHTML='<option value="">No slot assigned</option>'+Array.from({length:21},(_,i)=>{
+      const n=i+1,slot=state.slots.find(x=>x.device_id===selectedDevice&&Number(x.slot_number)===n);
+      const occupied=slot?.schedule_id&&slot.schedule_id!==scheduleId;
+      return `<option value="${n}" ${selectedSlot===n?'selected':''} ${occupied?'disabled':''}>Slot ${String(n).padStart(2,'0')}${occupied?' · Assigned':' · Available'}</option>`;
+    }).join('');
+  }
 });
 
 app.addEventListener('submit',async e=>{
