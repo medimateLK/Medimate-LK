@@ -9,10 +9,11 @@ This checklist separates the items already deployed from the external account se
 - [x] Guardian, Patient and verified-Doctor relationship/access rules.
 - [x] Private Storage bucket `medimate-private` and object policies.
 - [x] Device auto-provisioning of 21 slot records.
-- [x] Device Edge Function `medimate-device` (active version 6).
+- [x] Device Edge Function `medimate-device` (active version 7).
 - [x] Device token provisioning: random token shown once; SHA-256 hash stored server-side.
 - [x] Device heartbeat / battery telemetry endpoint and estimated-runtime calculation fields.
 - [x] Device event validation against Sri Lanka local schedule, weekday, start/end date and physical slot.
+- [x] `last_sync_at` changes only after production firmware confirms it validated and persisted the schedule using `schedule_synced`.
 - [x] Medication logs require sensor-confirmed `compartment_opened`; button presses alone do not mark a dose taken.
 - [x] Device, slot and device-event reads are restricted to linked Guardians; Patient and Doctor roles do not receive device-management data.
 - [x] Unique database index blocks duplicate logs for one schedule occurrence.
