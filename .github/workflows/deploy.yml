@@ -16,12 +16,9 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  build-and-deploy:
+  build:
     if: github.event_name == 'workflow_dispatch' || github.event.head_commit.message != 'Extract Medimate source archive'
     runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - name: Checkout source
         uses: actions/checkout@v4
@@ -54,7 +51,7 @@ jobs:
           cp -R assets/. _site/assets/
           touch _site/.nojekyll
           test -s _site/index.html
-          echo "Prepared files:"
+          echo "Prepared static site files:"
           find _site -maxdepth 2 -type f -printf '%P (%s bytes)\n' | sort
 
       - name: Configure GitHub Pages
@@ -67,9 +64,17 @@ jobs:
         with:
           path: _site
 
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
+
       - name: Verify published application
         shell: bash
         env:
@@ -77,12 +82,25 @@ jobs:
         run: |
           set -euo pipefail
           for path in "" "app.js" "config.js" "styles.css" "assets/medimate-logo.png"; do
-            code="$(curl --silent --show-error --location --output /tmp/medimate-check --write-out '%{http_code}' "${PAGE_URL}${path}")"
+            output="$(mktemp)"
+            code="$(curl --silent --show-error --location --output "$output" --write-out '%{http_code}' "${PAGE_URL}${path}")"
             if [ "$code" != "200" ]; then
               echo "HTTP $code for ${PAGE_URL}${path}"
+              cat "$output" || true
               exit 1
             fi
             echo "HTTP 200: ${PAGE_URL}${path}"
+            case "$path" in
+              "")
+                grep -q "Medimate" "$output"
+                ;;
+              "app.js")
+                grep -q "MEDIMATE_CONFIG" "$output"
+                ;;
+              "config.js")
+                grep -q "ydoshqpfdcquryungybs.supabase.co" "$output"
+                ;;
+            esac
+            rm -f "$output"
           done
-          grep -q "Your Smart Medi Care Assistant" /tmp/medimate-check || true
-          echo "Public Pages files are responding successfully."
+          echo "Live application and all required static assets passed HTTP smoke tests."
