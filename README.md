@@ -37,7 +37,7 @@ The `config.js` file contains the Supabase project URL and browser-safe publisha
 - Edge Function: `medimate-device`
 - Private Storage bucket: `medimate-private`
 
-The schema, relationships, RLS policies, private storage policies and `medimate-device` Edge Function (active version 8) are deployed in the connected project. The Supabase Cron reminder job is also active. Sixteen public tables are present and RLS is enabled on all of them. Device credentials are deliberately server-only.
+The schema, relationships, RLS policies, private storage policies and `medimate-device` Edge Function (active version 8) are deployed in the connected project. The Supabase Cron reminder job is also active. Sixteen public tables are present and RLS is enabled on all of them. Device credentials are deliberately server-only. Database migrations `202612090004` and `202612090005` are applied: patient creation/Guardian linking and schedule/slot changes use atomic RPCs, browser writes are least-privilege, and patient/medicine/device/schedule/log ownership is checked in the database.
 
 ### Required dashboard check: Data API exposure
 
@@ -80,7 +80,18 @@ Resend's SMTP credentials are documented at https://resend.com/changelog/smtp-se
 
 ### Doctor verification
 
-Doctor self-registration creates a `pending` account. This is intentional: a doctor must be verified before seeing patient data. An authorised administrator must validate the registration details and then set `profiles.account_status = 'active'` and `doctor_profiles.verification_status = 'verified'`. Do not allow users to self-verify. Doctors can then view Guardian-connected patients, add/update medicine records they are authorised to review, and add prescription records. Guardian linking is required before patient access.
+Doctor self-registration creates a `pending` account. The registration number, specialisation and workplace are saved to `doctor_profiles`; saving these details does **not** approve the clinician. Patient records remain blocked until an authorised administrator independently verifies the professional registration.
+
+After that check, run [`supabase/admin/verify_doctor.sql`](supabase/admin/verify_doctor.sql) in the Supabase SQL Editor as a trusted project owner. Replace the email placeholder first. The script requires all three professional fields, then sets `doctor_profiles.verification_status = 'verified'` and `profiles.account_status = 'active'`. It is an administrator-only operation; never expose it to browser users. A Guardian can then connect the verified Doctor to the relevant patient.
+
+### Database integrity and save behavior
+
+- Failed data reads no longer replace previously loaded records with empty arrays. The page shows which section failed and offers a retry.
+- After a successful database write, the new record remains visible even if the subsequent refresh fails.
+- New patient profile creation and Guardian linking run in one transaction through `create_patient_with_guardian()`.
+- Schedule creation, editing, pause/activation, and physical slot reservation/release run in one transaction through `save_medication_schedule()`.
+- The browser cannot directly create patient-link rows, write schedules/slots, create dose logs, or self-verify a Doctor. The validated RPCs and server-side device function own those operations.
+- The database rejects cross-patient medicine, device, slot, schedule and dose-log references.
 
 ## 3. GitHub Pages deployment
 
@@ -169,5 +180,8 @@ This is a first-order estimate. Replace configured capacity and average current 
 - `supabase/migrations/202612090001_guard_duplicate_schedule_occurrences.sql` — one-dose-per-schedule-occurrence database guard
 - `supabase/migrations/202612090002_fix_patient_profile_rls_recursion_and_rollback.sql` — fixes recursive patient-profile RLS evaluation and permits safe cleanup when initial Guardian linking fails
 - `supabase/migrations/202612090003_restrict_dispenser_reads_to_guardians.sql` — limits dispenser, slot and hardware-event reads to the managing Guardian
+- `supabase/migrations/202612090004_role_data_integrity_hardening.sql` — account-role protection, patient-level integrity triggers, sensor-source compatibility and atomic RPCs
+- `supabase/migrations/202612090005_client_least_privilege_after_rpc_deploy.sql` — removes legacy direct browser write permissions after the atomic-RPC frontend deployment
+- `supabase/admin/verify_doctor.sql` — owner-only Doctor approval procedure
 - `supabase/GO_LIVE_CHECKLIST.md` — remaining dashboard/provider setup, hardware commissioning and admin tasks
 - `PROJECT_PLAN_SI.md` — client-facing project plan in Sinhala
