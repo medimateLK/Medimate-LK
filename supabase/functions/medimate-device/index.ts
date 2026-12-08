@@ -17,7 +17,7 @@ function randomToken(): string {
   return Array.from(crypto.getRandomValues(new Uint8Array(32))).map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 function parseTimestamp(value: unknown): Date | null {
-  if (typeof value !== "string" || !/(Z|[+-]\\d{2}:\\d{2})$/i.test(value)) return null;
+  if (typeof value !== "string" || !/(Z|[+-]\d{2}:\d{2})$/i.test(value)) return null;
   const parsed = new Date(value);
   return Number.isNaN(parsed.getTime()) ? null : parsed;
 }
@@ -58,7 +58,7 @@ Deno.serve(async (req: Request) => {
     const action = String(body.action || "telemetry");
 
     if (action === "provision") {
-      const jwt = (req.headers.get("Authorization") || "").replace(/^Bearer\\s+/i, "");
+      const jwt = (req.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "");
       if (!jwt) return json({ error: "Sign in as the guardian first" }, 401);
       const { data: authData, error: authError } = await admin.auth.getUser(jwt);
       if (authError || !authData.user) return json({ error: "Invalid user session" }, 401);
