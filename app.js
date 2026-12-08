@@ -13,7 +13,7 @@ const state = {
   menuOpen: false, page: 'dashboard', dataLoadErrors: [], patients: [], medicines: [], schedules: [], devices: [],
   slots: [], prescriptions: [], logs: [], messages: [], notifications: [],
   profiles: [], doctorProfile: null, notificationPreferences: null, selectedPatient: '', search: '',
-  demoData: null, passwordRecovery: false
+  demoData: null, passwordRecovery: false, allowExit: false
 };
 
 const THEME_KEY='medimate-theme';
@@ -26,6 +26,8 @@ function applySavedTheme(){let theme='light';try{theme=localStorage.getItem(THEM
 function toggleTheme(){const theme=document.documentElement.dataset.theme==='dark'?'light':'dark';document.documentElement.dataset.theme=theme;try{localStorage.setItem(THEME_KEY,theme);}catch{}document.querySelector('meta[name="theme-color"]')?.setAttribute('content',theme==='dark'?'#111d29':'#073b70');document.querySelectorAll('.theme-toggle').forEach(button=>{const label=theme==='dark'?'Switch to light mode':'Switch to dark mode';button.innerHTML='<span aria-hidden="true">'+(theme==='dark'?'☀':'☾')+'</span>';button.setAttribute('aria-label',label);button.title=label;});}
 applySavedTheme();
 function updateRoute(page,replace=false){const url=new URL(location.href);if(page==='dashboard')url.searchParams.delete('page');else url.searchParams.set('page',page);history[replace?'replaceState':'pushState']({medimate:true,page},'',url);}
+function ensureExitGuard(){if(!history.state?.medimateExitGuard){history.pushState({medimateExitGuard:true},'',location.href);}}
+function showExitConfirmation(){if($('#exit-confirm-modal'))return;app.insertAdjacentHTML('beforeend',`<div class="modal-backdrop" id="exit-confirm-modal"><div class="modal"><div class="modal-head"><h3>Leave Medimate?</h3></div><p>Are you sure you want to exit the app? Any unsaved form changes may be lost.</p><div class="form-actions"><button class="btn btn-outline" data-action="stay-in-app">Stay in app</button><button class="btn btn-danger" data-action="leave-app">Leave app</button></div></div></div>`);}
 function restoreRouteForRole(role){const requested=new URL(location.href).searchParams.get('page');state.page=requested&&(navMap[role]||[]).some(item=>item[0]===requested)?requested:'dashboard';}
 function navigateToPage(page){if(!(navMap[state.role]||[]).some(item=>item[0]===page))return;if(state.page!==page)updateRoute(page,false);state.page=page;state.menuOpen=false;renderShell();}
 const roleMeta = {
@@ -94,9 +96,10 @@ async function refreshDeviceStatus(){
   if(state.demo||!state.user||state.role!=='guardian')return;
   const ids=state.patients.map(p=>p.id);if(!ids.length)return;
   const {data,error}=await supabase.from('devices').select('*').in('patient_id',ids);
-  if(error){console.warn('Device status refresh failed:',error.message);toast('Could not refresh device status.','error');return;}
+  if(error){console.warn('Device status refresh failed:',error.message);toast('Could not refresh device status.','error');return false;}
   state.devices=data||[];
   if(state.page==='device')renderShell();
+  toast('Device status refreshed.','success');return true;
 }
 function syncDevicePolling(){
   if(window.medimateDevicePoll)clearInterval(window.medimateDevicePoll);
@@ -122,7 +125,7 @@ function setDemo(role) {
   state.medicines=state.demoData.medicines; state.schedules=state.demoData.schedules; state.devices=state.demoData.devices;
   state.prescriptions=state.demoData.prescriptions; state.logs=state.demoData.logs; state.messages=state.demoData.messages;
   state.notifications=state.demoData.notifications; state.slots=state.demoData.slots;
-  state.selectedPatient=state.patients[0]?.id||''; state.page='dashboard'; renderShell();
+  state.selectedPatient=state.patients[0]?.id||''; state.page='dashboard'; ensureExitGuard(); renderShell();
 }
 
 function renderAuth(error='',notice='') {
@@ -213,14 +216,14 @@ async function handleAuthSubmit(form) {
     const {data,error}=await supabase.auth.signUp({email,password,options:{data:{desired_role:state.role,full_name:fullName},emailRedirectTo:location.origin+location.pathname}});
     if(error) throw error;
     if(!data.session){renderAuth('',`A confirmation email has been sent to ${email}. Confirm your email, then sign in as ${roleMeta[state.role].label}.`);return;}
-    state.user=data.user; state.profile=await createOrLoadProfile(data.user,state.role); state.role=state.profile.role; sessionStorage.removeItem('medimate_role'); await loadUserData(); renderShell();
+    state.user=data.user; state.profile=await createOrLoadProfile(data.user,state.role); state.role=state.profile.role; ensureExitGuard(); sessionStorage.removeItem('medimate_role'); await loadUserData(); renderShell();
   }else{
     const {data,error}=await supabase.auth.signInWithPassword({email,password});
     if(error) throw error;
     const profile=await createOrLoadProfile(data.user);
-    if(profile.role!==state.role){await supabase.auth.signOut();throw new Error(`This account is registered as ${roleMeta[profile.role]?.label||profile.role}. Choose that role to sign in.`);}
+    // The authenticated profile is authoritative: the same credentials work from any browser/device.
     if(profile.account_status==='suspended'){await supabase.auth.signOut();throw new Error('This account is currently suspended. Please contact Medimate support.');}
-    state.user=data.user;state.profile=profile;state.role=profile.role;sessionStorage.removeItem('medimate_role');await loadUserData();renderShell();
+    state.user=data.user;state.profile=profile;state.role=profile.role;ensureExitGuard();sessionStorage.removeItem('medimate_role');await loadUserData();renderShell();
   }
 }
 
@@ -247,11 +250,8 @@ async function init() {
         if(roleError) throw roleError;
         profile=await createOrLoadProfile(session.user);
       }
-      if(preferred && profile.role!==preferred){
-        await supabase.auth.signOut();sessionStorage.removeItem('medimate_role');
-        renderAuth(`This account is registered as ${roleMeta[profile.role]?.label||profile.role}. Choose that role to sign in.`);return;
-      }
-      state.user=session.user;state.profile=profile;state.role=profile.role;restoreRouteForRole(state.role);
+      // Existing Google accounts always use their saved role. The picker is only for a new social account.
+      state.user=session.user;state.profile=profile;state.role=profile.role;restoreRouteForRole(state.role);ensureExitGuard();
       if(state.profile.account_status==='suspended'){await supabase.auth.signOut();renderAuth('This account is suspended.');return;}
       sessionStorage.removeItem('medimate_role');await loadUserData();renderShell();return;
     }
@@ -482,7 +482,7 @@ function renderModal(type,id=''){
   const title={patient:existing?'Edit patient':'Add a patient',medicine:existing?'Edit medicine':'Add a medicine',schedule:existing?'Edit medicine schedule':'Create medicine schedule',prescription:'Upload prescription',device:'Register smart dispenser'}[type]||'Details';
   let fields='';
   if(type==='patient') fields=`<form data-form="save-patient" data-id="${esc(id)}" class="form-grid"><div class="field full"><label>Full name *</label><input name="full_name" value="${esc(existing?.full_name||'')}" required></div><div class="field"><label>Date of birth</label><input type="date" name="date_of_birth" value="${esc(existing?.date_of_birth||'')}"></div><div class="field"><label>Gender</label><select name="gender"><option value="">Select</option>${['Male','Female','Other'].map(v=>`<option ${existing?.gender===v?'selected':''}>${v}</option>`).join('')}</select></div><div class="field"><label>Phone</label><input name="phone" value="${esc(existing?.phone||'')}" placeholder="+94"></div><div class="field"><label>Email</label><input name="email" type="email" value="${esc(existing?.email||'')}"></div><div class="field full"><label>Address</label><input name="address" value="${esc(existing?.address||'')}"></div><div class="field"><label>Emergency contact name</label><input name="emergency_contact_name" value="${esc(existing?.emergency_contact_name||'')}"></div><div class="field"><label>Emergency contact phone</label><input name="emergency_contact_phone" value="${esc(existing?.emergency_contact_phone||'')}"></div><div class="field full"><label>Medical notes</label><textarea name="medical_notes">${esc(existing?.medical_notes||'')}</textarea></div><div class="form-actions field full"><button type="button" class="btn btn-outline" data-action="close-modal">Cancel</button><button class="btn btn-primary">Save patient</button></div></form>`;
-  if(type==='medicine') fields=`<form data-form="save-medicine" data-id="${esc(id)}" class="form-grid"><div class="field full"><label>Patient</label><select name="patient_id" required>${patientOptions(existing?.patient_id||activePatient()?.id)}</select></div><div class="field"><label>Medicine name *</label><input name="name" value="${esc(existing?.name||'')}" required></div><div class="field"><label>Strength</label><input name="strength" value="${esc(existing?.strength||'')}" placeholder="500 mg"></div><div class="field"><label>Dosage form</label><select name="dosage_form"><option>Tablet</option><option>Capsule</option><option>Liquid</option><option>Other</option></select></div><div class="field"><label>Amount per dose</label><input type="number" name="dose_amount" min="0.1" step="0.1" value="${esc(existing?.dose_amount||1)}" required></div><div class="field"><label>Dose unit</label><select name="dose_unit"><option>tablet</option><option>capsule</option><option>ml</option><option>puff</option><option>unit</option></select></div><div class="field"><label>Route</label><select name="route"><option>Oral</option><option>Topical</option><option>Inhalation</option><option>Other</option></select></div><div class="field full"><label>Medicine photo (optional)</label><input name="image" type="file" accept="image/jpeg,image/png"><small>JPG / PNG / WebP · up to 15 MB before upload. Images are resized to max 1600 px and JPEG optimized before saving (5 MB storage limit).</small></div><div class="field"><label>Start date</label><input type="date" name="start_date" value="${esc(existing?.start_date||todayISO())}"></div><div class="field"><label>End date</label><input type="date" name="end_date" value="${esc(existing?.end_date||'')}"></div><div class="field full"><label>Instructions</label><textarea name="instructions" placeholder="Use only the directions on the prescription">${esc(existing?.instructions||'')}</textarea></div><div class="form-actions field full"><button type="button" class="btn btn-outline" data-action="close-modal">Cancel</button><button class="btn btn-primary">Save medicine</button></div></form>`;
+  if(type==='medicine') fields=`<form data-form="save-medicine" data-id="${esc(id)}" class="form-grid"><div class="field full"><label>Patient</label><select name="patient_id" required>${patientOptions(existing?.patient_id||activePatient()?.id)}</select></div><div class="field"><label>Medicine name *</label><input name="name" value="${esc(existing?.name||'')}" required></div><div class="field"><label>Strength</label><input name="strength" value="${esc(existing?.strength||'')}" placeholder="500 mg"></div><div class="field"><label>Dosage form</label><select name="dosage_form"><option>Tablet</option><option>Capsule</option><option>Liquid</option><option>Other</option></select></div><div class="field"><label>Amount per dose</label><input type="number" name="dose_amount" min="0.1" step="0.1" value="${esc(existing?.dose_amount||1)}" required></div><div class="field"><label>Dose unit</label><select name="dose_unit"><option>tablet</option><option>capsule</option><option>ml</option><option>puff</option><option>unit</option></select></div><div class="field"><label>Route</label><select name="route"><option>Oral</option><option>Topical</option><option>Inhalation</option><option>Other</option></select></div><div class="field full"><label>Medicine photo (optional)</label><input name="image" type="file" accept="image/jpeg,image/png,image/webp"><small>JPG / PNG / WebP · up to 15 MB before upload. Images are resized to max 1600 px and JPEG optimized before saving (5 MB storage limit).</small></div><div class="field"><label>Start date</label><input type="date" name="start_date" value="${esc(existing?.start_date||todayISO())}"></div><div class="field"><label>End date</label><input type="date" name="end_date" value="${esc(existing?.end_date||'')}"></div><div class="field full"><label>Instructions</label><textarea name="instructions" placeholder="Use only the directions on the prescription">${esc(existing?.instructions||'')}</textarea></div><div class="form-actions field full"><button type="button" class="btn btn-outline" data-action="close-modal">Cancel</button><button class="btn btn-primary">Save medicine</button></div></form>`;
   if(type==='schedule') {
     const pref=state.notificationPreferences||{};
     const patient=state.patients.find(x=>x.id===existing?.patient_id)||activePatient();
@@ -511,7 +511,7 @@ function renderModal(type,id=''){
       <div class="form-actions field full"><button type="button" class="btn btn-outline" data-action="close-modal">Cancel</button><button class="btn btn-primary" ${medicines.length?'':'disabled'}>Save schedule</button></div>
     </form>`;
   }
-  if(type==='prescription'){fields=`<form data-form="save-prescription" class="form-grid"><div class="field full"><label>Patient *</label><select name="patient_id" required>${patientOptions($('#modal-backdrop')?.dataset?.patient||activePatient()?.id)}</select></div><div class="field"><label>Doctor name</label><input name="doctor_name" placeholder="Dr. ..."></div><div class="field"><label>Hospital / clinic</label><input name="clinic_name" placeholder="Clinic name"></div><div class="field"><label>Prescription date</label><input type="date" name="prescription_date" value="${todayISO()}"></div><div class="field"><label>Prescription file (PDF / JPG / PNG)</label><input name="file" type="file" accept="application/pdf,image/jpeg,image/png"></div><div class="field full"><label>Notes</label><textarea name="notes" placeholder="Add context from the appointment"></textarea></div><div class="alert alert-info field full">The uploaded prescription is stored privately. Confirm the written dose and timing before creating medicine schedules.</div><div class="form-actions field full"><button type="button" class="btn btn-outline" data-action="close-modal">Cancel</button><button class="btn btn-primary">Save prescription</button></div></form>`;}
+  if(type==='prescription'){fields=`<form data-form="save-prescription" class="form-grid"><div class="field full"><label>Patient *</label><select name="patient_id" required>${patientOptions($('#modal-backdrop')?.dataset?.patient||activePatient()?.id)}</select></div><div class="field"><label>Doctor name</label><input name="doctor_name" placeholder="Dr. ..."></div><div class="field"><label>Hospital / clinic</label><input name="clinic_name" placeholder="Clinic name"></div><div class="field"><label>Prescription date</label><input type="date" name="prescription_date" value="${todayISO()}"></div><div class="field"><label>Prescription file (PDF / JPG / PNG)</label><input name="file" type="file" accept="application/pdf,image/jpeg,image/png,image/webp"></div><div class="field full"><label>Notes</label><textarea name="notes" placeholder="Add context from the appointment"></textarea></div><div class="alert alert-info field full">The uploaded prescription is stored privately. Confirm the written dose and timing before creating medicine schedules.</div><div class="form-actions field full"><button type="button" class="btn btn-outline" data-action="close-modal">Cancel</button><button class="btn btn-primary">Save prescription</button></div></form>`;}
   if(type==='device'){fields=`<form data-form="save-device" class="form-grid"><div class="field full"><label>Patient *</label><select name="patient_id" required>${patientOptions(activePatient()?.id)}</select></div><div class="field"><label>Device name</label><input name="device_name" value="Medimate Smart Dispenser"></div><div class="field"><label>Device code *</label><input name="device_code" placeholder="MD-001" required></div><div class="field"><label>Battery capacity (mAh)</label><input name="battery_capacity_mah" type="number" min="1" placeholder="Enter after battery selection"></div><div class="field"><label>Measured average current (mA)</label><input name="average_current_ma" type="number" min="1" placeholder="Measure on prototype"></div><div class="field full"><small>Battery runtime can only be estimated after the battery capacity and measured average current are known. The 21 empty slot records are created automatically.</small></div><div class="form-actions field full"><button type="button" class="btn btn-outline" data-action="close-modal">Cancel</button><button class="btn btn-primary">Register device</button></div></form>`;}
   app.insertAdjacentHTML('beforeend',`<div class="modal-backdrop" id="modal-backdrop" data-patient="${esc(document.activeElement?.dataset?.patient||'')}"><div class="modal"><div class="modal-head"><h3>${title}</h3><button class="close-modal" data-action="close-modal">×</button></div>${fields}</div></div>`);
 }
@@ -682,8 +682,10 @@ app.addEventListener('click',async e=>{
   const btn=e.target.closest('[data-action]');if(!btn)return;const action=btn.dataset.action;
   try{
     if(action==='toggle-theme'){toggleTheme();return;}
+    if(action==='stay-in-app'){$('#exit-confirm-modal')?.remove();return;}
+    if(action==='leave-app'){$('#exit-confirm-modal')?.remove();state.allowExit=true;history.go(-2);return;}
     if(action==='toggle-nav'){state.menuOpen=!state.menuOpen;renderShell();return;}
-    if(action==='refresh-devices'){await refreshDeviceStatus();toast('Device status refreshed.','success');return;}
+    if(action==='refresh-devices'){await refreshDeviceStatus();return;}
     if(action==='copy-device-config'){await navigator.clipboard.writeText($('#device-config-value')?.textContent||'');toast('ESP32 setup details copied.','success');return;}
     if(action==='close-nav'){state.menuOpen=false;renderShell();return;}
     if(action==='select-role'){state.role=btn.dataset.role;renderAuth();}
@@ -764,8 +766,18 @@ app.addEventListener('submit',async e=>{
   try{await submitForm(form);}catch(err){console.error(err);toast(err.message||'Could not save details.','error');if(submit?.isConnected){submit.disabled=false;submit.textContent='Save';}}
 });
 
-window.addEventListener('popstate',()=>{if(!(state.user||state.demo))return;const requested=new URL(location.href).searchParams.get('page')||'dashboard';state.page=(navMap[state.role]||[]).some(item=>item[0]===requested)?requested:'dashboard';state.menuOpen=false;renderShell();});
-window.addEventListener('beforeunload',event=>{if(state.user||state.demo){event.preventDefault();event.returnValue='';}});
+window.addEventListener('popstate',event=>{
+  if(!(state.user||state.demo))return;
+  const requested=new URL(location.href).searchParams.get('page')||'dashboard';
+  const nextPage=(navMap[state.role]||[]).some(item=>item[0]===requested)?requested:'dashboard';
+  const wasDashboard=state.page==='dashboard';
+  state.page=nextPage;state.menuOpen=false;renderShell();
+  if(wasDashboard&&nextPage==='dashboard'&&!event.state?.medimate&&!event.state?.medimateExitGuard){
+    history.pushState({medimateExitGuard:true},'',location.href);
+    showExitConfirmation();
+  }
+});
+window.addEventListener('beforeunload',event=>{if((state.user||state.demo)&&!state.allowExit){event.preventDefault();event.returnValue='';}});
 supabase.auth.onAuthStateChange((event,session)=>{if(event==='PASSWORD_RECOVERY'&&session?.user){state.user=session.user;state.passwordRecovery=true;renderPasswordReset();}});
 // Browser back/forward within the app restores the exact role-allowed page.
 window.addEventListener('popstate',()=>{if(!(state.user||state.demo))return;const requested=new URL(location.href).searchParams.get('page')||'dashboard';state.page=(navMap[state.role]||[]).some(item=>item[0]===requested)?requested:'dashboard';state.menuOpen=false;renderShell();});
