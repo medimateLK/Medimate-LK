@@ -814,5 +814,5 @@ window.addEventListener('popstate',event=>{
 });
 supabase.auth.onAuthStateChange((event,session)=>{if(event==='PASSWORD_RECOVERY'&&session?.user){state.user=session.user;state.passwordRecovery=true;renderPasswordReset();}});
 // Patient/Doctor view updates. Data is read again when user navigates back to the app.
-window.addEventListener('focus',()=>{if(state.user&&!state.demo)loadUserData().then(()=>{if($('#page-content'))renderShell();});});
+window.addEventListener('focus',()=>{if(state.user&&!state.demo)loadUserData().then(()=>{if($('#page-content')&&!$('#modal-backdrop')&&!$('#device-token-modal')&&!$('#exit-confirm-modal'))renderShell();});});
 init();
