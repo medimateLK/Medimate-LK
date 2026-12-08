@@ -37,6 +37,7 @@ assert.ok(app.includes('The slot could not be reserved'), 'Slot conflicts get ex
 assert.ok(app.includes('async function compressImage(file)'), 'Image compression is asynchronous');
 assert.ok(app.includes('createImageBitmap'), 'Image decoder honours orientation');
 assert.ok(app.includes('drawAt(1600)') && app.includes('drawAt(1280)'), 'Image dimensions are reduced progressively before upload');
+assert.ok(app.includes('uploadFile=await compressImage(file)') && app.includes('uploadFile.size>5*1024*1024'), 'Prescription photos are optimized while PDFs retain the storage size limit');
 assert.ok(app.includes("typeof createImageBitmap==='function'") && app.includes('new Image()') && app.includes('URL.revokeObjectURL'), 'Image decoding has a mobile-browser fallback and cleans up object URLs');
 assert.ok(app.includes("canvas.toBlob(blob=>blob?resolve(blob):reject("), 'Image compression fails clearly instead of uploading an uncompressed unsupported image');
 assert.ok(app.includes('optimized.size>5*1024*1024'), 'Optimized image stays within storage limit');
