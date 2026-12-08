@@ -53,6 +53,7 @@ assert.ok(app.includes('signInWithPassword'), 'Email/password sign-in is impleme
 assert.ok(app.includes('state.role=profile.role'), 'Role is loaded from authenticated profile across devices');
 assert.ok(app.includes('restoreRouteForRole(state.role)'), 'A successful email/password sign-in restores a valid requested page for the authenticated role');
 assert.ok(app.includes('data-action="retry-data-load"') && app.includes("if(action==='retry-data-load')"), 'A recoverable data-load warning has an explicit retry action');
+assert.ok(!app.includes('Check Supabase Data API exposure and RLS settings.'), 'Unexpected data-load failures do not show the misleading generic Data API message');
 assert.ok(rlsMigration.includes('app_private.can_access_patient(id)'), 'Patient profile visibility uses the server-side relationship helper');
 assert.ok(rlsMigration.includes('guardian_user_id = (select auth.uid())'), 'Guardian relationship rows are isolated to their owner');
 assert.ok(rlsMigration.includes('or created_by = (select auth.uid())'), 'Patient-profile insert/link failure can clean up a creator-owned orphan');
