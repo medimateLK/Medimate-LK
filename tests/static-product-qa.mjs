@@ -41,7 +41,7 @@ assert.ok(app.includes('googleIdentity.full_name') && app.includes('update({full
 const patientStart = app.indexOf('function renderPatientDashboard(){');
 const patientEnd = app.indexOf('function renderDoctorDashboard(){', patientStart);
 const doctorStart = app.indexOf('function renderDoctorPatients(){');
-const doctorEnd = app.indexOf('function renderDoctorPrescriptions(){', doctorStart);
+const doctorEnd = app.indexOf('function renderPatients(){', doctorStart);
 const patientDashboard = patientStart >= 0 && patientEnd > patientStart ? app.slice(patientStart, patientEnd) : '';
 const doctorPatients = doctorStart >= 0 && doctorEnd > doctorStart ? app.slice(doctorStart, doctorEnd) : '';
 assert.ok(patientDashboard.length>0 && doctorPatients.length>0, 'Patient and Doctor role views exist');
