@@ -535,7 +535,7 @@ app.addEventListener('click',async e=>{
     if(action==='demo'){setDemo(state.role);}
     if(action==='google-signin'){await handleGoogle();}
     if(action==='navigate'){state.menuOpen=false;state.page=btn.dataset.page;renderShell();}
-    if(action==='logout'){if(!state.demo)await supabase.auth.signOut();Object.assign(state,{mode:'signin',role:'guardian',demo:false,user:null,profile:null,page:'dashboard',patients:[],medicines:[],schedules:[],devices:[],prescriptions:[],logs:[],messages:[],notifications:[],profiles:[],doctorProfile:null,notificationPreferences:null,selectedPatient:'',demoData:null});renderAuth();}
+    if(action==='logout'){if(!state.demo)await supabase.auth.signOut();Object.assign(state,{mode:'signin',role:'guardian',demo:false,user:null,profile:null,menuOpen:false,page:'dashboard',patients:[],medicines:[],schedules:[],devices:[],prescriptions:[],logs:[],messages:[],notifications:[],profiles:[],doctorProfile:null,notificationPreferences:null,selectedPatient:'',demoData:null});renderAuth();}
     if(action==='open-modal'){if(btn.dataset.modal==='patient'&&state.role!=='guardian')throw new Error('Only a guardian can create or manage patient profiles.');if(btn.dataset.patient)state.selectedPatient=btn.dataset.patient;renderModal(btn.dataset.modal);}
     if(action==='close-modal'){closeModal();}
     if(action==='edit-patient'){renderModal('patient',btn.dataset.id);}
@@ -579,7 +579,7 @@ app.addEventListener('submit',async e=>{
   const form=e.target.closest('form');if(!form)return;
   if(form.id==='auth-form'){
     e.preventDefault();const submit=$('button[type="submit"]',form);submit.disabled=true;submit.textContent='Please wait…';
-    try{await handleAuthSubmit(form);}catch(err){console.error(err);renderAuth(err.message||'Sign-in failed.');}finally{if(submit.isConnected){submit.disabled=false;}}
+    try{await handleAuthSubmit(form);}catch(err){console.error(err);const raw=String(err?.message||'Sign-in failed.');const friendly=/email rate limit exceeded|over_email_send_rate_limit/i.test(raw)?'Supabase has reached its default email-sending limit. Configure a custom SMTP sender in Supabase Authentication → SMTP Settings, then retry. Existing accounts can still sign in.':raw;renderAuth(friendly);}finally{if(submit.isConnected){submit.disabled=false;}}
     return;
   }
   if(!form.dataset.form)return;e.preventDefault();const submit=$('button[type="submit"]',form);if(submit){submit.disabled=true;submit.textContent='Saving…';}
