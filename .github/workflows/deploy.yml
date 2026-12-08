@@ -40,7 +40,8 @@ jobs:
             exit 1
           fi
           node --input-type=module --check < app.js
-          echo "Static app structure and browser Supabase configuration checks passed."
+          node tests/static-product-qa.mjs
+          echo "Static app structure, product regression and browser Supabase configuration checks passed."
 
       - name: Prepare GitHub Pages artifact
         shell: bash
