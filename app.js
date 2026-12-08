@@ -85,12 +85,24 @@ function activePatient() { return state.patients.find(p=>p.id===state.selectedPa
 function patientName(id) { return state.patients.find(p=>p.id===id)?.full_name || 'Patient'; }
 function medicineName(id) { return state.medicines.find(m=>m.id===id)?.name || 'Medicine'; }
 function deviceDisplayStatus(device) {
-  if(!device) return 'not connected';
-  if(device.status==='online' && device.last_seen_at) {
-    const seen=new Date(device.last_seen_at).getTime();
-    if(Number.isFinite(seen) && Date.now()-seen>5*60*1000) return 'offline';
+  if(!device)return 'not connected';
+  const seen=new Date(device.last_seen_at||'').getTime();
+  if(!Number.isFinite(seen)||seen<=0||Date.now()-seen>5*60*1000)return 'offline';
+  return device.status==='online'?'online':(device.status||'offline');
+}
+async function refreshDeviceStatus(){
+  if(state.demo||!state.user||state.role!=='guardian')return;
+  const ids=state.patients.map(p=>p.id);if(!ids.length)return;
+  const {data,error}=await supabase.from('devices').select('*').in('patient_id',ids);
+  if(error){console.warn('Device status refresh failed:',error.message);toast('Could not refresh device status.','error');return;}
+  state.devices=data||[];
+  if(state.page==='device')renderShell();
+}
+function syncDevicePolling(){
+  if(window.medimateDevicePoll)clearInterval(window.medimateDevicePoll);
+  if(state.user&&!state.demo&&state.role==='guardian'&&state.page==='device'){
+    window.medimateDevicePoll=setInterval(()=>{if(document.visibilityState==='visible')refreshDeviceStatus();},30000);
   }
-  return device.status||'offline';
 }
 function todaySchedules(patientId) {
   const day=new Date().getDay();
@@ -313,6 +325,7 @@ function renderShell() {
       ${state.dataLoadErrors.length?`<div class="data-load-warning" role="status"><strong>Some saved information could not be loaded.</strong><span>Check these areas: ${state.dataLoadErrors.map(esc).join(", ")}. Refresh after checking account access.</span></div>`:""}<main class="content" id="page-content">${renderCurrentPage()}</main>
     </section>
   </div>`;
+  syncDevicePolling();
 }
 
 function head(title,description,action='') { return `<div class="page-head"><div><h1>${title}</h1><p>${description}</p></div>${action?`<div class="page-actions">${action}</div>`:''}</div>`; }
@@ -424,11 +437,14 @@ function renderPrescriptions(){
 }
 
 function renderDevices(){
+  if(state.role!=='guardian')return noData('Device controls are available to guardians only','Ask the linked guardian to manage and connect the smart dispenser.','▣');
   const patient=activePatient();const devices=state.devices.filter(d=>!patient||d.patient_id===patient.id);
-  const add=state.role==='guardian'?'<button class="btn btn-primary btn-small" data-action="open-modal" data-modal="device">＋ Add device</button>':'';
-  return `${head('Smart dispenser','Connect your ESP32 device, configure 21 slots and monitor battery telemetry.',add)}
-  ${devices.length?`<div class="grid grid-2">${devices.map(d=>`<div class="card"><div class="card-head"><div><h3>▣ ${esc(d.device_name)}</h3><p>${esc(d.device_code)} · ${esc(patientName(d.patient_id))}</p></div>${statusBadge(deviceDisplayStatus(d))}</div><div class="device-top"><div><div class="metric-label">Battery level</div><div class="metric-value" style="font-size:26px">${d.battery_percent??'—'}%</div></div><div class="battery-bar" style="width:120px"><span style="width:${Number(d.battery_percent||0)}%"></span></div></div><div class="grid grid-2" style="margin-top:14px;gap:8px"><div class="tag">Voltage: ${d.battery_voltage?esc(d.battery_voltage)+' V':'—'}</div><div class="tag">Firmware: ${esc(d.firmware_version||'Not reported')}</div><div class="tag">Last seen: ${dateTime(d.last_seen_at)}</div><div class="tag">Remaining: ${d.battery_estimated_minutes?`${Math.floor(d.battery_estimated_minutes/60)}h ${d.battery_estimated_minutes%60}m`:'Not calculated'}</div></div><p class="metric-note">Runtime is an estimate based on configured battery capacity and measured average current, not a guaranteed value.</p><div class="form-actions"><button class="btn btn-outline btn-small" data-action="provision-device" data-id="${esc(d.id)}">Generate device key</button><button class="btn btn-secondary btn-small" data-action="configure-slots" data-id="${esc(d.id)}">View 21 slots</button>${state.demo?`<button class="btn btn-outline btn-small" data-action="simulate-dose" data-id="${esc(d.id)}">Simulate device button</button>`:''}</div></div>`).join('')}</div>`:noData('No dispenser registered','Add the device code and patient assignment. The system automatically creates 21 compartment records.','▣')}
-  <div class="section-title"><h2>Device communication</h2><span>ESP32 → HTTPS → Supabase Edge Function</span></div><div class="card"><div class="card-head"><h3>Available device events</h3><span class="tag">API active</span></div><div class="grid grid-3"><div class="tag">Heartbeat</div><div class="tag">Button pressed</div><div class="tag">Compartment opened</div><div class="tag">Door closed</div><div class="tag">Low battery</div><div class="tag">Fault / Sync status</div></div><p class="metric-note" style="margin-top:12px">When the button is pressed, the device sends a signed event. Medimate stores it as a device-button confirmation and marks the dose as taken in the application workflow.</p></div>`;
+  const add='<button class="btn btn-primary btn-small" data-action="open-modal" data-modal="device">＋ Add device</button>';
+  return `${head('Smart dispenser','Connect the ESP32, map its 21 slots and monitor its connection and battery.',add)}
+  ${state.patients.length>1?`<div class="field" style="max-width:280px"><label>Select patient</label><select data-action="patient-filter">${patientOptions(patient?.id)}</select></div>`:''}
+  ${devices.length?`<div class="form-actions" style="justify-content:space-between;margin-bottom:12px"><span class="tag">Auto refresh every 30 seconds while this page is open</span><button class="btn btn-outline btn-small" data-action="refresh-devices">↻ Refresh now</button></div><div class="grid grid-2">${devices.map(d=>`<div class="card"><div class="card-head"><div><h3>▣ ${esc(d.device_name)}</h3><p>${esc(d.device_code)} · ${esc(patientName(d.patient_id))}</p></div>${statusBadge(deviceDisplayStatus(d))}</div><div class="device-top"><div><div class="metric-label">Battery level</div><div class="metric-value" style="font-size:26px">${d.battery_percent??'—'}%</div></div><div class="battery-bar" style="width:120px"><span style="width:${Math.max(0,Math.min(100,Number(d.battery_percent)||0))}%"></span></div></div><div class="grid grid-2" style="margin-top:14px;gap:8px"><div class="tag">Voltage: ${d.battery_voltage!=null?esc(d.battery_voltage)+' V':'—'}</div><div class="tag">Firmware: ${esc(d.firmware_version||'Not reported')}</div><div class="tag">Last heartbeat: ${dateTime(d.last_seen_at)}</div><div class="tag">Last schedule sync: ${dateTime(d.last_sync_at)}</div><div class="tag">Estimated battery: ${d.battery_estimated_minutes!=null?`${Math.floor(d.battery_estimated_minutes/60)}h ${d.battery_estimated_minutes%60}m`:'Not calculated'}</div></div><p class="metric-note">Online means a heartbeat or sync was received within 5 minutes. A stale device is shown as offline. Battery runtime is an estimate.</p><div class="form-actions"><button class="btn btn-primary btn-small" data-action="provision-device" data-id="${esc(d.id)}">Set up / replace ESP32 key</button><button class="btn btn-secondary btn-small" data-action="configure-slots" data-id="${esc(d.id)}">View 21 slots</button></div></div>`).join('')}</div>`:noData('No dispenser registered','Register the device code against a patient. Medimate will automatically create its 21 slot records.','▣')}
+  <div class="section-title"><h2>Connect your ESP32</h2><span>Wi-Fi + outbound HTTPS</span></div><div class="card"><div class="card-head"><h3>Simple setup</h3><a href="https://github.com/medimateLK/Medimate-LK/blob/main/firmware/README_ESP32_SETUP.md" target="_blank" rel="noopener">Open setup guide ↗</a></div><ol class="device-steps"><li>Register the dispenser using the device code printed on its label.</li><li>Tap <strong>Set up / replace ESP32 key</strong> and copy the generated setup details. The secret is shown once.</li><li>Connect the phone to the ESP32 setup Wi-Fi, enter the home Wi-Fi name/password and paste the device details into the setup page.</li><li>Keep the ESP32 connected to power. A successful heartbeat should change the status to Online.</li></ol><p class="metric-note">No fixed local IP address is required. The ESP32 makes an outbound HTTPS connection to the Medimate endpoint. The local setup Wi-Fi is only for entering network credentials.</p></div>
+  <div class="section-title"><h2>Device events</h2><span>Secure device token authentication</span></div><div class="card"><div class="grid grid-3"><div class="tag">Schedule sync</div><div class="tag">Heartbeat</div><div class="tag">Button pressed</div><div class="tag">Low battery</div><div class="tag">Fault report</div><div class="tag">Door state</div></div><p class="metric-note" style="margin-top:12px">A dispenser-button event records a user confirmation action. It cannot verify that medicine was swallowed.</p></div>`;
 }
 
 function renderHistory(){
@@ -501,7 +517,7 @@ function renderModal(type,id=''){
 }
 
 // Form submissions
-async function compressImage(file){
+async async function compressImage(file){
   if(!file||!file.type?.startsWith('image/'))return file;
   if(!['image/jpeg','image/png','image/webp'].includes(file.type))throw new Error('Choose a JPG, PNG or WebP image.');
   let bitmap;
@@ -590,7 +606,9 @@ async function submitForm(form){
     if(error)throw error;
     const scheduleId=savedSchedule.id;
     if(deviceId&&slot){
-      const {data:linkedSlot,error:slotError}=await supabase.from('device_slots').update({medicine_id:v.medicine_id,schedule_id:scheduleId,updated_at:new Date().toISOString()}).eq('device_id',deviceId).eq('slot_number',slot).select('id').maybeSingle();
+      let slotQuery=supabase.from('device_slots').update({medicine_id:v.medicine_id,schedule_id:scheduleId,updated_at:new Date().toISOString()}).eq('device_id',deviceId).eq('slot_number',slot);
+      slotQuery=current?slotQuery.or(`schedule_id.is.null,schedule_id.eq.${current.id}`):slotQuery.is('schedule_id',null);
+      const {data:linkedSlot,error:slotError}=await slotQuery.select('id').maybeSingle();
       if(slotError||!linkedSlot){
         if(current)await supabase.from('medication_schedules').update(previous).eq('id',scheduleId);
         else await supabase.from('medication_schedules').delete().eq('id',scheduleId);
@@ -641,12 +659,16 @@ async function submitForm(form){
 }
 
 function closeModal(){ $('#modal-backdrop')?.remove(); }
+const DEVICE_API_URL=MEDIMATE_CONFIG.SUPABASE_URL.replace(/\/$/,'')+'/functions/v1/'+MEDIMATE_CONFIG.DEVICE_FUNCTION;
 async function provisionDevice(id){
-  if(state.demo){toast('In demo mode, device provisioning is simulated.','success');return;}
+  if(state.role!=='guardian')throw new Error('Only the linked guardian can provision a dispenser.');
+  if(state.demo){toast('Device setup is only simulated in demo mode.','success');return;}
+  if(!confirm('Generate a new device key? This replaces the previous key. An ESP32 using the old key will go offline until reconfigured.'))return;
   const {data,error}=await supabase.functions.invoke(MEDIMATE_CONFIG.DEVICE_FUNCTION,{body:{action:'provision',device_id:id}});
   if(error)throw error;
   const token=data?.device_token;if(!token)throw new Error(data?.error||'No device token returned.');
-  app.insertAdjacentHTML('beforeend',`<div class="modal-backdrop" id="device-token-modal"><div class="modal"><div class="modal-head"><h3>Device key generated</h3><button class="close-modal" data-action="close-device-token">×</button></div><div class="alert alert-warning">Copy this key now. It is displayed only once. Store it securely in the ESP32 firmware; never publish it in a public repository.</div><div class="code-display" id="device-token-value">${esc(token)}</div><div class="form-actions"><button class="btn btn-outline" data-action="close-device-token">Close</button><button class="btn btn-primary" data-action="copy-device-token">Copy device key</button></div></div></div>`);
+  const config=[`DEVICE_ID=${data.device_id||id}`,`DEVICE_TOKEN=${token}`,`DEVICE_API_URL=${DEVICE_API_URL}`].join('\\n');
+  app.insertAdjacentHTML('beforeend',`<div class="modal-backdrop" id="device-token-modal"><div class="modal"><div class="modal-head"><h3>ESP32 setup details</h3><button class="close-modal" data-action="close-device-token">×</button></div><div class="alert alert-warning">This is a secret key shown only once. It replaces any previous key for this dispenser. Never publish it or share it in screenshots.</div><div class="field"><label>Device ID</label><div class="code-display">${esc(data.device_id||id)}</div></div><div class="field"><label>Device token</label><div class="code-display" id="device-token-value">${esc(token)}</div></div><div class="field"><label>HTTPS API endpoint</label><div class="code-display">${esc(DEVICE_API_URL)}</div></div><div class="field"><label>Copy-ready device configuration</label><pre class="device-config-copy" id="device-config-value">${esc(config)}</pre></div><p class="metric-note">Enter these values in the ESP32 local setup page together with your home Wi-Fi credentials. Follow the dedicated ESP32 guide.</p><div class="form-actions"><button class="btn btn-outline" data-action="close-device-token">Close</button><button class="btn btn-primary" data-action="copy-device-config">Copy setup details</button></div></div></div>`);
 }
 async function openPrescription(path){const {data,error}=await supabase.storage.from(MEDIMATE_CONFIG.STORAGE_BUCKET).createSignedUrl(path,300);if(error)throw error;window.open(data.signedUrl,'_blank','noopener');}
 async function linkDoctor(patientId){
@@ -661,6 +683,8 @@ app.addEventListener('click',async e=>{
   try{
     if(action==='toggle-theme'){toggleTheme();return;}
     if(action==='toggle-nav'){state.menuOpen=!state.menuOpen;renderShell();return;}
+    if(action==='refresh-devices'){await refreshDeviceStatus();toast('Device status refreshed.','success');return;}
+    if(action==='copy-device-config'){await navigator.clipboard.writeText($('#device-config-value')?.textContent||'');toast('ESP32 setup details copied.','success');return;}
     if(action==='close-nav'){state.menuOpen=false;renderShell();return;}
     if(action==='select-role'){state.role=btn.dataset.role;renderAuth();}
     if(action==='back-to-signin'){state.mode='signin';renderAuth();return;}
@@ -718,6 +742,19 @@ app.addEventListener('click',async e=>{
 
 app.addEventListener('submit',async e=>{
   const form=e.target.closest('form');if(!form)return;
+  if(form.id==='password-reset-form'){
+    e.preventDefault();const values=Object.fromEntries(new FormData(form).entries());
+    if(values.password!==values.confirm_password){toast('The passwords do not match.','error');return;}
+    if(String(values.password||'').length<8){toast('Use at least 8 characters.','error');return;}
+    const submit=$('button[type="submit"]',form);if(submit){submit.disabled=true;submit.textContent='Updating…';}
+    try{
+      const {error}=await supabase.auth.updateUser({password:values.password});if(error)throw error;
+      await supabase.auth.signOut({scope:'local'});state.passwordRecovery=false;state.user=null;state.profile=null;state.mode='signin';
+      const cleanUrl=new URL(location.href);cleanUrl.searchParams.delete('recovery');cleanUrl.searchParams.delete('page');history.replaceState(null,'',cleanUrl);
+      renderAuth('', 'Your password has been updated. Sign in with your new password on any device.');
+    }catch(err){console.error(err);toast(err.message||'Password could not be updated.','error');if(submit){submit.disabled=false;submit.textContent='Update password';}}
+    return;
+  }
   if(form.id==='auth-form'){
     e.preventDefault();const submit=$('button[type="submit"]',form);submit.disabled=true;submit.textContent='Please wait…';
     try{await handleAuthSubmit(form);}catch(err){console.error(err);const raw=String(err?.message||'Sign-in failed.');const friendly=/email rate limit exceeded|over_email_send_rate_limit/i.test(raw)?'Email sending is limited by Supabase. Its built-in provider allows only 2 emails per hour; a verified custom SMTP provider is required for reliable sign-up and password reset.':raw;renderAuth(friendly);}finally{if(submit.isConnected){submit.disabled=false;}}
@@ -730,6 +767,8 @@ app.addEventListener('submit',async e=>{
 window.addEventListener('popstate',()=>{if(!(state.user||state.demo))return;const requested=new URL(location.href).searchParams.get('page')||'dashboard';state.page=(navMap[state.role]||[]).some(item=>item[0]===requested)?requested:'dashboard';state.menuOpen=false;renderShell();});
 window.addEventListener('beforeunload',event=>{if(state.user||state.demo){event.preventDefault();event.returnValue='';}});
 supabase.auth.onAuthStateChange((event,session)=>{if(event==='PASSWORD_RECOVERY'&&session?.user){state.user=session.user;state.passwordRecovery=true;renderPasswordReset();}});
+// Browser back/forward within the app restores the exact role-allowed page.
+window.addEventListener('popstate',()=>{if(!(state.user||state.demo))return;const requested=new URL(location.href).searchParams.get('page')||'dashboard';state.page=(navMap[state.role]||[]).some(item=>item[0]===requested)?requested:'dashboard';state.menuOpen=false;renderShell();});
 // Patient/Doctor view updates. Data is read again when user navigates back to the app.
 window.addEventListener('focus',()=>{if(state.user&&!state.demo)loadUserData().then(()=>{if($('#page-content'))renderShell();});});
 init();
