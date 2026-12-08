@@ -191,13 +191,32 @@ When production firmware has checked that a scheduled dose is due, the user pres
   "firmware_version": "1.0.0",
   "occurred_at": "2026-12-09T02:30:00.000Z",
   "payload": {
-    "scheduled_for": "2026-12-09T08:00:00+05:30",
-    "release_result": "success"
+    "scheduled_for": "2026-12-09T08:00:00+05:30"
   }
 }
 ```
 
 The `scheduled_for` field is mandatory for `button_pressed` and must be a timezone-aware ISO-8601 timestamp matching the active slot's configured local time, weekday and start/end date in `Asia/Colombo`. A button press is recorded as a request only; it does not create a medication history row. After a physical compartment sensor confirms the opening, send a separate `compartment_opened` event with `payload.sensor_confirmed: true`. Only that event creates the medication log and notifies linked guardians. This proves compartment access, not swallowing.
+
+
+Example sensor-confirmed event (this is the event that creates the medication history record):
+
+```json
+{
+  "action": "telemetry",
+  "device_id": "<DEVICE_ID>",
+  "device_token": "<DEVICE_TOKEN>",
+  "event_id": "<NEW_UNIQUE_EVENT_UUID>",
+  "event_type": "compartment_opened",
+  "slot_number": 8,
+  "firmware_version": "1.0.0",
+  "occurred_at": "2026-12-09T02:30:01.000Z",
+  "payload": {
+    "scheduled_for": "2026-12-09T08:00:00+05:30",
+    "sensor_confirmed": true
+  }
+}
+```
 
 Use a new unique event ID for each real hardware event. When retrying the same HTTP event because of a network timeout, reuse the same event ID so the server can deduplicate it.
 
