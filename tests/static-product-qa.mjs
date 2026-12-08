@@ -33,8 +33,8 @@ assert.ok(app.includes('data-form="save-schedule"'), 'Schedule form exists');
 assert.ok(app.includes("if(kind==='save-schedule')"), 'Schedule save handler exists');
 assert.ok(app.includes("data-action=\"edit-schedule\""), 'Guardian can edit schedules');
 assert.ok(app.includes("data-action=\"toggle-schedule\""), 'Guardian can pause/reactivate schedules');
-assert.ok(app.includes('slotQuery.or(') && app.includes("slotQuery.is('schedule_id',null)"), 'Slot reservation checks current assignment and unassigned slot');
-assert.ok(app.includes('The slot could not be reserved'), 'Slot conflicts get explicit feedback');
+assert.ok(app.includes("supabase.rpc('save_medication_schedule'") && app.includes('The selected dispenser slot is already assigned'), 'Slot reservation and conflict checks run atomically in the database');
+assert.ok(hardeningMigration.includes('FOR UPDATE') && hardeningMigration.includes('The previous dispenser slot could not be released'), 'Schedule edits lock and release the previous physical slot transactionally');
 
 assert.ok(app.includes('async function compressImage(file)'), 'Image compression is asynchronous');
 assert.ok(app.includes('createImageBitmap'), 'Image decoder honours orientation');
@@ -76,7 +76,7 @@ assert.ok(!app.includes("supabase.from('guardian_patient_links').insert") && !ap
 assert.ok(!app.includes('Check Supabase Data API exposure and RLS settings.'), 'Unexpected data-load failures do not show the misleading generic Data API message');
 assert.ok(rlsMigration.includes('app_private.can_access_patient(id)'), 'Patient profile visibility uses the server-side relationship helper');
 assert.ok(rlsMigration.includes('guardian_user_id = (select auth.uid())'), 'Guardian relationship rows are isolated to their owner');
-assert.ok(rlsMigration.includes('or created_by = (select auth.uid())'), 'Patient-profile insert/link failure can clean up a creator-owned orphan');
+assert.ok(hardeningMigration.includes('INSERT INTO public.guardian_patient_links') && hardeningMigration.includes('RETURN to_jsonb(v_patient)'), 'Patient profile and Guardian relationship commit in one database transaction');
 assert.ok(deviceRls.includes('using (app_private.can_manage_patient(patient_id))') && deviceRls.includes('public.device_slots') && deviceRls.includes('public.device_events'), 'Only Guardians who manage a patient can read device, slot and hardware event data');
 assert.ok(app.includes("window.addEventListener('popstate'"), 'Browser Back/Forward is handled');
 assert.equal((app.match(/addEventListener\('popstate'/g)||[]).length, 1, 'One popstate listener is registered');
