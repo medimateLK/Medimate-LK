@@ -10,7 +10,7 @@ const $$ = (s, root=document) => [...root.querySelectorAll(s)];
 const app = $('#app');
 const state = {
   mode: 'signin', role: 'guardian', demo: false, user: null, profile: null,
-  menuOpen: false, page: 'dashboard', dataLoadErrors: [], patients: [] medicines: [], schedules: [], devices: [],
+  menuOpen: false, page: 'dashboard', dataLoadErrors: [], patients: [], medicines: [], schedules: [], devices: [],
   slots: [], prescriptions: [], logs: [], messages: [], notifications: [],
   profiles: [], doctorProfile: null, notificationPreferences: null, selectedPatient: '', search: '',
   demoData: null
