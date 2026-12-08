@@ -14,6 +14,7 @@ This checklist separates the items already deployed from the external account se
 - [x] Device heartbeat / battery telemetry endpoint and estimated-runtime calculation fields.
 - [x] Device event validation against Sri Lanka local schedule, weekday, start/end date and physical slot.
 - [x] Medication logs require sensor-confirmed `compartment_opened`; button presses alone do not mark a dose taken.
+- [x] Device, slot and device-event reads are restricted to linked Guardians; Patient and Doctor roles do not receive device-management data.
 - [x] Unique database index blocks duplicate logs for one schedule occurrence.
 - [x] Supabase Cron job `medimate-minute-reminders`, active once per minute.
 - [x] In-app Guardian and Patient pre-reminders, deduplication and configurable missed-dose grace logic.
