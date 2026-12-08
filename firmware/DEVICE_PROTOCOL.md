@@ -69,13 +69,34 @@ Response contains active schedule rows, including schedule ID, slot number, time
   "occurred_at": "2026-12-08T15:30:00.000Z",
   "payload": {
     "scheduled_for": "2026-12-08T21:00:00+05:30",
-    "servo_command": "release_slot",
-    "release_result": "success"
+    "request": "release_slot"
   }
 }
 ```
 
 Use a new unique event ID for each physical event. If the network request is retried, reuse the same event ID so the backend can deduplicate it. Send `button_pressed` after local firmware validates the due dose and accepts the button action. This event is a request only. After a physical sensor confirms that the compartment actually opened, send `compartment_opened` with `payload.sensor_confirmed: true`. Only the latter creates a medication log.
+
+
+
+## Compartment-open sensor event
+
+After a physical sensor confirms that the compartment opened, send a separate event. This is the only device event that creates a medication log:
+
+```json
+{
+  "action": "telemetry",
+  "device_id": "<device UUID>",
+  "device_token": "<device token>",
+  "event_id": "<new unique UUID>",
+  "event_type": "compartment_opened",
+  "slot_number": 8,
+  "occurred_at": "2026-12-09T02:30:01.000Z",
+  "payload": {
+    "scheduled_for": "2026-12-09T08:00:00+05:30",
+    "sensor_confirmed": true
+  }
+}
+```
 
 ## Event types
 
