@@ -30,6 +30,7 @@ static constexpr int CONFIG_BUTTON_PIN = 0;  // Common BOOT pin. Change for your
 static constexpr uint32_t WIFI_TIMEOUT_MS = 25000;
 static constexpr uint32_t HEARTBEAT_INTERVAL_MS = 60000;
 static constexpr uint32_t SCHEDULE_REFRESH_MS = 300000;
+static constexpr uint32_t SCHEDULE_RETRY_INTERVAL_MS = 30000;
 
 Preferences prefs;
 WebServer server(80);
@@ -43,6 +44,7 @@ String apiUrl;
 
 uint32_t lastHeartbeatMs = 0;
 uint32_t lastScheduleSyncMs = 0;
+uint32_t lastScheduleAttemptMs = 0;
 bool portalRunning = false;
 
 String htmlEscape(const String &value) {
@@ -320,6 +322,7 @@ void setup() {
   }
 
   Serial.println("Requesting the current Medimate schedule...");
+  lastScheduleAttemptMs = millis();
   if (!downloadSchedule()) {
     Serial.println("Schedule request failed. Check Device ID, token, API URL and internet access.");
   } else {
@@ -341,8 +344,12 @@ void loop() {
     sendHeartbeat();
     lastHeartbeatMs = now;
   }
-  if (now - lastScheduleSyncMs >= SCHEDULE_REFRESH_MS) {
-    downloadSchedule();
+  if ((lastScheduleSyncMs == 0 || now - lastScheduleSyncMs >= SCHEDULE_REFRESH_MS) &&
+      now - lastScheduleAttemptMs >= SCHEDULE_RETRY_INTERVAL_MS) {
+    lastScheduleAttemptMs = now;
+    if (!downloadSchedule()) {
+      Serial.println("Schedule refresh failed; retrying after the back-off interval.");
+    }
   }
   delay(50);
 }
