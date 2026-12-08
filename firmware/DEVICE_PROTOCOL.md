@@ -146,7 +146,7 @@ The ESP32 must not unlock a slot merely because it receives a network command. I
 **Required field:** Button event payloads must contain `scheduled_for` as a timezone-aware ISO-8601 timestamp. The backend uses it to reconcile scheduled reminders and missed-dose records.
 
 
-## Backend validation update (Edge Function version 6)
+## Backend validation update (Edge Function version 8)
 
 The server rejects button/compartment events that are missing a stable event ID, have an invalid timezone-aware timestamp, use an unassigned slot, occur before the configured time, fall on an inactive weekday, fall outside the schedule date range, or arrive on a different Sri Lanka local calendar day. Only `compartment_opened` with `sensor_confirmed: true` creates a medication log. The database enforces one log per `(schedule_id, scheduled_for)`.
 
