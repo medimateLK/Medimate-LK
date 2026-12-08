@@ -1,0 +1,138 @@
+# Medimate LK — Smart Medi Care Assistant
+
+A responsive HTML/CSS/JavaScript application for Guardian, Patient and Doctor roles, connected to Supabase. The repository includes the browser client, Supabase integration notes, database reference and ESP32 device protocol.
+
+## Included
+
+- Animated Medimate splash and role selector (Guardian / Patient / Doctor)
+- Email/password sign up and sign in, email confirmation flow, password reset
+- Google OAuth client flow (requires provider setup in Supabase)
+- Guardian dashboard, patient profiles, medicine details/photos, weekly schedules, prescription uploads, dispenser registration/provisioning, 21-slot mapping, medication history, reminders, messages and settings
+- Patient read-only dashboard, schedule and history; patient account linking by one-time code
+- Doctor verification gate, connected patient/device overview, current medicines, doctor-entered medicine records, prescription updates and non-live messaging
+- Supabase PostgreSQL schema with RLS, private prescription storage bucket, and device Edge Function
+- Responsive desktop/tablet/mobile layouts and accessible touch-sized controls
+
+## 1. Run locally
+
+The app uses ES modules and loads the pinned Supabase JS v2.120.0 module from jsDelivr. Run it through a local static server; do not open `index.html` using `file://`.
+
+Example:
+
+```bash
+python -m http.server 5500
+```
+
+Then open `http://localhost:5500`.
+
+The `config.js` file contains the Supabase project URL and browser-safe publishable key. It does **not** contain a service-role key.
+
+## 2. Supabase project already connected
+
+- Project: `ydoshqpfdcquryungybs`
+- URL: `https://ydoshqpfdcquryungybs.supabase.co`
+- Region: `ap-southeast-1`
+- Edge Function: `medimate-device`
+- Private Storage bucket: `medimate-private`
+
+The schema, relationships, RLS policies, private storage policies and `medimate-device` Edge Function (active version 5) are deployed in the connected project. The Supabase Cron reminder job is also active. Sixteen public tables are present and RLS is enabled on all of them. Device credentials are deliberately server-only.
+
+### Required dashboard check: Data API exposure
+
+New Supabase projects may not automatically expose tables through the Data API. In the Supabase Dashboard, open **Project Settings → API / Data API** (the exact label can vary), enable the `public` schema for the Data API, and verify the application tables are exposed. The database grants and RLS policies have already been added; API exposure is a separate setting.
+
+### Authentication settings
+
+In **Authentication → URL Configuration**, add redirect URLs for local testing, for example:
+
+- `http://localhost:5500/**`
+- `http://127.0.0.1:5500/**`
+
+After creating the GitHub Pages repository, add its deployed URL as an allowed redirect URL too. Keep the Site URL set to the production URL when deployed.
+
+Email/password sign-up uses Supabase email confirmation when confirmation is enabled. Real delivery depends on the Auth email configuration and SMTP/provider limits; configure a verified sender/SMTP service before real users depend on email delivery.
+
+### Google OAuth setup (required before Google button can complete sign-in)
+
+1. Create a **Web application** OAuth client in Google Cloud Console.
+2. Add your deployed site origin and local origin (`http://localhost:5500`) to the Authorized JavaScript origins.
+3. Add this Supabase callback URL as an Authorized redirect URI:
+
+   `https://ydoshqpfdcquryungybs.supabase.co/auth/v1/callback`
+
+4. In Supabase Dashboard → Authentication → Providers → Google, enable Google and enter the Google OAuth Client ID and Client Secret.
+5. Save and test sign-in with each role. The app stores the selected role through the OAuth redirect; new Google accounts are asked to complete that role once. This only completes after Google OAuth is enabled with valid credentials in Supabase. Email/password users receive their selected role at registration. Google credentials are not present in this repository and must never be committed to GitHub.
+
+### Doctor verification
+
+Doctor self-registration creates a `pending` account. This is intentional: a doctor must be verified before seeing patient data. An authorised administrator must validate the registration details and then set `profiles.account_status = 'active'` and `doctor_profiles.verification_status = 'verified'`. Do not allow users to self-verify. Doctors can then view Guardian-connected patients, add/update medicine records they are authorised to review, and add prescription records. Guardian linking is required before patient access.
+
+## 3. GitHub Pages deployment
+
+The connected **Medimate LK** GitHub account (`medimateLK`) currently has no Medimate repository visible to the connector, and the available GitHub actions cannot create a new repository. Create a new public repository named `Medimate-LK` while signed into the Medimate LK GitHub account, then upload/commit this project root. Enable **Settings → Pages → Deploy from a branch → main → /(root)**.
+
+Do not upload a device provisioning token, service-role key, OAuth client secret, or any patient data. `config.js` contains only the browser-safe publishable key. Keep real patient information out of demo screenshots and public repository issues.
+
+### Doctor verification SQL (administrator only)
+
+After checking a doctor's professional registration, run this in the Supabase SQL Editor using the exact registered email:
+
+```sql
+update public.profiles
+set account_status = 'active'
+where id = (select id from auth.users where lower(email) = lower('doctor@example.com'))
+  and role = 'doctor';
+
+update public.doctor_profiles
+set verification_status = 'verified'
+where doctor_user_id = (select id from auth.users where lower(email) = lower('doctor@example.com'));
+```
+
+Do not make this SQL available to browser users. A Guardian then connects a verified doctor from the patient card.
+
+## 4. ESP32 device integration
+
+See `firmware/DEVICE_PROTOCOL.md`. The ESP32 should:
+
+- Keep the locally synced schedule and operate the RTC/buzzer/servo without relying on continuous Wi-Fi.
+- Sound the reminder before the dose time.
+- Validate the due slot, then operate the agreed motor/servo mechanism after the button press.
+- Send an idempotent `button_pressed` event with device ID, device token, event ID, slot number and battery telemetry.
+- Send periodic `heartbeat` events for online status and battery updates.
+
+The Edge Function is deployed at:
+
+`https://ydoshqpfdcquryungybs.supabase.co/functions/v1/medimate-device`
+
+Provision a device from the Guardian Device page. The one-time device token is displayed once; copy it directly into the ESP32 secret configuration and do not put it in a public repository.
+
+### Slot mapping assumption
+
+The current web model uses one scheduled medicine intake per physical slot: 21 slots cover seven days × three planned intake periods per day. Each schedule record has one weekday, a time and one slot. It does not yet combine several different medicines into one shared dose/compartment. Confirm that this is how the 3D-printed mechanism will be loaded before using real medicines.
+
+## 5. Battery estimate
+
+The backend calculates:
+
+`remaining_minutes ≈ (battery_capacity_mAh × battery_percent / 100 ÷ average_current_mA) × 60`
+
+This is a first-order estimate. Replace configured capacity and average current with measured values after the actual battery, ESP32 board, servo/driver, buzzer and duty cycle are confirmed. Voltage-to-percentage mapping must be calibrated for the chosen cell chemistry and battery protection/monitoring circuit. Servo stall current and Wi-Fi transmit peaks must be considered in the power design.
+
+## 6. Important demo / safety boundaries
+
+- Explore Interactive Demo uses fictional browser-local data; it does not write to Supabase.
+- A device button event is stored as a `device_button` confirmation and the UI workflow marks the dose as taken, exactly as requested. It proves the button action/compartment request was made, not that the patient swallowed the medicine.
+- Do not present the prototype as a certified medical device or rely on it for emergency or clinical decisions.
+- The current UI supports medication records and reminders; it is not a prescribing or dose-calculation engine. In-app reminder records are scheduled by Supabase Cron (every minute); the current Cron job does not dispatch email, SMS or WhatsApp messages.
+
+## 7. Files
+
+- `index.html` — app shell and splash screen
+- `styles.css` — design system and responsive layouts
+- `app.js` — app screens, role flows and Supabase operations
+- `config.js` — public project configuration
+- `assets/medimate-logo.png` — supplied Medimate logo crop
+- `supabase/SCHEMA_REFERENCE.md` — deployed schema and access model
+- `firmware/DEVICE_PROTOCOL.md` — ESP32 HTTP protocol and battery telemetry
+- `supabase/GO_LIVE_CHECKLIST.md` — remaining dashboard/provider setup, hardware commissioning and admin tasks
+- `PROJECT_PLAN_SI.md` — client-facing project plan in Sinhala
