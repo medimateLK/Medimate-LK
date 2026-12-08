@@ -96,7 +96,7 @@ function deviceDisplayStatus(device) {
   if(!Number.isFinite(seen)||seen<=0||Date.now()-seen>5*60*1000)return 'offline';
   return device.status==='online'?'online':(device.status||'offline');
 }
-async async function refreshDeviceStatus(silent=false){
+async function refreshDeviceStatus(silent=false){
   if(state.demo||!state.user||state.role!=='guardian')return;
   const ids=state.patients.map(p=>p.id);if(!ids.length)return;
   const {data,error}=await supabase.from('devices').select('*').in('patient_id',ids);
