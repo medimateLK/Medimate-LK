@@ -25,8 +25,12 @@ function themeButtonMarkup(){
 function applySavedTheme(){let theme='light';try{theme=localStorage.getItem(THEME_KEY)==='dark'?'dark':'light';}catch{}document.documentElement.dataset.theme=theme;document.querySelector('meta[name="theme-color"]')?.setAttribute('content',theme==='dark'?'#111d29':'#073b70');}
 function toggleTheme(){const theme=document.documentElement.dataset.theme==='dark'?'light':'dark';document.documentElement.dataset.theme=theme;try{localStorage.setItem(THEME_KEY,theme);}catch{}document.querySelector('meta[name="theme-color"]')?.setAttribute('content',theme==='dark'?'#111d29':'#073b70');document.querySelectorAll('.theme-toggle').forEach(button=>{const label=theme==='dark'?'Switch to light mode':'Switch to dark mode';button.innerHTML='<span aria-hidden="true">'+(theme==='dark'?'☀':'☾')+'</span>';button.setAttribute('aria-label',label);button.title=label;});}
 applySavedTheme();
-function updateRoute(page,replace=false){const url=new URL(location.href);if(page==='dashboard')url.searchParams.delete('page');else url.searchParams.set('page',page);history[replace?'replaceState':'pushState']({medimate:true,page},'',url);}
-function ensureExitGuard(){if(!history.state?.medimateExitGuard){history.pushState({medimateExitGuard:true},'',location.href);}}
+let lastMedimateUrl=location.href;
+function updateRoute(page,replace=false){
+ const url=new URL(location.href);if(page==='dashboard')url.searchParams.delete('page');else url.searchParams.set('page',page);
+ history[replace?'replaceState':'pushState']({medimate:true,page},'',url);lastMedimateUrl=url.href;
+}
+function ensureExitGuard(){lastMedimateUrl=location.href;if(!history.state?.medimateExitGuard)history.pushState({medimateExitGuard:true},'',location.href);}
 function showExitConfirmation(){if($('#exit-confirm-modal'))return;app.insertAdjacentHTML('beforeend',`<div class="modal-backdrop" id="exit-confirm-modal"><div class="modal"><div class="modal-head"><h3>Leave Medimate?</h3></div><p>Are you sure you want to exit the app? Any unsaved form changes may be lost.</p><div class="form-actions"><button class="btn btn-outline" data-action="stay-in-app">Stay in app</button><button class="btn btn-danger" data-action="leave-app">Leave app</button></div></div></div>`);}
 function restoreRouteForRole(role){const requested=new URL(location.href).searchParams.get('page');state.page=requested&&(navMap[role]||[]).some(item=>item[0]===requested)?requested:'dashboard';}
 function navigateToPage(page){if(!(navMap[state.role]||[]).some(item=>item[0]===page))return;if(state.page!==page)updateRoute(page,false);state.page=page;state.menuOpen=false;renderShell();}
@@ -92,19 +96,20 @@ function deviceDisplayStatus(device) {
   if(!Number.isFinite(seen)||seen<=0||Date.now()-seen>5*60*1000)return 'offline';
   return device.status==='online'?'online':(device.status||'offline');
 }
-async function refreshDeviceStatus(){
+async function refreshDeviceStatus(silent=false){
   if(state.demo||!state.user||state.role!=='guardian')return;
   const ids=state.patients.map(p=>p.id);if(!ids.length)return;
   const {data,error}=await supabase.from('devices').select('*').in('patient_id',ids);
-  if(error){console.warn('Device status refresh failed:',error.message);toast('Could not refresh device status.','error');return false;}
+  if(error){console.warn('Device status refresh failed:',error.message);if(!silent)toast('Could not refresh device status.','error');return false;}
   state.devices=data||[];
   if(state.page==='device')renderShell();
-  toast('Device status refreshed.','success');return true;
+  if(!silent)toast('Device status refreshed.','success');
+  return true;
 }
 function syncDevicePolling(){
   if(window.medimateDevicePoll)clearInterval(window.medimateDevicePoll);
   if(state.user&&!state.demo&&state.role==='guardian'&&state.page==='device'){
-    window.medimateDevicePoll=setInterval(()=>{if(document.visibilityState==='visible')refreshDeviceStatus();},30000);
+    window.medimateDevicePoll=setInterval(()=>{if(document.visibilityState==='visible')refreshDeviceStatus(true);},30000);
   }
 }
 function todaySchedules(patientId) {
@@ -184,7 +189,9 @@ async function createOrLoadProfile(user, preferredRole) {
     profile=result.data;
   }
   const meta=user.user_metadata||{};
-  const providerName=String(meta.full_name||meta.name||[meta.given_name,meta.family_name].filter(Boolean).join(' ')||'').trim();
+  const googleIdentity=user.identities?.find(identity=>identity.provider==='google')?.identity_data||{};
+  const providerName=String(meta.full_name||meta.name||[meta.given_name,meta.family_name].filter(Boolean).join(' ')||
+    googleIdentity.full_name||googleIdentity.name||[googleIdentity.given_name,googleIdentity.family_name].filter(Boolean).join(' ')||'').trim();
   const emailFallback=String(user.email||'').split('@')[0];
   if(providerName&&(!profile.full_name||profile.full_name===emailFallback||profile.full_name===user.email)){
     const {data:updatedProfile,error:updateError}=await supabase.from('profiles').update({full_name:providerName,email:user.email||profile.email}).eq('id',user.id).select('*').single();
@@ -370,14 +377,14 @@ function renderGuardianDashboard(){
 }
 
 function renderPatientDashboard(){
-  const patient=state.patients[0];
-  if(!patient) return `${head('Welcome to Medimate','Connect your patient account to the profile created by your guardian.')}<div class="card"><h3>Join your care profile</h3><p style="color:var(--muted);font-size:12px">Ask your guardian for the patient linking code and enter it below.</p><form data-form="link-patient" class="form-grid"><div class="field full"><label>Patient link code</label><input name="code" placeholder="e.g. 8AF32B10" required></div><div class="form-actions field full"><button class="btn btn-primary">Connect my profile</button></div></form></div>`;
-  const meds=state.medicines.filter(m=>m.patient_id===patient.id&&m.is_active);const schedules=todaySchedules(patient.id);const device=state.devices.find(d=>d.patient_id===patient.id);
-  return `${head(`Hello, ${esc((patient.full_name||'there').split(' ')[0])} 👋`,'Here is your medicine plan for today.')}<div class="banner"><div><div class="eyebrow">YOUR DAILY CARE</div><h2>Your health matters. One step at a time.</h2><p>Use your Medimate dispenser when the reminder sounds. Your guardian can help if you need assistance.</p></div><div class="banner-art">💊</div></div>
-  <div class="grid grid-3"><div class="card"><div class="metric"><div><div class="metric-label">Active medicines</div><div class="metric-value">${meds.length}</div><div class="metric-note">In your medicine plan</div></div><div class="metric-icon">✚</div></div></div><div class="card"><div class="metric"><div><div class="metric-label">Today's reminders</div><div class="metric-value">${schedules.length}</div><div class="metric-note">Scheduled doses</div></div><div class="metric-icon blue">⏰</div></div></div><div class="card"><div class="metric"><div><div class="metric-label">Dispenser status</div><div class="metric-value" style="font-size:19px;margin-top:13px">${deviceDisplayStatus(device)==='online'?'Connected':device?'Offline':'Not linked'}</div><div class="metric-note">${device?esc(device.device_code):'Ask your guardian'}</div></div><div class="metric-icon green">▣</div></div></div></div>
-  <div class="section-title"><h2>Today's medicine schedule</h2><span>Follow your prescribed instructions</span></div>
-  ${schedules.length?`<div class="list-stack">${schedules.map(s=>`<div class="list-row"><div class="row-icon">💊</div><div class="row-copy"><strong>${esc(medicineName(s.medicine_id))}</strong><small>${fmtTime(s.scheduled_time)} · ${esc(s.dose_amount)} ${esc(s.dose_unit)} · Slot ${s.slot_number||'—'}</small></div>${statusBadge(scheduleTodayStatus(s))}</div>`).join('')}</div>`:noData('No medicine schedule yet','Your guardian will add your medicines and timings here.','▦')}
-  <div class="alert alert-info" style="margin-top:16px">This view is read-only. Your guardian manages the prescription and medicine schedule. A device button confirmation is recorded as a confirmation event.</div>`;
+ const patient=state.patients[0];
+ if(!patient)return `${head('Welcome to Medimate','Connect your patient account to the profile created by your guardian.')}<div class="card"><h3>Join your care profile</h3><p style="color:var(--muted);font-size:12px">Ask your guardian for the patient linking code and enter it below.</p><form data-form="link-patient" class="form-grid"><div class="field full"><label>Patient link code</label><input name="code" placeholder="e.g. 8AF32B10" required></div><div class="form-actions field full"><button class="btn btn-primary">Connect my profile</button></div></form></div>`;
+ const meds=state.medicines.filter(m=>m.patient_id===patient.id&&m.is_active),schedules=todaySchedules(patient.id);
+ return `${head(`Hello, ${esc((patient.full_name||'there').split(' ')[0])} 👋`,'Here is your medicine plan for today.')}<div class="banner"><div><div class="eyebrow">YOUR DAILY CARE</div><h2>Your health matters. One step at a time.</h2><p>Follow the medicine timings shared by your guardian. Your guardian can help if you need assistance.</p></div><div class="banner-art">💊</div></div>
+ <div class="grid grid-2"><div class="card"><div class="metric"><div><div class="metric-label">Active medicines</div><div class="metric-value">${meds.length}</div><div class="metric-note">In your medicine plan</div></div><div class="metric-icon">✚</div></div></div><div class="card"><div class="metric"><div><div class="metric-label">Today's reminders</div><div class="metric-value">${schedules.length}</div><div class="metric-note">Scheduled doses</div></div><div class="metric-icon blue">⏰</div></div></div></div>
+ <div class="section-title"><h2>Today's medicine schedule</h2><span>Follow your prescribed instructions</span></div>
+ ${schedules.length?`<div class="list-stack">${schedules.map(item=>`<div class="list-row"><div class="row-icon">💊</div><div class="row-copy"><strong>${esc(medicineName(item.medicine_id))}</strong><small>${fmtTime(item.scheduled_time)} · ${esc(item.dose_amount)} ${esc(item.dose_unit)}</small></div>${statusBadge(scheduleTodayStatus(item))}</div>`).join('')}</div>`:noData('No medicine schedule yet','Your guardian will add your medicines and timings here.','▦')}
+ <div class="alert alert-info" style="margin-top:16px">This view is read-only. Your guardian manages patient details, prescriptions, medicine schedules and the smart dispenser.</div>`;
 }
 
 function renderDoctorDashboard(){
@@ -388,12 +395,11 @@ function renderDoctorDashboard(){
   <div class="section-title"><h2>Recent prescription updates</h2><button class="btn btn-outline btn-small" data-action="navigate" data-page="prescriptions">View records →</button></div>${recent.length?`<div class="list-stack">${recent.map(r=>`<div class="list-row"><div class="row-icon">📄</div><div class="row-copy"><strong>${esc(r.doctor_name||'Prescription record')}</strong><small>${esc(patientName(r.patient_id))} · ${fmtDate(r.prescription_date)} · ${esc(r.clinic_name||'')}</small></div></div>`).join('')}</div>`:noData('No recent prescription records','Your connected patients’ prescription records will appear here.','▤')}`;
 }
 function renderDoctorPatients(){
-  return `${head('Connected patients','View the patient details, registered devices and treatment records shared with your verified account.')}
+  return `${head('Connected patients','Review patient details, current medicine records and treatment information shared with your verified account.')}
   ${state.patients.length?`<div class="grid grid-2">${state.patients.map(p=>{
     const meds=state.medicines.filter(m=>m.patient_id===p.id&&m.is_active);
     const rxs=state.prescriptions.filter(r=>r.patient_id===p.id).sort((a,b)=>String(b.prescription_date||'').localeCompare(String(a.prescription_date||'')));
-    const device=state.devices.find(d=>d.patient_id===p.id);
-    return `<div class="card"><div class="patient-card"><div class="patient-avatar">🧓</div><div class="patient-card-copy"><h3>${esc(p.full_name)}</h3><p>${p.date_of_birth?fmtDate(p.date_of_birth)+' · ':''}${esc(p.gender||'Patient')} · ${esc(p.phone||'No phone')}</p><div class="patient-meta"><span class="tag">${meds.length} active medicines</span><span class="tag">${device?esc(device.device_code):'No device'}</span>${device?`<span class="tag">${device.battery_percent??'—'}% battery · ${esc(deviceDisplayStatus(device))}</span>`:''}</div></div></div><div class="section-title"><h2>Current medicines</h2><span>${meds.length} records</span></div>${meds.length?`<div class="list-stack">${meds.slice(0,4).map(m=>`<div class="list-row"><div class="row-icon">💊</div><div class="row-copy"><strong>${esc(m.name)} · ${esc(m.strength||'')}</strong><small>${esc(m.dose_amount)} ${esc(m.dose_unit)} · ${esc(m.route||'Oral')}</small></div><div><button class="btn btn-outline btn-small" data-action="edit-medicine" data-id="${esc(m.id)}">Update</button></div></div>`).join('')}</div>`:noData('No medicines recorded','No active medicine records have been shared.','💊')}<div class="section-title"><h2>Latest prescription</h2><span>${rxs.length?fmtDate(rxs[0].prescription_date):'No records'}</span></div>${rxs[0]?`<p class="metric-note">${esc(rxs[0].doctor_name||'Doctor not specified')} · ${esc(rxs[0].clinic_name||'')}</p><p class="metric-note">${esc(rxs[0].notes||rxs[0].file_name||'Prescription recorded')}</p>`:noData('No prescription history','Add a verified prescription update when required.','▤')}<div class="form-actions" style="justify-content:flex-start"><button class="btn btn-outline btn-small" data-action="select-patient" data-id="${esc(p.id)}" data-page="prescriptions">View prescriptions</button><button class="btn btn-secondary btn-small" data-action="open-modal" data-modal="medicine" data-patient="${esc(p.id)}">＋ Add medicine record</button><button class="btn btn-primary btn-small" data-action="open-modal" data-modal="prescription" data-patient="${esc(p.id)}">＋ Add update</button></div></div>`;
+    return `<div class="card"><div class="patient-card"><div class="patient-avatar">🧓</div><div class="patient-card-copy"><h3>${esc(p.full_name)}</h3><p>${p.date_of_birth?fmtDate(p.date_of_birth)+' · ':''}${esc(p.gender||'Patient')} · ${esc(p.phone||'No phone')}</p><div class="patient-meta"><span class="tag">${meds.length} active medicines</span></div></div></div><div class="section-title"><h2>Current medicines</h2><span>${meds.length} records</span></div>${meds.length?`<div class="list-stack">${meds.slice(0,4).map(m=>`<div class="list-row"><div class="row-icon">💊</div><div class="row-copy"><strong>${esc(m.name)} · ${esc(m.strength||'')}</strong><small>${esc(m.dose_amount)} ${esc(m.dose_unit)} · ${esc(m.route||'Oral')}</small></div><div><button class="btn btn-outline btn-small" data-action="edit-medicine" data-id="${esc(m.id)}">Update</button></div></div>`).join('')}</div>`:noData('No medicines recorded','No active medicine records have been shared.','💊')}<div class="section-title"><h2>Latest prescription</h2><span>${rxs.length?fmtDate(rxs[0].prescription_date):'No records'}</span></div>${rxs[0]?`<p class="metric-note">${esc(rxs[0].doctor_name||'Doctor not specified')} · ${esc(rxs[0].clinic_name||'')}</p><p class="metric-note">${esc(rxs[0].notes||rxs[0].file_name||'Prescription recorded')}</p>`:noData('No prescription history','Add a verified prescription update when required.','▤')}<div class="form-actions" style="justify-content:flex-start"><button class="btn btn-outline btn-small" data-action="select-patient" data-id="${esc(p.id)}" data-page="prescriptions">View prescriptions</button><button class="btn btn-secondary btn-small" data-action="open-modal" data-modal="medicine" data-patient="${esc(p.id)}">＋ Add medicine record</button><button class="btn btn-primary btn-small" data-action="open-modal" data-modal="prescription" data-patient="${esc(p.id)}">＋ Add update</button></div></div>`;
   }).join('')}</div>`:noData('No patients connected','Ask the patient’s guardian to connect your verified Medimate doctor account using your registered email.','🩺')}
   <div class="alert alert-info">Doctor access is limited to patients who have explicitly been connected by a guardian. Prescription changes should reflect the signed clinical instruction; the app does not independently prescribe or change doses.</div>`;
 }
@@ -417,15 +423,16 @@ function renderMedicines(){
 }
 
 function renderSchedule(){
-  const patient=activePatient();
-  const schedules=state.schedules.filter(s=>!patient||s.patient_id===patient.id).sort((a,b)=>String(a.scheduled_time).localeCompare(String(b.scheduled_time)));
-  const add=state.role==='guardian'?'<button class="btn btn-primary btn-small" data-action="open-modal" data-modal="schedule">＋ Add schedule</button>':'';
-  return `${head(state.role==='patient'?'My medicine schedule':'Medication schedule','Set medicine times and assign each weekly dose to a dispenser compartment.',add)}
-  ${state.role==='guardian'&&state.patients.length>1?`<div class="field" style="max-width:280px"><label>Select patient</label><select id="schedule-patient" data-action="patient-filter">${patientOptions(patient?.id)}</select></div>`:''}
-  ${schedules.length?`<div class="card"><div class="card-head"><div><h3>Weekly plan</h3><p>Each schedule has a weekday, time and optional physical slot.</p></div><span class="tag">${schedules.length} schedules</span></div><div class="table-wrap"><table><thead><tr><th>Time</th><th>Medicine</th><th>Dose</th><th>Slot</th><th>Day</th><th>Status</th>${state.role==='guardian'?'<th>Manage</th>':''}</tr></thead><tbody>${schedules.map(s=>`<tr><td><strong>${fmtTime(s.scheduled_time)}</strong></td><td>${esc(medicineName(s.medicine_id))}</td><td>${esc(s.dose_amount)} ${esc(s.dose_unit)}</td><td>${s.slot_number||'—'}</td><td>${(s.days_of_week||[]).map(d=>['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][d]).join(', ')}</td><td>${statusBadge(s.is_active?'active':'inactive')}</td>${state.role==='guardian'?`<td><div class="form-actions"><button class="btn btn-outline btn-small" data-action="edit-schedule" data-id="${esc(s.id)}">Edit</button><button class="btn btn-${s.is_active?'danger':'secondary'} btn-small" data-action="toggle-schedule" data-id="${esc(s.id)}" data-active="${s.is_active?'true':'false'}">${s.is_active?'Pause':'Activate'}</button></div></td>`:''}</tr>`).join('')}</tbody></table></div></div>`:noData('No schedules created','Add a schedule, choose a weekday and time, then assign a free slot if the dispenser is connected.','▦')}
-  <div class="section-title"><h2>Dispenser compartment map</h2><span>21 physical slots · one weekly dose per slot</span></div>${renderSlotMap(patient?.id)}
-  <div class="alert alert-warning">The 21-slot arrangement assumes one physical compartment represents one scheduled dose for one weekday. Confirm the mechanical loading/indexing convention before using real medicines.</div>`;
+ const patient=activePatient(),guardian=state.role==='guardian';
+ const schedules=state.schedules.filter(s=>!patient||s.patient_id===patient.id).sort((a,b)=>String(a.scheduled_time).localeCompare(String(b.scheduled_time)));
+ const add=guardian?'<button class="btn btn-primary btn-small" data-action="open-modal" data-modal="schedule">＋ Add schedule</button>':'';
+ const rows=schedules.map(item=>`<tr><td><strong>${fmtTime(item.scheduled_time)}</strong></td><td>${esc(medicineName(item.medicine_id))}</td><td>${esc(item.dose_amount)} ${esc(item.dose_unit)}</td>${guardian?`<td>${item.slot_number||'—'}</td>`:''}<td>${(item.days_of_week||[]).map(day=>['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][day]).join(', ')}</td><td>${statusBadge(item.is_active?'active':'inactive')}</td>${guardian?`<td><div class="form-actions"><button class="btn btn-outline btn-small" data-action="edit-schedule" data-id="${esc(item.id)}">Edit</button><button class="btn btn-${item.is_active?'danger':'secondary'} btn-small" data-action="toggle-schedule" data-id="${esc(item.id)}" data-active="${item.is_active?'true':'false'}">${item.is_active?'Pause':'Activate'}</button></div></td>`:''}</tr>`).join('');
+ return `${head(guardian?'Medication schedule':'My medicine schedule',guardian?'Set medicine times and assign each weekly dose to a dispenser compartment.':'View the medicine timings shared by your guardian.',add)}
+ ${guardian&&state.patients.length>1?`<div class="field" style="max-width:280px"><label>Select patient</label><select id="schedule-patient" data-action="patient-filter">${patientOptions(patient?.id)}</select></div>`:''}
+ ${schedules.length?`<div class="card"><div class="card-head"><div><h3>Weekly plan</h3><p>Each schedule has a weekday and time.</p></div><span class="tag">${schedules.length} schedules</span></div><div class="table-wrap"><table><thead><tr><th>Time</th><th>Medicine</th><th>Dose</th>${guardian?'<th>Slot</th>':''}<th>Day</th><th>Status</th>${guardian?'<th>Manage</th>':''}</tr></thead><tbody>${rows}</tbody></table></div></div>`:noData('No schedules created',guardian?'Add a schedule, choose a weekday and time, then assign a free slot if the dispenser is connected.':'Your guardian will add the medicine timings here.','▦')}
+ ${guardian?`<div class="section-title"><h2>Dispenser compartment map</h2><span>21 physical slots · one weekly dose per slot</span></div>${renderSlotMap(patient?.id)}<div class="alert alert-warning">The 21-slot arrangement assumes one physical compartment represents one scheduled dose for one weekday. Confirm the mechanical loading/indexing convention before using real medicines.</div>`:''}`;
 }
+
 function renderSlotMap(patientId){const device=state.devices.find(d=>d.patient_id===patientId);if(!device)return noData('No device assigned','Add a dispenser in Device Management before assigning slots.','▣');const slots=state.slots.filter(s=>s.device_id===device.id).sort((a,b)=>a.slot_number-b.slot_number);return `<div class="card"><div class="card-head"><div><h3>${esc(device.device_name)}</h3><p>${esc(device.device_code)} · 21 compartments</p></div>${statusBadge(deviceDisplayStatus(device))}</div><div class="slot-grid">${Array.from({length:21},(_,i)=>{const n=i+1;const s=slots.find(x=>x.slot_number===n);const med=state.medicines.find(m=>m.id===s?.medicine_id);return `<div class="slot"><strong>${String(n).padStart(2,'0')}</strong><small>${esc(med?.name||'Empty')}</small></div>`}).join('')}</div></div>`;}
 
 function renderPrescriptions(){
@@ -517,7 +524,7 @@ function renderModal(type,id=''){
 }
 
 // Form submissions
-async async function compressImage(file){
+async function compressImage(file){
   if(!file||!file.type?.startsWith('image/'))return file;
   if(!['image/jpeg','image/png','image/webp'].includes(file.type))throw new Error('Choose a JPG, PNG or WebP image.');
   let bitmap;
@@ -767,17 +774,18 @@ app.addEventListener('submit',async e=>{
 });
 
 window.addEventListener('popstate',event=>{
-  if(!(state.user||state.demo))return;
+ if(!(state.user||state.demo))return;
+ const allowed=(navMap[state.role]||[]).map(item=>item[0]);
+ if(event.state?.medimate&&allowed.includes(event.state.page)){
+  state.page=event.state.page;lastMedimateUrl=location.href;state.menuOpen=false;renderShell();return;
+ }
+ if(event.state?.medimateExitGuard){
   const requested=new URL(location.href).searchParams.get('page')||'dashboard';
-  const nextPage=(navMap[state.role]||[]).some(item=>item[0]===requested)?requested:'dashboard';
-  const wasDashboard=state.page==='dashboard';
-  state.page=nextPage;state.menuOpen=false;renderShell();
-  if(wasDashboard&&nextPage==='dashboard'&&!event.state?.medimate&&!event.state?.medimateExitGuard){
-    history.pushState({medimateExitGuard:true},'',location.href);
-    showExitConfirmation();
-  }
+  state.page=allowed.includes(requested)?requested:'dashboard';lastMedimateUrl=location.href;state.menuOpen=false;renderShell();return;
+ }
+ history.pushState({medimateExitGuard:true},'',lastMedimateUrl||location.href);
+ showExitConfirmation();
 });
-window.addEventListener('beforeunload',event=>{if((state.user||state.demo)&&!state.allowExit){event.preventDefault();event.returnValue='';}});
 supabase.auth.onAuthStateChange((event,session)=>{if(event==='PASSWORD_RECOVERY'&&session?.user){state.user=session.user;state.passwordRecovery=true;renderPasswordReset();}});
 // Patient/Doctor view updates. Data is read again when user navigates back to the app.
 window.addEventListener('focus',()=>{if(state.user&&!state.demo)loadUserData().then(()=>{if($('#page-content'))renderShell();});});
