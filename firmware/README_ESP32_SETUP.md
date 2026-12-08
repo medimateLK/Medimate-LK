@@ -56,7 +56,7 @@ https://ydoshqpfdcquryungybs.supabase.co/functions/v1/medimate-device
 
 - Do not paste the token into GitHub, a public issue, a screenshot, a video or a shared document.
 - Do not put a Supabase service-role key or a user's login password in the ESP32.
-- Store the device token only in the ESP32's private configuration/NVS.
+- Store the device token only in the ESP32's private configuration/NVS. NVS is not automatically encrypted on a typical development board; enable ESP32 Secure Boot and Flash Encryption, and restrict physical access, before deploying a production device.
 - If the token is lost, generate a replacement in the Guardian app and provision the ESP32 again. The old token immediately stops working.
 - A factory reset or replacement board requires provisioning again.
 
@@ -86,7 +86,7 @@ Select the exact ESP32 board model and its serial port, then upload the sketch. 
 
 If the saved network cannot be reached, the sketch returns to the setup portal. To force the portal again, hold the board's **BOOT / GPIO0** button while powering it on. Some boards wire this button differently; change `CONFIG_BUTTON_PIN` near the top of the sketch if required.
 
-The portal is a local setup page served by the ESP32. It is not hosted by the Medimate website. The Medimate app generates the device credentials; the ESP32 portal collects the local Wi-Fi details and those credentials.
+The portal is a local setup page served by the ESP32. It is not hosted by the Medimate website. The temporary AP password is printed in the Serial Monitor; it is not the home Wi-Fi password. The Medimate app generates the device credentials; the ESP32 portal collects the local Wi-Fi details and those credentials.
 
 ## 5. Confirm that it connected
 
@@ -97,9 +97,9 @@ After the ESP32 connects and its first schedule request succeeds:
 - the Guardian Device card shows **Online**, the last heartbeat/sync, firmware version and battery telemetry where available;
 - the page refreshes device status every 30 seconds while it is open. A manual **Refresh now** action is also available.
 
-The app considers the device offline when there has been no valid `last_seen_at` in the previous five minutes. A fresh device with no heartbeat yet stays Offline.
+The app considers the device offline when there has been no valid `last_seen_at` in the previous five minutes. A recent connection does not mean the motor, RTC, battery gauge or sensors have been commissioned. A fresh device with no heartbeat yet stays Offline.
 
-The connection-test sketch sends a heartbeat every 60 seconds and downloads the schedule again every five minutes. It reports Wi-Fi signal strength and firmware version. It does not report battery percentage or voltage because no battery-monitor hardware/calibration has been specified yet; those fields correctly remain blank rather than showing invented values.
+The connection-test sketch sends a heartbeat every 60 seconds and requests the schedule at boot and approximately every five minutes. It prints schedule entries for commissioning but does not cache them for offline dispensing. It reports Wi-Fi signal strength and firmware version. It does not report battery percentage or voltage because no battery-monitor hardware/calibration has been specified yet; those fields correctly remain blank rather than showing invented values.
 
 ## 6. API reference
 
@@ -152,7 +152,7 @@ The response has this structure (example values only):
 
 Weekday numbering is Sunday = 0, Monday = 1, ... Saturday = 6. Times are stored as local clock times. For Sri Lanka, use `Asia/Colombo` (UTC+05:30) when scheduling local alarms and generating event timestamps.
 
-The device must store the schedule locally and keep the reminder/index logic working when Wi-Fi is temporarily unavailable. Do not actuate a compartment just because a network response arrived; check the local due slot and prevent duplicate releases.
+The production firmware must store the schedule locally and keep the reminder/index logic working when Wi-Fi is temporarily unavailable. The current connection-test sketch only prints the returned schedule; it does not persist it or run alarms. Do not actuate a compartment just because a network response arrived; check the local due slot and prevent duplicate releases.
 
 ### Heartbeat / telemetry
 
@@ -197,7 +197,7 @@ When production firmware has checked that a scheduled dose is due, the user pres
 }
 ```
 
-The `scheduled_for` field is mandatory for `button_pressed` and must be a valid timezone-aware ISO-8601 timestamp. The backend matches the device and active schedule by slot. It records a medication confirmation and notifies linked guardians. This records the button/confirmation action; it cannot prove that the patient swallowed the medicine.
+The `scheduled_for` field is mandatory for `button_pressed` and must be a timezone-aware ISO-8601 timestamp matching the active slot's configured local time, weekday and start/end date in `Asia/Colombo`. A button press is recorded as a request only; it does not create a medication history row. After a physical compartment sensor confirms the opening, send a separate `compartment_opened` event with `payload.sensor_confirmed: true`. Only that event creates the medication log and notifies linked guardians. This proves compartment access, not swallowing.
 
 Use a new unique event ID for each real hardware event. When retrying the same HTTP event because of a network timeout, reuse the same event ID so the server can deduplicate it.
 
