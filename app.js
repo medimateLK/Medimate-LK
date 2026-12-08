@@ -13,7 +13,7 @@ const state = {
   menuOpen: false, page: 'dashboard', dataLoadErrors: [], patients: [], medicines: [], schedules: [], devices: [],
   slots: [], prescriptions: [], logs: [], messages: [], notifications: [],
   profiles: [], doctorProfile: null, notificationPreferences: null, selectedPatient: '', search: '',
-  demoData: null
+  demoData: null, passwordRecovery: false
 };
 
 const THEME_KEY='medimate-theme';
@@ -25,7 +25,9 @@ function themeButtonMarkup(){
 function applySavedTheme(){let theme='light';try{theme=localStorage.getItem(THEME_KEY)==='dark'?'dark':'light';}catch{}document.documentElement.dataset.theme=theme;document.querySelector('meta[name="theme-color"]')?.setAttribute('content',theme==='dark'?'#111d29':'#073b70');}
 function toggleTheme(){const theme=document.documentElement.dataset.theme==='dark'?'light':'dark';document.documentElement.dataset.theme=theme;try{localStorage.setItem(THEME_KEY,theme);}catch{}document.querySelector('meta[name="theme-color"]')?.setAttribute('content',theme==='dark'?'#111d29':'#073b70');document.querySelectorAll('.theme-toggle').forEach(button=>{const label=theme==='dark'?'Switch to light mode':'Switch to dark mode';button.innerHTML='<span aria-hidden="true">'+(theme==='dark'?'☀':'☾')+'</span>';button.setAttribute('aria-label',label);button.title=label;});}
 applySavedTheme();
-
+function updateRoute(page,replace=false){const url=new URL(location.href);if(page==='dashboard')url.searchParams.delete('page');else url.searchParams.set('page',page);history[replace?'replaceState':'pushState']({medimate:true,page},'',url);}
+function restoreRouteForRole(role){const requested=new URL(location.href).searchParams.get('page');state.page=requested&&(navMap[role]||[]).some(item=>item[0]===requested)?requested:'dashboard';}
+function navigateToPage(page){if(!(navMap[state.role]||[]).some(item=>item[0]===page))return;if(state.page!==page)updateRoute(page,false);state.page=page;state.menuOpen=false;renderShell();}
 const roleMeta = {
   guardian: { label: 'Guardian', emoji: '🧑‍🍼', description: 'Manage care, medicines and reminders' },
   patient: { label: 'Patient', emoji: '🧓', description: 'View your daily medicine plan' },
@@ -131,22 +133,19 @@ function renderAuth(error='',notice='') {
     </section>
     <section class="auth-panel">
       <div class="auth-card"><div class="auth-theme-row">${themeButtonMarkup()}</div>
-        <div class="auth-heading"><div class="eyebrow">WELCOME TO MEDIMATE</div><h2>${state.mode==='signup'?'Create your account':'Sign in to continue'}</h2><p>Choose how you use Medimate. The same secure sign-in works across all account types.</p></div>
-        <div class="role-grid">
-          ${Object.entries(roleMeta).map(([key,r])=>`<button type="button" class="role-choice ${selected===key?'active':''}" data-action="select-role" data-role="${key}"><span class="role-emoji">${r.emoji}</span><strong>${r.label}</strong></button>`).join('')}
-        </div>
+        <div class="auth-heading"><div class="eyebrow">WELCOME TO MEDIMATE</div><h2>${state.mode==='signup'?'Create your account':state.mode==='recovery'?'Reset your password':'Sign in to continue'}</h2><p>${state.mode==='recovery'?'Enter your account email address and we will send a secure password-reset link.':'Choose how you use Medimate. The same secure sign-in works across all account types.'}</p></div>
+        ${state.mode==='recovery'?'':`<div class="role-grid">${Object.entries(roleMeta).map(([key,r])=>`<button type="button" class="role-choice ${selected===key?'active':''}" data-action="select-role" data-role="${key}"><span class="role-emoji">${r.emoji}</span><strong>${r.label}</strong></button>`).join('')}</div>`}
         ${notice?`<div class="alert alert-info">${esc(notice)}</div>`:''}
         ${error?`<div class="alert alert-danger">${esc(error)}</div>`:''}
         <form id="auth-form">
           ${state.mode==='signup'?`<div class="field"><label>Full name</label><input name="full_name" autocomplete="name" placeholder="Enter your full name" required></div>`:''}
           <div class="field"><label>Email address</label><input name="email" type="email" autocomplete="email" placeholder="you@example.com" required></div>
-          <div class="field"><label>Password</label><input name="password" type="password" autocomplete="${state.mode==='signup'?'new-password':'current-password'}" placeholder="Enter your password" minlength="8" required></div>
-          ${state.mode==='signup'?`<div class="field"><small>By creating an account, you agree to use Medimate for medication organisation and communication. It is not an emergency or diagnostic service.</small></div>`:`<div style="display:flex;justify-content:flex-end;margin:-3px 0 12px"><button class="text-link" type="button" data-action="forgot-password">Forgot password?</button></div>`}
-          <div class="auth-actions"><button class="btn btn-primary" type="submit">${state.mode==='signup'?'Create account':'Sign in'} <span>→</span></button></div>
+          ${state.mode==='recovery'?'':`<div class="field"><label>Password</label><input name="password" type="password" autocomplete="${state.mode==='signup'?'new-password':'current-password'}" placeholder="Enter your password" minlength="8" required></div>`}
+          ${state.mode==='signup'?`<div class="field"><small>By creating an account, you agree to use Medimate for medication organisation and communication. It is not an emergency or diagnostic service.</small></div>`:state.mode==='signin'?`<div style="display:flex;justify-content:flex-end;margin:-3px 0 12px"><button class="text-link" type="button" data-action="forgot-password">Forgot password?</button></div>`:`<div class="field"><small>The reset link expires for security. Check your spam folder too.</small></div>`}
+          <div class="auth-actions"><button class="btn btn-primary" type="submit">${state.mode==='signup'?'Create account':state.mode==='recovery'?'Send reset link':'Sign in'} <span>→</span></button></div>
         </form>
-        <div class="auth-separator">OR CONTINUE WITH</div>
-        <button class="btn btn-outline" style="width:100%" type="button" data-action="google-signin"><span class="google-mark">G</span> Continue with Google</button>
-        <p class="auth-switch">${state.mode==='signup'?'Already have an account?':'New to Medimate?'} <button class="text-link" data-action="toggle-auth" type="button">${state.mode==='signup'?'Sign in':'Create account'}</button></p>
+        ${state.mode==='recovery'?'':`<div class="auth-separator">OR CONTINUE WITH</div><button class="btn btn-outline" style="width:100%" type="button" data-action="google-signin"><span class="google-mark">G</span> Continue with Google</button>`}
+        <p class="auth-switch">${state.mode==='signup'?'Already have an account?':state.mode==='recovery'?'Remembered your password?':'New to Medimate?'} <button class="text-link" data-action="${state.mode==='recovery'?'back-to-signin':'toggle-auth'}" type="button">${state.mode==='signup'?'Sign in':state.mode==='recovery'?'Back to sign in':'Create account'}</button></p>
         <div style="display:flex;justify-content:center;margin-top:13px"><button type="button" class="btn btn-ghost btn-small" data-action="demo">Explore interactive demo</button></div>
         <p style="font-size:10px;color:#9aabb8;text-align:center;margin:15px 0 0">Demo data is fictional. Real accounts require email confirmation when enabled in Supabase.</p>
       </div>
@@ -154,6 +153,9 @@ function renderAuth(error='',notice='') {
   </main>`;
 }
 
+function renderPasswordReset(error=''){
+ app.innerHTML=`<main class="auth-wrap"><section class="auth-brand"><img class="brand-logo" src="assets/medimate-logo.png" alt="Medimate"><div class="brand-copy"><div class="eyebrow" style="color:#9cebf0">ACCOUNT SECURITY</div><h1>Set a new password.</h1><p>Choose a strong password you have not used on another site.</p></div></section><section class="auth-panel"><div class="auth-card"><div class="auth-theme-row">${themeButtonMarkup()}</div><div class="auth-heading"><div class="eyebrow">PASSWORD RECOVERY</div><h2>Create a new password</h2><p>Use at least 8 characters. Re-enter it to confirm.</p></div>${error?`<div class="alert alert-danger">${esc(error)}</div>`:''}<form id="password-reset-form"><div class="field"><label>New password</label><input type="password" name="password" autocomplete="new-password" minlength="8" required></div><div class="field"><label>Confirm new password</label><input type="password" name="confirm_password" autocomplete="new-password" minlength="8" required></div><div class="auth-actions"><button class="btn btn-primary" type="submit">Update password</button></div></form></div></section></main>`;
+}
 async function createOrLoadProfile(user, preferredRole) {
   let {data:profile,error}=await supabase.from('profiles').select('*').eq('id',user.id).maybeSingle();
   if(error && !String(error.message||'').includes('0 rows')) console.warn('Profile read:',error.message);
@@ -166,6 +168,16 @@ async function createOrLoadProfile(user, preferredRole) {
     if(result.error) throw result.error;
     profile=result.data;
   }
+  const meta=user.user_metadata||{};
+  const providerName=String(meta.full_name||meta.name||[meta.given_name,meta.family_name].filter(Boolean).join(' ')||'').trim();
+  const emailFallback=String(user.email||'').split('@')[0];
+  if(providerName&&(!profile.full_name||profile.full_name===emailFallback||profile.full_name===user.email)){
+    const {data:updatedProfile,error:updateError}=await supabase.from('profiles').update({full_name:providerName,email:user.email||profile.email}).eq('id',user.id).select('*').single();
+    if(!updateError&&updatedProfile)profile=updatedProfile;else if(updateError)console.warn('Provider name sync:',updateError.message);
+  }else if(user.email&&profile.email!==user.email){
+    const {data:updatedProfile,error:updateError}=await supabase.from('profiles').update({email:user.email}).eq('id',user.id).select('*').single();
+    if(!updateError&&updatedProfile)profile=updatedProfile;
+  }
   if(profile.role==='doctor'){
     const {data:dp}=await supabase.from('doctor_profiles').select('doctor_user_id').eq('doctor_user_id',user.id).maybeSingle();
     if(!dp) await supabase.from('doctor_profiles').insert({doctor_user_id:user.id,verification_status:'pending'});
@@ -176,6 +188,13 @@ async function createOrLoadProfile(user, preferredRole) {
 async function handleAuthSubmit(form) {
   const values=Object.fromEntries(new FormData(form).entries());
   const email=String(values.email||'').trim().toLowerCase(); const password=String(values.password||'');
+  if(state.mode==='recovery'){
+    const {error}=await supabase.auth.resetPasswordForEmail(email,{redirectTo:location.origin+location.pathname+'?recovery=1'});
+    if(error)throw error;
+    state.mode='signin';
+    renderAuth('', 'If an account exists for that email, a password-reset link has been sent. Check your inbox and spam folder.');
+    return;
+  }
   if(state.mode==='signup'){
     const fullName=String(values.full_name||'').trim();
     if(!fullName){toast('Please enter your full name.','error');return;}
@@ -204,6 +223,9 @@ async function init() {
   try{
     const {data:{session}}=await supabase.auth.getSession();
     if(session?.user){
+      if(new URL(location.href).searchParams.get('recovery')==='1'||/(?:^|[&#])type=recovery(?:&|$)/.test(location.hash)){
+        state.user=session.user;state.passwordRecovery=true;renderPasswordReset();return;
+      }
       const preferred=sessionStorage.getItem('medimate_role');
       let profile=await createOrLoadProfile(session.user,preferred);
       // Fresh Google OAuth users are created by Supabase without our role metadata.
@@ -217,7 +239,7 @@ async function init() {
         await supabase.auth.signOut();sessionStorage.removeItem('medimate_role');
         renderAuth(`This account is registered as ${roleMeta[profile.role]?.label||profile.role}. Choose that role to sign in.`);return;
       }
-      state.user=session.user;state.profile=profile;state.role=profile.role;
+      state.user=session.user;state.profile=profile;state.role=profile.role;restoreRouteForRole(state.role);
       if(state.profile.account_status==='suspended'){await supabase.auth.signOut();renderAuth('This account is suspended.');return;}
       sessionStorage.removeItem('medimate_role');await loadUserData();renderShell();return;
     }
@@ -542,11 +564,12 @@ app.addEventListener('click',async e=>{
     if(action==='toggle-nav'){state.menuOpen=!state.menuOpen;renderShell();return;}
     if(action==='close-nav'){state.menuOpen=false;renderShell();return;}
     if(action==='select-role'){state.role=btn.dataset.role;renderAuth();}
+    if(action==='back-to-signin'){state.mode='signin';renderAuth();return;}
     if(action==='toggle-auth'){state.mode=state.mode==='signup'?'signin':'signup';renderAuth();}
     if(action==='demo'){setDemo(state.role);}
     if(action==='google-signin'){await handleGoogle();}
-    if(action==='navigate'){state.menuOpen=false;state.page=btn.dataset.page;renderShell();}
-    if(action==='logout'){if(!state.demo)await supabase.auth.signOut();Object.assign(state,{mode:'signin',role:'guardian',demo:false,user:null,profile:null,menuOpen:false,page:'dashboard',patients:[],medicines:[],schedules:[],devices:[],prescriptions:[],logs:[],messages:[],notifications:[],profiles:[],doctorProfile:null,notificationPreferences:null,selectedPatient:'',demoData:null});renderAuth();}
+    if(action==='navigate'){navigateToPage(btn.dataset.page);}
+    if(action==='logout'){if(!state.demo)await supabase.auth.signOut();Object.assign(state,{mode:'signin',role:'guardian',demo:false,user:null,profile:null,menuOpen:false,page:'dashboard',dataLoadErrors:[],patients:[],medicines:[],schedules:[],devices:[],prescriptions:[],logs:[],messages:[],notifications:[],profiles:[],doctorProfile:null,notificationPreferences:null,selectedPatient:'',demoData:null,passwordRecovery:false});updateRoute('dashboard',true);renderAuth();}
     if(action==='open-modal'){if(btn.dataset.modal==='patient'&&state.role!=='guardian')throw new Error('Only a guardian can create or manage patient profiles.');if(btn.dataset.patient)state.selectedPatient=btn.dataset.patient;renderModal(btn.dataset.modal);}
     if(action==='close-modal'){closeModal();}
     if(action==='edit-patient'){renderModal('patient',btn.dataset.id);}
@@ -559,7 +582,7 @@ app.addEventListener('click',async e=>{
     if(action==='copy-code'){await navigator.clipboard.writeText(btn.dataset.code);toast('Patient link code copied.','success');}
     if(action==='link-doctor'){await linkDoctor(btn.dataset.id);}
     if(action==='patient-filter'){state.selectedPatient=btn.value;renderShell();}
-    if(action==='select-patient'){state.selectedPatient=btn.dataset.id;state.page=btn.dataset.page||'dashboard';renderShell();}
+    if(action==='select-patient'){state.selectedPatient=btn.dataset.id;navigateToPage(btn.dataset.page||'dashboard');}
     if(action==='simulate-dose'){
       if(!state.demo){throw new Error('Device events must come from the ESP32 hardware in a live account.');}
       const device=state.devices.find(d=>d.id===btn.dataset.id);
@@ -572,7 +595,7 @@ app.addEventListener('click',async e=>{
       renderShell();toast('Simulated device button event recorded.','success');return;
     }
     if(action==='provision-device'){await provisionDevice(btn.dataset.id);}
-    if(action==='configure-slots'){state.page='schedule';state.selectedPatient=state.devices.find(d=>d.id===btn.dataset.id)?.patient_id||state.selectedPatient;renderShell();}
+    if(action==='configure-slots'){state.selectedPatient=state.devices.find(d=>d.id===btn.dataset.id)?.patient_id||state.selectedPatient;navigateToPage('schedule');}
     if(action==='copy-device-token'){await navigator.clipboard.writeText($('#device-token-value')?.textContent||'');toast('Device key copied.','success');}
     if(action==='close-device-token'){$('#device-token-modal')?.remove();}
     if(action==='open-prescription'){await openPrescription(btn.dataset.path);}
@@ -580,9 +603,7 @@ app.addEventListener('click',async e=>{
       if(state.demo){state.notifications=state.notifications.map(n=>n.id===btn.dataset.id?{...n,is_read:true}:n);renderShell();return;}
       const {data:updatedNotice,error}=await supabase.from('notifications').update({is_read:true}).eq('id',btn.dataset.id).select('id').single();if(error)throw error;if(!updatedNotice)throw new Error('Notification could not be marked as read.');await loadUserData();renderShell();
     }
-    if(action==='forgot-password'){
-      const email=prompt('Enter the email address for your Medimate account:');if(!email)return;const {error}=await supabase.auth.resetPasswordForEmail(email,{redirectTo:location.origin+location.pathname});if(error)throw error;toast('Password reset email requested.','success');
-    }
+    if(action==='forgot-password'){state.mode='recovery';renderAuth();return;}
   }catch(err){console.error(err);toast(err.message||'Action could not be completed.','error');}
 });
 
@@ -590,13 +611,16 @@ app.addEventListener('submit',async e=>{
   const form=e.target.closest('form');if(!form)return;
   if(form.id==='auth-form'){
     e.preventDefault();const submit=$('button[type="submit"]',form);submit.disabled=true;submit.textContent='Please wait…';
-    try{await handleAuthSubmit(form);}catch(err){console.error(err);const raw=String(err?.message||'Sign-in failed.');const friendly=/email rate limit exceeded|over_email_send_rate_limit/i.test(raw)?'Supabase has reached its default email-sending limit. Configure a custom SMTP sender in Supabase Authentication → SMTP Settings, then retry. Existing accounts can still sign in.':raw;renderAuth(friendly);}finally{if(submit.isConnected){submit.disabled=false;}}
+    try{await handleAuthSubmit(form);}catch(err){console.error(err);const raw=String(err?.message||'Sign-in failed.');const friendly=/email rate limit exceeded|over_email_send_rate_limit/i.test(raw)?'Email sending is limited by Supabase. Its built-in provider allows only 2 emails per hour; a verified custom SMTP provider is required for reliable sign-up and password reset.':raw;renderAuth(friendly);}finally{if(submit.isConnected){submit.disabled=false;}}
     return;
   }
   if(!form.dataset.form)return;e.preventDefault();const submit=$('button[type="submit"]',form);if(submit){submit.disabled=true;submit.textContent='Saving…';}
   try{await submitForm(form);}catch(err){console.error(err);toast(err.message||'Could not save details.','error');if(submit?.isConnected){submit.disabled=false;submit.textContent='Save';}}
 });
 
+window.addEventListener('popstate',()=>{if(!(state.user||state.demo))return;const requested=new URL(location.href).searchParams.get('page')||'dashboard';state.page=(navMap[state.role]||[]).some(item=>item[0]===requested)?requested:'dashboard';state.menuOpen=false;renderShell();});
+window.addEventListener('beforeunload',event=>{if(state.user||state.demo){event.preventDefault();event.returnValue='';}});
+supabase.auth.onAuthStateChange((event,session)=>{if(event==='PASSWORD_RECOVERY'&&session?.user){state.user=session.user;state.passwordRecovery=true;renderPasswordReset();}});
 // Patient/Doctor view updates. Data is read again when user navigates back to the app.
 window.addEventListener('focus',()=>{if(state.user&&!state.demo)loadUserData().then(()=>{if($('#page-content'))renderShell();});});
 init();
