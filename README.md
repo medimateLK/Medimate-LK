@@ -37,7 +37,7 @@ The `config.js` file contains the Supabase project URL and browser-safe publisha
 - Edge Function: `medimate-device`
 - Private Storage bucket: `medimate-private`
 
-The schema, relationships, RLS policies, private storage policies and `medimate-device` Edge Function (active version 5) are deployed in the connected project. The Supabase Cron reminder job is also active. Sixteen public tables are present and RLS is enabled on all of them. Device credentials are deliberately server-only.
+The schema, relationships, RLS policies, private storage policies and `medimate-device` Edge Function (active version 6) are deployed in the connected project. The Supabase Cron reminder job is also active. Sixteen public tables are present and RLS is enabled on all of them. Device credentials are deliberately server-only.
 
 ### Required dashboard check: Data API exposure
 
@@ -154,7 +154,7 @@ This is a first-order estimate. Replace configured capacity and average current 
 ## 6. Important demo / safety boundaries
 
 - Explore Interactive Demo uses fictional browser-local data; it does not write to Supabase.
-- A device button event is stored as a `device_button` confirmation and the UI workflow marks the dose as taken, exactly as requested. It proves the button action/compartment request was made, not that the patient swallowed the medicine.
+- A `button_pressed` event records only a physical user action request. A medication log is created only after a `compartment_opened` event includes `sensor_confirmed: true` and its slot/date/time/weekday match an active schedule in Asia/Colombo. This proves the compartment sensor reported an opening, not that the patient swallowed the medicine.
 - Do not present the prototype as a certified medical device or rely on it for emergency or clinical decisions.
 - The current UI supports medication records and reminders; it is not a prescribing or dose-calculation engine. In-app reminder records are scheduled by Supabase Cron (every minute); the current Cron job does not dispatch email, SMS or WhatsApp messages.
 
@@ -168,6 +168,8 @@ This is a first-order estimate. Replace configured capacity and average current 
 - `supabase/SCHEMA_REFERENCE.md` — deployed schema and access model
 - `firmware/README_ESP32_SETUP.md` — Guardian-side provisioning steps, Wi-Fi setup portal, credentials, endpoint and production checklist
 - `firmware/ESP32_Connection_Test.ino` — ESP32 Wi-Fi captive portal, secure HTTPS schedule test and heartbeat (not motor/dispensing firmware)
-- `firmware/DEVICE_PROTOCOL.md` — ESP32 HTTP protocol and battery telemetry
+- `firmware/DEVICE_PROTOCOL.md` — ESP32 HTTP protocol, event validation and battery telemetry
+- `supabase/functions/medimate-device/index.ts` — source for the deployed device Edge Function
+- `supabase/migrations/202612090001_guard_duplicate_schedule_occurrences.sql` — one-dose-per-schedule-occurrence database guard
 - `supabase/GO_LIVE_CHECKLIST.md` — remaining dashboard/provider setup, hardware commissioning and admin tasks
 - `PROJECT_PLAN_SI.md` — client-facing project plan in Sinhala
