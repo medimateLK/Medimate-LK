@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 
-const [app, config, firmware, guide, protocol, edge, rlsMigration, deviceRls] = await Promise.all([
+const [app, config, firmware, guide, protocol, edge, rlsMigration, deviceRls, hardeningMigration] = await Promise.all([
   readFile(new URL('../app.js', import.meta.url), 'utf8'),
   readFile(new URL('../config.js', import.meta.url), 'utf8'),
   readFile(new URL('../firmware/ESP32_Connection_Test.ino', import.meta.url), 'utf8'),
@@ -9,7 +9,8 @@ const [app, config, firmware, guide, protocol, edge, rlsMigration, deviceRls] = 
   readFile(new URL('../firmware/DEVICE_PROTOCOL.md', import.meta.url), 'utf8'),
   readFile(new URL('../supabase/functions/medimate-device/index.ts', import.meta.url), 'utf8'),
   readFile(new URL('../supabase/migrations/202612090002_fix_patient_profile_rls_recursion_and_rollback.sql', import.meta.url), 'utf8'),
-  readFile(new URL('../supabase/migrations/202612090003_restrict_dispenser_reads_to_guardians.sql', import.meta.url), 'utf8')
+  readFile(new URL('../supabase/migrations/202612090003_restrict_dispenser_reads_to_guardians.sql', import.meta.url), 'utf8'),
+  readFile(new URL('../supabase/migrations/202612090004_role_data_integrity_hardening.sql', import.meta.url), 'utf8')
 ]);
 
 const guardianNav = app.match(/guardian:\s*\[([\s\S]*?)\],\s*patient:/)?.[1] || '';
@@ -57,6 +58,17 @@ assert.ok(app.includes('signInWithPassword'), 'Email/password sign-in is impleme
 assert.ok(app.includes('state.role=profile.role'), 'Role is loaded from authenticated profile across devices');
 assert.ok(app.includes('restoreRouteForRole(state.role)'), 'A successful email/password sign-in restores a valid requested page for the authenticated role');
 assert.ok(app.includes('data-action="retry-data-load"') && app.includes("if(action==='retry-data-load')"), 'A recoverable data-load warning has an explicit retry action');
+assert.ok(app.includes('return null;') && app.includes('if(rows!==null)state[keys[index]]=rows;'), 'Failed table reads preserve previously loaded records instead of replacing them with empty arrays');
+assert.ok(app.includes('async function finishSavedMutation(message)') && app.includes('saved change is still stored'), 'Successful writes remain visible when a follow-up refresh fails');
+assert.ok(app.includes('state.medicines=current?state.medicines.map') && app.includes('state.prescriptions=[savedPrescription,...state.prescriptions]'), 'Saved form records are applied optimistically before refreshing');
+assert.ok(app.includes('colomboDateISO(l.scheduled_for||l.confirmed_at)') && app.includes('todayWeekday()'), 'Dose status and schedule weekdays use the Asia/Colombo calendar date');
+assert.ok(!app.includes("verification_status:'pending'"), 'Doctor verification status is database-owned and cannot be reset by a client upsert');
+assert.ok(!app.includes("device_code:v.device_code.trim(),status:'offline'"), 'Device online/offline status is database/service-owned');
+assert.ok(hardeningMigration.includes('profiles_protect_authorization_fields') && hardeningMigration.includes('prevent_profile_role_escalation'), 'Database blocks users from changing their own role and account status');
+assert.ok(hardeningMigration.includes('enforce_schedule_patient_integrity') && hardeningMigration.includes('enforce_device_slot_integrity') && hardeningMigration.includes('enforce_medication_log_integrity'), 'Database enforces patient-consistent schedules, slots and dose logs');
+assert.ok(hardeningMigration.includes("'device_sensor'::text") && hardeningMigration.includes("DROP POLICY IF EXISTS logs_insert_guardian"), 'Sensor confirmation is accepted and clients cannot forge dose logs');
+assert.ok(hardeningMigration.includes('DROP POLICY IF EXISTS doctor_patient_insert') && hardeningMigration.includes('GRANT EXECUTE ON FUNCTION public.link_doctor_by_email'), 'Doctor links are created only through the verified-doctor RPC');
+assert.ok(hardeningMigration.includes('REVOKE ALL PRIVILEGES ON ALL TABLES IN SCHEMA public FROM anon, authenticated'), 'Browser database privileges follow least privilege');
 assert.ok(!app.includes('Check Supabase Data API exposure and RLS settings.'), 'Unexpected data-load failures do not show the misleading generic Data API message');
 assert.ok(rlsMigration.includes('app_private.can_access_patient(id)'), 'Patient profile visibility uses the server-side relationship helper');
 assert.ok(rlsMigration.includes('guardian_user_id = (select auth.uid())'), 'Guardian relationship rows are isolated to their owner');
@@ -91,4 +103,4 @@ assert.equal('Bearer eyJhbGciOiJIUzI1NiJ9'.replace(new RegExp('^Bearer\\s+', 'i'
 assert.ok(edge.includes('Duplicate release events are blocked'), 'Duplicate dose confirmations are rejected');
 assert.ok(edge.includes('button_pressed') && edge.includes('compartment_opened'), 'Button press and physical compartment-open events are distinct');
 
-console.log('Medimate static product QA passed: role permissions, schedules, slot reservation, image optimization, auth recovery, browser navigation, Guardian device telemetry, secure onboarding, schedule validation and sensor-confirmed event semantics.');
+console.log('Medimate static product QA passed: role permissions, resilient data refresh, save retention, schedules, patient-level integrity, least-privilege database access, image optimization, auth recovery, navigation, device telemetry and sensor-confirmed event semantics.');
