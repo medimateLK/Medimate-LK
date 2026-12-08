@@ -29,6 +29,7 @@ The schema was applied to the connected Supabase project. All listed public tabl
 
 - `profiles.role` is the canonical application role. `role_confirmed` is used only to complete the first Google OAuth role selection. The UI does not rely on editable `user_metadata` to authorise data access.
 - Guardian access is controlled by `guardian_patient_links`.
+- Device, slot and device-event reads are Guardian-only through `app_private.can_manage_patient()`. Patient and Doctor accounts do not receive dispenser telemetry or provisioning data.
 - Patient access is controlled by `patient_profiles.linked_user_id` after a single-use patient link code is redeemed through `link_patient_with_code()`.
 - Doctor access requires both an active `doctor_patient_links` row and `doctor_profiles.verification_status = 'verified'` with an active profile. Verified connected doctors can add/update medicine records and add prescription records.
 - `app_private` contains helper functions used by RLS; its schema is not exposed to the public Data API.
