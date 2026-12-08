@@ -426,15 +426,7 @@ ALTER TABLE public.medication_schedules
 -- validated RPC / service-side event handling owns those operations.
 DROP POLICY IF EXISTS doctor_patient_insert ON public.doctor_patient_links;
 DROP POLICY IF EXISTS logs_insert_guardian ON public.medication_logs;
-DROP POLICY IF EXISTS patient_profiles_insert ON public.patient_profiles;
-DROP POLICY IF EXISTS patient_profiles_delete ON public.patient_profiles;
-DROP POLICY IF EXISTS guardian_links_insert ON public.guardian_patient_links;
-DROP POLICY IF EXISTS guardian_links_delete ON public.guardian_patient_links;
-DROP POLICY IF EXISTS schedules_insert ON public.medication_schedules;
-DROP POLICY IF EXISTS schedules_update ON public.medication_schedules;
-DROP POLICY IF EXISTS schedules_delete ON public.medication_schedules;
 DROP POLICY IF EXISTS slots_insert ON public.device_slots;
-DROP POLICY IF EXISTS slots_update ON public.device_slots;
 DROP POLICY IF EXISTS slots_delete ON public.device_slots;
 DROP POLICY IF EXISTS devices_update ON public.devices;
 DROP POLICY IF EXISTS devices_delete ON public.devices;
@@ -443,68 +435,12 @@ DROP POLICY IF EXISTS medicines_delete ON public.medicines;
 DROP POLICY IF EXISTS prescriptions_update ON public.prescriptions;
 DROP POLICY IF EXISTS prescriptions_delete ON public.prescriptions;
 
--- Remove broad browser grants (including TRUNCATE/TRIGGER/REFERENCES), then
--- grant only the exact operations used by the frontend.
-REVOKE ALL PRIVILEGES ON ALL TABLES IN SCHEMA public FROM anon, authenticated;
-
-GRANT SELECT ON
-  public.profiles,
-  public.patient_profiles,
-  public.guardian_patient_links,
-  public.doctor_patient_links,
-  public.doctor_profiles,
-  public.medicines,
-  public.devices,
-  public.device_slots,
-  public.device_events,
-  public.medication_schedules,
-  public.medication_logs,
-  public.prescriptions,
-  public.messages,
-  public.notifications,
-  public.notification_preferences
-TO authenticated;
-
-GRANT INSERT (id, role, full_name, email, account_status)
-  ON public.profiles TO authenticated;
-GRANT UPDATE (full_name, phone, email)
-  ON public.profiles TO authenticated;
-
-GRANT UPDATE (full_name, date_of_birth, gender, phone, email, address,
-              emergency_contact_name, emergency_contact_phone, medical_notes)
-  ON public.patient_profiles TO authenticated;
-
-GRANT INSERT (doctor_user_id, registration_number, specialization, workplace)
-  ON public.doctor_profiles TO authenticated;
-GRANT UPDATE (doctor_user_id, registration_number, specialization, workplace)
-  ON public.doctor_profiles TO authenticated;
-
-GRANT INSERT (patient_id, created_by, name, strength, dosage_form, dose_amount,
-              dose_unit, route, start_date, end_date, instructions, is_active, image_path)
-  ON public.medicines TO authenticated;
-GRANT UPDATE (name, strength, dosage_form, dose_amount, dose_unit, route,
-              start_date, end_date, instructions, is_active, image_path)
-  ON public.medicines TO authenticated;
-
-GRANT INSERT (patient_id, device_name, device_code, battery_capacity_mah, average_current_ma)
-  ON public.devices TO authenticated;
-
-GRANT INSERT (patient_id, uploaded_by, doctor_name, clinic_name, prescription_date,
-              file_path, file_name, notes)
-  ON public.prescriptions TO authenticated;
-
-GRANT INSERT (patient_id, sender_user_id, recipient_user_id, message_text)
-  ON public.messages TO authenticated;
-
-GRANT UPDATE (is_read)
-  ON public.notifications TO authenticated;
-
-GRANT INSERT (user_id, guardian_lead_minutes, patient_lead_minutes,
-              missed_dose_grace_minutes, missed_dose_alert)
-  ON public.notification_preferences TO authenticated;
-GRANT UPDATE (user_id, guardian_lead_minutes, patient_lead_minutes,
-              missed_dose_grace_minutes, missed_dose_alert)
-  ON public.notification_preferences TO authenticated;
+-- Keep the currently deployed frontend compatible during the staged rollout,
+-- while protecting account authorization fields immediately. Migration 005
+-- applies the full browser least-privilege grant set after the atomic-RPC app deploys.
+REVOKE ALL PRIVILEGES ON ALL TABLES IN SCHEMA public FROM anon;
+REVOKE UPDATE ON public.profiles FROM authenticated;
+GRANT UPDATE (full_name, phone, email) ON public.profiles TO authenticated;
 
 -- Trusted server-side services retain full access.
 GRANT ALL PRIVILEGES ON ALL TABLES IN SCHEMA public TO service_role;
