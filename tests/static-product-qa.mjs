@@ -21,7 +21,7 @@ assert.match(app, /async function provisionDevice/, 'Guardian device provisionin
 assert.match(app, /device_token/, 'App must pass a per-device token');
 assert.match(app, /DEVICE_API_URL/, 'App must display the Edge Function URL');
 assert.match(app, /Set up \/ replace ESP32 key/, 'Guardian can provision or replace device key');
-assert.match(app, /setInterval\(\(\)=>\{if\(document\.visibilityState==='visible'\)refreshDeviceStatus\(\);\},30000\)/, 'Device status polling is configured');
+assert.match(app, /setInterval\(\(\)=>\{if\(document\.visibilityState==='visible'\)refreshDeviceStatus\((?:true)?\);\},30000\)/, 'Device status polling is configured');
 assert.match(app, /Date\.now\(\)-seen>5\*60\*1000/, 'Stale heartbeat becomes offline after five minutes');
 
 assert.match(app, /data-form="save-schedule"/, 'Schedule form is present');
