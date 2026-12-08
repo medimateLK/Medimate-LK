@@ -37,7 +37,7 @@ The `config.js` file contains the Supabase project URL and browser-safe publisha
 - Edge Function: `medimate-device`
 - Private Storage bucket: `medimate-private`
 
-The schema, relationships, RLS policies, private storage policies and `medimate-device` Edge Function (active version 7) are deployed in the connected project. The Supabase Cron reminder job is also active. Sixteen public tables are present and RLS is enabled on all of them. Device credentials are deliberately server-only.
+The schema, relationships, RLS policies, private storage policies and `medimate-device` Edge Function (active version 8) are deployed in the connected project. The Supabase Cron reminder job is also active. Sixteen public tables are present and RLS is enabled on all of them. Device credentials are deliberately server-only.
 
 ### Required dashboard check: Data API exposure
 
