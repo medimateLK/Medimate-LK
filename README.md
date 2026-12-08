@@ -69,9 +69,29 @@ Doctor self-registration creates a `pending` account. This is intentional: a doc
 
 ## 3. GitHub Pages deployment
 
-The connected **Medimate LK** GitHub account (`medimateLK`) currently has no Medimate repository visible to the connector, and the available GitHub actions cannot create a new repository. Create a new public repository named `Medimate-LK` while signed into the Medimate LK GitHub account, then upload/commit this project root. Enable **Settings → Pages → Deploy from a branch → main → /(root)**.
+**Deployment is live.** The application is published from the `main` branch using GitHub Actions:
 
-Do not upload a device provisioning token, service-role key, OAuth client secret, or any patient data. `config.js` contains only the browser-safe publishable key. Keep real patient information out of demo screenshots and public repository issues.
+- Live application: https://medimatelk.github.io/Medimate-LK/
+- Source repository: https://github.com/medimateLK/Medimate-LK
+- Workflow: `.github/workflows/deploy.yml`
+
+The workflow validates the HTML/JavaScript entry files, checks that only a browser-safe Supabase publishable key is present, creates the Pages artifact, deploys it, and runs HTTP smoke tests against the published files.
+
+### Required final Supabase Auth URL setting
+
+In Supabase Dashboard → Authentication → URL Configuration, set:
+
+- **Site URL:** `https://medimatelk.github.io/Medimate-LK/`
+- **Additional Redirect URL:** `https://medimatelk.github.io/Medimate-LK/**`
+
+Keep local testing redirects only if needed:
+
+- `http://localhost:5500/**`
+- `http://127.0.0.1:5500/**`
+
+The repository's `config.js` already contains the correct project URL and browser-safe publishable key. Do not replace them with a service-role or secret key.
+
+Do not commit a device provisioning token, service-role key, OAuth client secret, or any patient data. The publishable key is designed for browser use; RLS and least-privilege grants remain the access controls.
 
 ### Doctor verification SQL (administrator only)
 
