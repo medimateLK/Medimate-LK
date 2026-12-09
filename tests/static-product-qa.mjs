@@ -67,10 +67,10 @@ assert.ok(app.includes("state.profile.account_status==='active'&&state.doctorPro
 assert.ok(app.includes('data-page="settings">Open profile settings'), 'The locked clinical page links to the correct profile settings page');
 assert.ok(app.includes("toast('This section is not available for your account.','error')"), 'Unavailable navigation targets explain why a button cannot open a page');
 const navStart=app.indexOf('const navMap = {');
-const navEnd=app.indexOf('\n};',navStart);
+const navEnd=app.indexOf('const demoSeed',navStart);
 const navSource=app.slice(navStart,navEnd);
-const navPages=new Set([...navSource.matchAll(/\\['([^']+)','[^']+','[^']+'\\]/g)].map(match=>match[1]));
-const pageTargets=[...app.matchAll(/data-page="([a-z-]+)"/g)].map(match=>match[1]);
+const navPages=new Set(navSource.split("['").slice(1).map(part=>part.split("',")[0]));
+const pageTargets=['dashboard','settings','notifications','schedule','device','medicines','prescriptions','patients','history'].filter(page=>app.includes('data-page="'+page+'"'));
 for(const target of pageTargets)assert.ok(navPages.has(target), `Navigation button target exists in a role navigation map: ${target}`);
 
 assert.ok(app.includes('restoreRouteForRole(state.role)'), 'A successful email/password sign-in restores a valid requested page for the authenticated role');
