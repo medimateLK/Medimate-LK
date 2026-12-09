@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 
-const [app, config, firmware, guide, protocol, edge, rlsMigration, deviceRls, hardeningMigration, leastPrivilegeMigration, workflow] = await Promise.all([
+const [app, config, firmware, guide, protocol, edge, rlsMigration, deviceRls, hardeningMigration, leastPrivilegeMigration, deviceRegistrationMigration, workflow] = await Promise.all([
   readFile(new URL('../app.js', import.meta.url), 'utf8'),
   readFile(new URL('../config.js', import.meta.url), 'utf8'),
   readFile(new URL('../firmware/ESP32_Connection_Test.ino', import.meta.url), 'utf8'),
@@ -12,6 +12,7 @@ const [app, config, firmware, guide, protocol, edge, rlsMigration, deviceRls, ha
   readFile(new URL('../supabase/migrations/202612090003_restrict_dispenser_reads_to_guardians.sql', import.meta.url), 'utf8'),
   readFile(new URL('../supabase/migrations/202612090004_role_data_integrity_hardening.sql', import.meta.url), 'utf8'),
   readFile(new URL('../supabase/migrations/202612090005_client_least_privilege_after_rpc_deploy.sql', import.meta.url), 'utf8'),
+  readFile(new URL('../supabase/migrations/202612090006_register_medimate_device_rpc.sql', import.meta.url), 'utf8'),
   readFile(new URL('../.github/workflows/deploy.yml', import.meta.url), 'utf8')
 ]);
 
@@ -24,6 +25,9 @@ assert.ok(!patientNav.includes("['device'"), 'Patient navigation excludes Device
 assert.ok(!doctorNav.includes("['device'"), 'Doctor navigation excludes Device');
 assert.ok(app.includes("if(state.role!=='guardian')return noData('Device controls are available to guardians only'"), 'Device page itself is Guardian-only');
 assert.ok(app.includes("async function provisionDevice(id)"), 'Device provisioning function exists');
+assert.ok(app.includes("supabase.rpc('register_medimate_device'") && !app.includes("supabase.from('devices').insert"), 'Guardian device registration uses the least-privilege RPC instead of a blocked direct table insert');
+assert.ok(deviceRegistrationMigration.includes('Only the active Guardian who manages this patient can register a dispenser') && deviceRegistrationMigration.includes('v_slot_count <> 21'), 'Device registration validates Guardian ownership and atomically confirms all 21 slots');
+assert.ok(deviceRegistrationMigration.includes('SECURITY INVOKER') && deviceRegistrationMigration.includes('REVOKE ALL ON FUNCTION public.register_medimate_device') && deviceRegistrationMigration.includes('GRANT EXECUTE ON FUNCTION public.register_medimate_device'), 'Public device RPC is invoker-rights and granted only to authenticated users');
 assert.ok(app.includes("action:'provision'") && app.includes('device_token'), 'Provisioning uses per-device token');
 assert.ok(app.includes('DEVICE_API_URL'), 'Provisioning shows HTTPS endpoint');
 assert.ok(app.includes("join('\\n')"), 'Copied ESP32 configuration uses real newlines between settings');
