@@ -121,6 +121,8 @@ The current deployed Cron job creates in-app records only. It does not send What
 - [x] Temporarily verified Doctor inside a rolled-back transaction: Doctor patient access, medicine creation, prescription record and cross-role messaging passed.
 - [x] Reminder function smoke test: Guardian and Patient pre-reminders, missed-dose log/alert and deduplication; test transaction rolled back.
 - [x] Messaging smoke test: Guardian ↔ Doctor ↔ Patient delivery and notification read-state update; test transaction rolled back.
+- [x] Supabase Security Advisor recheck: no exposed `SECURITY DEFINER` RPC warnings remain; `device_credentials` has no client policies by design.
+- [ ] Enable leaked-password protection in Supabase Auth settings before public launch.
 - [ ] Create separate synthetic Auth users to test first-time patient link-code redemption in a dedicated staging environment.
 - [ ] Upload/download real sample prescription files and medicine images through Supabase Storage.
 - [ ] Verify Guardian sees the correct patient's live device battery and physical activity with an actual ESP32.
