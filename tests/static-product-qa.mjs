@@ -59,6 +59,20 @@ assert.ok(app.includes('updateUser({password:values.password})'), 'User can save
 assert.ok(app.includes('signInWithPassword'), 'Email/password sign-in is implemented');
 assert.ok(app.includes('state.role=profile.role'), 'Role is loaded from authenticated profile across devices');
 assert.ok(app.includes("state.profile?.account_status!=='active' || state.doctorProfile?.verification_status!=='verified'"), 'Doctor workspace requires both account activation and professional verification');
+assert.ok(app.includes("['messages','✉','Messages'],['notifications','♢','Notifications'],['settings','⚙','Profile']"), 'Doctor navigation includes the notifications page used by the shared header button');
+assert.ok(app.includes("case 'notifications':return renderNotifications();"), 'Pending Doctors can access their own notifications without opening clinical sections');
+assert.ok(app.includes('data-action="check-doctor-status"') && app.includes("if(action==='check-doctor-status'){await refreshDoctorVerificationStatus();return;}"), 'The verification CTA performs a live status check');
+assert.ok(app.includes('async function refreshDoctorVerificationStatus()') && app.includes("supabase.auth.getUser()") && app.includes("supabase.from('doctor_profiles').select('*')"), 'Doctor status refresh reads current authenticated account and professional verification state');
+assert.ok(app.includes("state.profile.account_status==='active'&&state.doctorProfile?.verification_status==='verified'"), 'Clinical pages unlock only when both Doctor verification gates are active');
+assert.ok(app.includes('data-page="settings">Open profile settings'), 'The locked clinical page links to the correct profile settings page');
+assert.ok(app.includes("toast('This section is not available for your account.','error')"), 'Unavailable navigation targets explain why a button cannot open a page');
+const navStart=app.indexOf('const navMap = {');
+const navEnd=app.indexOf('\\n};',navStart);
+const navSource=app.slice(navStart,navEnd);
+const navPages=new Set([...navSource.matchAll(/\\['([^']+)','[^']+','[^']+'\\]/g)].map(match=>match[1]));
+const pageTargets=[...app.matchAll(/data-page="([a-z-]+)"/g)].map(match=>match[1]);
+for(const target of pageTargets)assert.ok(navPages.has(target), `Navigation button target exists in a role navigation map: ${target}`);
+
 assert.ok(app.includes('restoreRouteForRole(state.role)'), 'A successful email/password sign-in restores a valid requested page for the authenticated role');
 assert.ok(app.includes('data-action="retry-data-load"') && app.includes("if(action==='retry-data-load')"), 'A recoverable data-load warning has an explicit retry action');
 assert.ok(app.includes('return null;') && app.includes('if(rows!==null)state[keys[index]]=rows;'), 'Failed table reads preserve previously loaded records instead of replacing them with empty arrays');
