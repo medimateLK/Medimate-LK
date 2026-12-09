@@ -33,7 +33,17 @@ function updateRoute(page,replace=false){
 function ensureExitGuard(){lastMedimateUrl=location.href;if(!history.state?.medimateExitGuard)history.pushState({medimateExitGuard:true},'',location.href);}
 function showExitConfirmation(){if($('#exit-confirm-modal'))return;app.insertAdjacentHTML('beforeend',`<div class="modal-backdrop" id="exit-confirm-modal"><div class="modal"><div class="modal-head"><h3>Leave Medimate?</h3></div><p>Are you sure you want to exit the app? Any unsaved form changes may be lost.</p><div class="form-actions"><button class="btn btn-outline" data-action="stay-in-app">Stay in app</button><button class="btn btn-danger" data-action="leave-app">Leave app</button></div></div></div>`);}
 function restoreRouteForRole(role){const requested=new URL(location.href).searchParams.get('page');state.page=requested&&(navMap[role]||[]).some(item=>item[0]===requested)?requested:'dashboard';}
-function navigateToPage(page){if(!(navMap[state.role]||[]).some(item=>item[0]===page))return;if(state.page!==page)updateRoute(page,false);state.page=page;state.menuOpen=false;renderShell();}
+function navigateToPage(page){
+  if(!(navMap[state.role]||[]).some(item=>item[0]===page)){
+    toast('This section is not available for your account.','error');
+    return false;
+  }
+  if(state.page!==page)updateRoute(page,false);
+  state.page=page;
+  state.menuOpen=false;
+  renderShell();
+  return true;
+}
 const roleMeta = {
   guardian: { label: 'Guardian', emoji: '🧑‍🍼', description: 'Manage care, medicines and reminders' },
   patient: { label: 'Patient', emoji: '🧓', description: 'View your daily medicine plan' },
