@@ -115,11 +115,15 @@ The current deployed Cron job creates in-app records only. It does not send What
 
 ## G. Demo and safety validation
 
-- [ ] Create synthetic Guardian, Patient and Doctor accounts.
-- [ ] Create a fictional patient, medicine, schedule, prescription and demo device.
-- [ ] Verify Patient can only read their linked profile and cannot edit medicines/schedules.
-- [ ] Verify Doctor is blocked until verified and linked by Guardian.
-- [ ] Verify Guardian sees the correct patient's devices, battery and activity.
+- [x] Existing test Guardian, Patient and Doctor accounts used for transaction-only role smoke tests; Doctor status was restored to pending after each test.
+- [x] Database transaction smoke test: Guardian medicine/device registration, all 21 slots, schedule create/edit/pause/reactivate, slot release/reservation and occupied-slot conflict rejection.
+- [x] Verify Patient can read their linked profile, medicines, schedules and prescriptions, while device telemetry remains Guardian-only and direct dose-log writes are blocked.
+- [x] Temporarily verified Doctor inside a rolled-back transaction: Doctor patient access, medicine creation, prescription record and cross-role messaging passed.
+- [x] Reminder function smoke test: Guardian and Patient pre-reminders, missed-dose log/alert and deduplication; test transaction rolled back.
+- [x] Messaging smoke test: Guardian ↔ Doctor ↔ Patient delivery and notification read-state update; test transaction rolled back.
+- [ ] Create separate synthetic Auth users to test first-time patient link-code redemption in a dedicated staging environment.
+- [ ] Upload/download real sample prescription files and medicine images through Supabase Storage.
+- [ ] Verify Guardian sees the correct patient's live device battery and physical activity with an actual ESP32.
 - [ ] Test schedule changes and slot assignments before syncing to the physical device.
 - [ ] Confirm one physical slot represents exactly one medicine intake in the current MVP. If a single dose/compartment must contain several different medicines, the schedule/slot model needs a dose-group extension before use.
 - [ ] Confirm `button_pressed` represents a request only; only sensor-confirmed `compartment_opened` creates a medication log, and neither event proves swallowing.
