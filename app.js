@@ -51,7 +51,7 @@ const navMap = {
   ],
   doctor: [
     ['dashboard','⌂','Dashboard'],['patients','♙','Connected Patients'],['prescriptions','▤','Prescriptions'],
-    ['messages','✉','Messages'],['settings','⚙','Profile']
+    ['messages','✉','Messages'],['notifications','♢','Notifications'],['settings','⚙','Profile']
   ]
 };
 
@@ -425,6 +425,7 @@ function renderCurrentPage() {
       case 'patients':return renderDoctorVerificationRequired('Connected patients');
       case 'prescriptions':return renderDoctorVerificationRequired('Prescriptions');
       case 'messages':return renderDoctorVerificationRequired('Messages');
+      case 'notifications':return renderNotifications();
       default:return renderDoctorPending();
     }
   }
@@ -467,7 +468,7 @@ function renderDoctorVerificationRequired(section){
     <h3 style="color:var(--navy)">Administrator verification required</h3>
     <p style="color:var(--muted);font-size:13px;line-height:1.7">Your doctor account is registered, but patient-linked information is not available yet. This protects patient privacy. Your professional details are saved and awaiting review.</p>
     <div class="tag">Verification status: ${esc(state.doctorProfile?.verification_status||'pending')}</div>
-    <div class="page-actions" style="margin-top:16px"><button class="btn btn-primary" data-action="navigate" data-page="dashboard">View account status</button><button class="btn btn-outline" data-action="navigate" data-page="settings">Open profile settings</button></div>
+    <div class="page-actions" style="margin-top:16px"><button class="btn btn-primary" type="button" data-action="check-doctor-status">↻ Check verification status</button><button class="btn btn-outline" type="button" data-action="navigate" data-page="settings">Open profile settings</button></div>
   </div>`;
 }
 
@@ -910,6 +911,41 @@ async function linkDoctor(patientId){
   const {error}=await supabase.rpc('link_doctor_by_email',{p_patient_id:patientId,p_doctor_email:email});if(error)throw error;toast('Verified doctor linked to this patient.','success');
 }
 
+async function refreshDoctorVerificationStatus(){
+  if(state.demo){
+    toast('Demo account status is simulated.','');
+    return;
+  }
+  if(!state.user)throw new Error('Please sign in again to check your Doctor account status.');
+
+  const {data:authData,error:authError}=await supabase.auth.getUser();
+  if(authError)throw authError;
+  if(!authData?.user)throw new Error('Your session has expired. Please sign in again.');
+
+  const [profileResult,doctorResult]=await Promise.all([
+    supabase.from('profiles').select('*').eq('id',authData.user.id).single(),
+    supabase.from('doctor_profiles').select('*').eq('doctor_user_id',authData.user.id).maybeSingle()
+  ]);
+  if(profileResult.error)throw profileResult.error;
+  if(doctorResult.error)throw doctorResult.error;
+  if(profileResult.data?.role!=='doctor')throw new Error('This account is not registered as a Doctor.');
+
+  state.user=authData.user;
+  state.profile=profileResult.data;
+  state.role='doctor';
+  state.doctorProfile=doctorResult.data;
+
+  const verified=state.profile.account_status==='active'&&state.doctorProfile?.verification_status==='verified';
+  if(verified)await loadUserData();
+  renderShell();
+  toast(
+    verified
+      ?'Your Doctor account is verified. Clinical access is now available.'
+      :'Verification is still pending. Your professional details remain saved.',
+    verified?'success':''
+  );
+}
+
 // Global actions
 app.addEventListener('click',async e=>{
   const btn=e.target.closest('[data-action]');if(!btn)return;const action=btn.dataset.action;
@@ -927,6 +963,7 @@ app.addEventListener('click',async e=>{
     if(action==='demo'){setDemo(state.role);}
     if(action==='google-signin'){await handleGoogle();}
     if(action==='navigate'){navigateToPage(btn.dataset.page);}
+    if(action==='check-doctor-status'){await refreshDoctorVerificationStatus();return;}
     if(action==='retry-data-load'){await loadUserData();renderShell();if(!state.dataLoadErrors.length)toast('Saved information refreshed.','success');else toast('Some sections are still unavailable. Please try again later.','error');return;}
     if(action==='edit-schedule'){if(state.role!=='guardian')throw new Error('Only guardians can edit schedules.');renderModal('schedule',btn.dataset.id);return;}
     if(action==='toggle-schedule'){
