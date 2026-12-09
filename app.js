@@ -778,12 +778,16 @@ async function submitForm(form){
   if(kind==='save-device'){
     const payload={patient_id:patientId,device_name:v.device_name||'Medimate Smart Dispenser',device_code:v.device_code.trim(),battery_capacity_mah:v.battery_capacity_mah?Number(v.battery_capacity_mah):null,average_current_ma:v.average_current_ma?Number(v.average_current_ma):null};
     if(state.demo){const id=`demo-device-${Date.now()}`;state.devices.push({id,...payload,battery_percent:null});for(let n=1;n<=21;n++)state.slots.push({id:`${id}-${n}`,device_id:id,slot_number:n,slot_label:`Slot ${String(n).padStart(2,'0')}`});closeModal();renderShell();toast('Demo device and 21 slots created.','success');return;}
-    const {data:savedDevice,error}=await supabase.from('devices').insert(payload).select().single();
+    const {data:savedDevice,error}=await supabase.rpc('register_medimate_device',{
+      p_patient_id:patientId,
+      p_device_name:payload.device_name,
+      p_device_code:payload.device_code,
+      p_battery_capacity_mah:payload.battery_capacity_mah,
+      p_average_current_ma:payload.average_current_ma
+    });
     if(error)throw error;
-    if(!savedDevice)throw new Error('Device was not saved.');
+    if(!savedDevice?.id)throw new Error('Device was not saved. No database record was returned.');
     state.devices=[savedDevice,...state.devices];
-    const localSlots=Array.from({length:21},(_,i)=>({id:`local-slot-${savedDevice.id}-${i+1}`,device_id:savedDevice.id,slot_number:i+1,slot_label:`Slot ${String(i+1).padStart(2,'0')}`,medicine_id:null,schedule_id:null}));
-    state.slots=[...state.slots.filter(s=>s.device_id!==savedDevice.id),...localSlots];
     closeModal();await finishSavedMutation('Device registered with 21 empty slots.');return;
   }
   if(kind==='save-schedule'){
