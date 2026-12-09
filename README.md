@@ -183,6 +183,7 @@ This is a first-order estimate. Replace configured capacity and average current 
 - `supabase/migrations/202612090004_role_data_integrity_hardening.sql` — account-role protection, patient-level integrity triggers, sensor-source compatibility and atomic RPCs
 - `supabase/migrations/202612090005_client_least_privilege_after_rpc_deploy.sql` — removes legacy direct browser write permissions after the atomic-RPC frontend deployment
 - `supabase/migrations/202612090006_register_medimate_device_rpc.sql` — adds authenticated Guardian-only dispenser registration and validates all 21 slots
+- `supabase/migrations/202612090007_private_workflow_rpcs.sql` — moves privileged workflow implementations into `app_private` and exposes authenticated-only `SECURITY INVOKER` wrappers
 - `supabase/admin/verify_doctor.sql` — owner-only Doctor approval procedure
 - `supabase/GO_LIVE_CHECKLIST.md` — remaining dashboard/provider setup, hardware commissioning and admin tasks
 - `PROJECT_PLAN_SI.md` — client-facing project plan in Sinhala
