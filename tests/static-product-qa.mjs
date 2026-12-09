@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 
-const [app, config, firmware, guide, protocol, edge, rlsMigration, deviceRls, hardeningMigration, leastPrivilegeMigration, deviceRegistrationMigration, workflow] = await Promise.all([
+const [app, config, firmware, guide, protocol, edge, rlsMigration, deviceRls, hardeningMigration, leastPrivilegeMigration, deviceRegistrationMigration, privateWorkflowMigration, workflow] = await Promise.all([
   readFile(new URL('../app.js', import.meta.url), 'utf8'),
   readFile(new URL('../config.js', import.meta.url), 'utf8'),
   readFile(new URL('../firmware/ESP32_Connection_Test.ino', import.meta.url), 'utf8'),
@@ -13,6 +13,7 @@ const [app, config, firmware, guide, protocol, edge, rlsMigration, deviceRls, ha
   readFile(new URL('../supabase/migrations/202612090004_role_data_integrity_hardening.sql', import.meta.url), 'utf8'),
   readFile(new URL('../supabase/migrations/202612090005_client_least_privilege_after_rpc_deploy.sql', import.meta.url), 'utf8'),
   readFile(new URL('../supabase/migrations/202612090006_register_medimate_device_rpc.sql', import.meta.url), 'utf8'),
+  readFile(new URL('../supabase/migrations/202612090007_private_workflow_rpcs.sql', import.meta.url), 'utf8'),
   readFile(new URL('../.github/workflows/deploy.yml', import.meta.url), 'utf8')
 ]);
 
@@ -28,6 +29,9 @@ assert.ok(app.includes("async function provisionDevice(id)"), 'Device provisioni
 assert.ok(app.includes("supabase.rpc('register_medimate_device'") && !app.includes("supabase.from('devices').insert"), 'Guardian device registration uses the least-privilege RPC instead of a blocked direct table insert');
 assert.ok(deviceRegistrationMigration.includes('Only the active Guardian who manages this patient can register a dispenser') && deviceRegistrationMigration.includes('v_slot_count <> 21'), 'Device registration validates Guardian ownership and atomically confirms all 21 slots');
 assert.ok(deviceRegistrationMigration.includes('SECURITY INVOKER') && deviceRegistrationMigration.includes('REVOKE ALL ON FUNCTION public.register_medimate_device') && deviceRegistrationMigration.includes('GRANT EXECUTE ON FUNCTION public.register_medimate_device'), 'Public device RPC is invoker-rights and granted only to authenticated users');
+assert.ok(privateWorkflowMigration.includes('app_private.create_patient_with_guardian') && privateWorkflowMigration.includes('app_private.save_medication_schedule') && privateWorkflowMigration.includes('app_private.link_patient_with_code'), 'Privileged workflow implementations live in the non-exposed private schema');
+assert.ok((privateWorkflowMigration.match(/RETURNS (?:void|jsonb|uuid) LANGUAGE sql SECURITY INVOKER/g)||[]).length>=5, 'Public workflow RPC entry points use SECURITY INVOKER wrappers');
+assert.ok(privateWorkflowMigration.includes('REVOKE ALL ON FUNCTION public.complete_social_role') && privateWorkflowMigration.includes('GRANT EXECUTE ON FUNCTION public.link_doctor_by_email'), 'Workflow RPC execution is restricted to authenticated callers and not anonymous users');
 assert.ok(app.includes("action:'provision'") && app.includes('device_token'), 'Provisioning uses per-device token');
 assert.ok(app.includes('DEVICE_API_URL'), 'Provisioning shows HTTPS endpoint');
 assert.ok(app.includes("join('\\n')"), 'Copied ESP32 configuration uses real newlines between settings');
