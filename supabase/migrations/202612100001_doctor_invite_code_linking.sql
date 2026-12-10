@@ -145,6 +145,13 @@ BEGIN
   VALUES(v_user_id,'pending')
   ON CONFLICT(doctor_user_id) DO NOTHING;
 
+  IF EXISTS (
+    SELECT 1 FROM public.doctor_profiles
+    WHERE doctor_user_id = v_user_id AND verification_status = 'rejected'
+  ) THEN
+    RAISE EXCEPTION 'This Doctor registration was rejected. Contact Medimate support.' USING ERRCODE = '42501';
+  END IF;
+
   LOOP
     v_code := 'MEDDOC-' || upper(substr(replace(gen_random_uuid()::text,'-',''),1,10));
     BEGIN
