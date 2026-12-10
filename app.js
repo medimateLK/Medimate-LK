@@ -12,8 +12,8 @@ const state = {
   mode: 'signin', role: 'guardian', demo: false, user: null, profile: null,
   menuOpen: false, page: 'dashboard', dataLoadErrors: [], patients: [], medicines: [], schedules: [], devices: [],
   slots: [], deviceEvents: [], prescriptions: [], logs: [], messages: [], notifications: [],
-  profiles: [], doctorProfile: null, notificationPreferences: null, selectedPatient: '', search: '',
-  demoData: null, passwordRecovery: false, allowExit: false
+  profiles: [], doctorPatientLinks: [], doctorProfile: null, notificationPreferences: null, selectedPatient: '', search: '',
+  chatOpen: false, chatContactId: '', demoData: null, passwordRecovery: false, allowExit: false
 };
 
 const THEME_KEY='medimate-theme';
@@ -53,15 +53,15 @@ const navMap = {
   guardian: [
     ['dashboard','⌂','Dashboard'],['patients','♙','My Patients'],['medicines','✚','Medicines'],
     ['schedule','▦','Medicine Schedule'],['prescriptions','▤','Prescriptions'],['device','▣','Device'],
-    ['history','◷','Medicine History'],['messages','✉','Messages'],['notifications','♢','Notifications'],['settings','⚙','Settings']
+    ['history','◷','Medicine History'],['notifications','♢','Notifications'],['info','ⓘ','Info & Guide'],['settings','⚙','Settings']
   ],
   patient: [
     ['dashboard','⌂','My Dashboard'],['schedule','▦','My Schedule'],['history','◷','Medicine History'],
-    ['messages','✉','Messages'],['notifications','♢','Notifications'],['settings','⚙','Profile']
+    ['notifications','♢','Notifications'],['info','ⓘ','Info & Guide'],['settings','⚙','Profile']
   ],
   doctor: [
     ['dashboard','⌂','Dashboard'],['patients','♙','Connected Patients'],['prescriptions','▤','Prescriptions'],
-    ['messages','✉','Messages'],['notifications','♢','Notifications'],['settings','⚙','Profile']
+    ['notifications','♢','Notifications'],['info','ⓘ','Info & Guide'],['settings','⚙','Profile']
   ]
 };
 
@@ -147,14 +147,22 @@ function scheduleTodayStatus(schedule) {
 }
 function isDemoId(id) { return String(id||'').startsWith('demo-'); }
 function setDemo(role) {
-  state.demo=true; state.role=role; state.user={id:'demo-user',email:'demo@medimate.lk'};
-  state.profile={id:'demo-user',role,full_name:role==='doctor'?'Dr. Demo':'Demo '+roleMeta[role].label,account_status:'active'};
+  state.demo=true;state.role=role;state.user={id:'demo-user',email:'demo@medimate.lk'};
+  state.profile={id:'demo-user',role,full_name:role==='doctor'?'Dr. Senuri Perera':role==='patient'?'Nimal Perera':'Shavindya Perera',account_status:'active'};
   state.demoData=demoSeed();state.deviceEvents=[];
-  state.patients=role==='patient'?[{...state.demoData.patients[0],linked_user_id:'demo-user'}]:state.demoData.patients;
-  state.medicines=state.demoData.medicines; state.schedules=state.demoData.schedules; state.devices=state.demoData.devices;
-  state.prescriptions=state.demoData.prescriptions; state.logs=state.demoData.logs; state.messages=state.demoData.messages;
-  state.notifications=state.demoData.notifications; state.slots=state.demoData.slots;
-  state.selectedPatient=state.patients[0]?.id||''; state.page='dashboard'; ensureExitGuard(); renderShell();
+  const patient={...state.demoData.patients[0],created_by:role==='guardian'?'demo-user':'demo-guardian',linked_user_id:role==='patient'?'demo-user':'demo-patient-user'};
+  state.patients=[patient];
+  state.medicines=state.demoData.medicines;state.schedules=state.demoData.schedules;state.devices=state.demoData.devices;
+  state.prescriptions=state.demoData.prescriptions;state.logs=state.demoData.logs;
+  state.doctorPatientLinks=[{doctor_user_id:role==='doctor'?'demo-user':'demo-doctor',patient_id:patient.id,status:'active'}];
+  const directory=[{id:'demo-guardian',role:'guardian',full_name:'Shavindya Perera',email:'guardian.demo@example.com'},{id:'demo-patient-user',role:'patient',full_name:'Nimal Perera',email:'patient.demo@example.com'},{id:'demo-doctor',role:'doctor',full_name:'Dr. Senuri Perera',email:'doctor.demo@example.com'}];
+  state.profiles=[...directory,{id:'demo-user',role,full_name:state.profile.full_name,email:state.user.email}];
+  const contactId=role==='doctor'?'demo-guardian':role==='patient'?'demo-guardian':'demo-doctor';
+  state.chatContactId=contactId;state.chatOpen=false;
+  state.messages=[{id:'demo-msg-1',patient_id:patient.id,sender_user_id:contactId,recipient_user_id:'demo-user',message_text:role==='doctor'?'Could you share the latest update about Nimal’s medicine routine?':'Please continue the prescribed schedule and let me know if there are any side effects.',created_at:new Date(Date.now()-3600000).toISOString()}];
+  state.notifications=state.demoData.notifications;state.slots=state.demoData.slots;
+  state.doctorProfile=role==='doctor'?{doctor_user_id:'demo-user',verification_status:'self_registered',specialization:'General Physician',workplace:'Central Medical Centre'}:null;
+  state.selectedPatient=patient.id;state.page='dashboard';ensureExitGuard();renderShell();
 }
 
 function renderAuth(error='',notice='') {
@@ -205,7 +213,7 @@ async function createOrLoadProfile(user, preferredRole) {
   if(error && !String(error.message||'').includes('0 rows')) console.warn('Profile read:',error.message);
   if(!profile){
     const role=preferredRole||user.user_metadata?.desired_role||'guardian';
-    const payload={id:user.id,role,full_name:user.user_metadata?.full_name||user.user_metadata?.name||user.email?.split('@')[0]||'',email:user.email,account_status:role==='doctor'?'pending':'active'};
+    const payload={id:user.id,role,full_name:user.user_metadata?.full_name||user.user_metadata?.name||user.email?.split('@')[0]||'',email:user.email,account_status:'active'};
     const {error:insertError}=await supabase.from('profiles').insert(payload);
     if(insertError && insertError.code!=='23505') throw insertError;
     const result=await supabase.from('profiles').select('*').eq('id',user.id).single();
@@ -323,7 +331,7 @@ async function loadUserData() {
     patients:state.patients,medicines:state.medicines,schedules:state.schedules,
     devices:state.devices,prescriptions:state.prescriptions,logs:state.logs,
     messages:state.messages,notifications:state.notifications,profiles:state.profiles,
-    doctorProfile:state.doctorProfile,notificationPreferences:state.notificationPreferences,
+    doctorProfile:state.doctorProfile,doctorPatientLinks:state.doctorPatientLinks,notificationPreferences:state.notificationPreferences,
     slots:state.slots,deviceEvents:state.deviceEvents,selectedPatient:state.selectedPatient
   };
   state.dataLoadErrors=[];
@@ -334,7 +342,7 @@ async function loadUserData() {
 
     const ids=state.patients.map(p=>p.id);
     const byPatient=q=>ids.length?q.in('patient_id',ids):q.eq('patient_id','00000000-0000-0000-0000-000000000000');
-    const keys=['medicines','schedules','devices','prescriptions','logs','messages','notifications','profiles'];
+    const keys=['medicines','schedules','devices','prescriptions','logs','messages','notifications','profiles','doctorPatientLinks'];
     const loaded=await Promise.all([
       queryTable('medicines','*',byPatient),
       queryTable('medication_schedules','*',q=>byPatient(q).order('scheduled_time')),
@@ -343,7 +351,8 @@ async function loadUserData() {
       queryTable('medication_logs','*',q=>byPatient(q).order('confirmed_at',{ascending:false}).limit(100)),
       queryTable('messages','*',q=>q.or(`sender_user_id.eq.${uid},recipient_user_id.eq.${uid}`).order('created_at')),
       queryTable('notifications','*',q=>q.order('created_at',{ascending:false}).limit(50)),
-      queryTable('profiles','id,role,full_name')
+      queryTable('profiles','id,role,full_name'),
+      queryTable('doctor_patient_links','doctor_user_id,patient_id,status',q=>q.eq('status','active'))
     ]);
     loaded.forEach((rows,index)=>{if(rows!==null)state[keys[index]]=rows;});
 
@@ -404,14 +413,14 @@ function renderShell() {
   <div class="app-shell ${state.menuOpen?'menu-open':''}">
     <button class="nav-scrim" type="button" data-action="close-nav" aria-label="Close navigation"></button>
     <aside class="sidebar">
-      <div class="sidebar-brand"><img src="assets/medimate-logo.png" alt="Medimate"><button class="sidebar-close btn-icon" type="button" data-action="close-nav" aria-label="Close navigation">×</button></div>
+      <div class="sidebar-brand"><img src="assets/medimate-logo-white.webp" alt="Medimate"><button class="sidebar-close btn-icon" type="button" data-action="close-nav" aria-label="Close navigation">×</button></div>
       <div class="side-caption">${esc(roleMeta[role]?.label||role)} workspace</div>
-      <nav class="nav-list">${nav.map(([id,icon,label])=>`<button class="nav-item ${state.page===id?'active':''}" data-action="navigate" data-page="${id}"><span class="nav-ico">${icon}</span><span>${label}</span></button>`).join('')}</nav>
+      <nav class="nav-list" id="app-nav">${nav.map(([id,icon,label])=>`<button class="nav-item ${state.page===id?'active':''}" data-action="navigate" data-page="${id}" aria-current="${state.page===id?'page':'false'}"><span class="nav-ico">${icon}</span><span>${label}</span></button>`).join('')}</nav>
       <div class="sidebar-bottom"><div class="sidebar-note"><strong>♡ Your smart Medi Care Assistant</strong>Small reminders. Better routines. More connected care.</div></div>
     </aside>
     <section class="main-column">
       <header class="topbar">
-        <div class="topbar-left"><button class="mobile-menu-button btn-icon" type="button" data-action="toggle-nav" aria-label="Open navigation">☰</button><img class="mobile-brand" src="assets/medimate-logo.png" alt="Medimate"><div class="page-context"><strong>${esc(current[2])}</strong><span>${role==='guardian'?'Care management workspace':role==='doctor'?'Clinical care workspace':'Your personal medicine space'}</span></div></div>
+        <div class="topbar-left"><button class="mobile-menu-button btn-icon" type="button" data-action="toggle-nav" aria-label="Toggle navigation" aria-expanded="${state.menuOpen?'true':'false'}" aria-controls="app-nav">☰</button><img class="mobile-brand" src="assets/medimate-logo.png" alt="Medimate"><div class="page-context"><strong>${esc(current[2])}</strong><span>${role==='guardian'?'Care management workspace':role==='doctor'?'Clinical care workspace':'Your personal medicine space'}</span></div></div>
         <div class="topbar-right">${themeButtonMarkup()}
           ${state.demo?'<span class="demo-label">DEMO MODE</span>':''}
           <button class="btn-icon" type="button" title="Notifications" data-action="navigate" data-page="notifications">♢${state.notifications.some(n=>!n.is_read)?'<i style="display:block;width:6px;height:6px;background:#e34e5b;border-radius:50%;margin:-25px 0 0 20px"></i>':''}</button>
@@ -421,24 +430,15 @@ function renderShell() {
       </header>
       ${state.dataLoadErrors.length?`<div class="data-load-warning" role="status"><strong>Some saved information could not be loaded.</strong><span>Unavailable sections: ${state.dataLoadErrors.map(esc).join(", ")}. Your saved records are not deleted. Retry after checking your connection.</span><button class="btn btn-outline btn-small" type="button" data-action="retry-data-load">↻ Retry loading</button></div>`:""}<main class="content" id="page-content">${renderCurrentPage()}</main>
     </section>
+    ${renderChatWidget()}
   </div>`;
   syncDevicePolling();
+  const chatThread=$('#chat-thread');if(chatThread)chatThread.scrollTop=chatThread.scrollHeight;
 }
 
 function head(title,description,action='') { return `<div class="page-head"><div><h1>${title}</h1><p>${description}</p></div>${action?`<div class="page-actions">${action}</div>`:''}</div>`; }
 function pageTitle() { const v=(navMap[state.role]||[]).find(x=>x[0]===state.page);return v?.[2]||'Dashboard'; }
 function renderCurrentPage() {
-  if(state.role==='doctor' && (state.profile?.account_status!=='active' || state.doctorProfile?.verification_status!=='verified')){
-    switch(state.page){
-      case 'dashboard':return renderDoctorPending();
-      case 'settings':return renderSettings();
-      case 'patients':return renderDoctorVerificationRequired('Connected patients');
-      case 'prescriptions':return renderDoctorVerificationRequired('Prescriptions');
-      case 'messages':return renderDoctorVerificationRequired('Messages');
-      case 'notifications':return renderNotifications();
-      default:return renderDoctorPending();
-    }
-  }
   switch(state.page){
     case 'dashboard':return state.role==='doctor'?renderDoctorDashboard():state.role==='patient'?renderPatientDashboard():renderGuardianDashboard();
     case 'patients':return state.role==='doctor'?renderDoctorPatients():renderPatients();
@@ -447,12 +447,13 @@ function renderCurrentPage() {
     case 'prescriptions':return renderPrescriptions();
     case 'device':return renderDevices();
     case 'history':return renderHistory();
-    case 'messages':return renderMessages();
     case 'notifications':return renderNotifications();
+    case 'info':return renderInfo();
     case 'settings':return renderSettings();
     default:return renderGuardianDashboard();
   }
 }
+
 function renderDoctorPending(){
   const d=state.doctorProfile||{};
   const detailsSaved=Boolean(String(d.registration_number||'').trim()&&String(d.specialization||'').trim()&&String(d.workplace||'').trim());
@@ -589,20 +590,16 @@ function renderHistory(){
 }
 
 function contactOptions(patientId){
-  const ids=new Set();
-  if(state.role==='guardian'){
-    state.profiles.filter(p=>p.role==='doctor').forEach(p=>ids.add(p.id));
-    const patient=state.patients.find(p=>p.id===patientId);if(patient?.linked_user_id)ids.add(patient.linked_user_id);
-  }else if(state.role==='patient'){
-    state.profiles.filter(p=>p.role==='guardian').forEach(p=>ids.add(p.id));
-    state.profiles.filter(p=>p.role==='doctor').forEach(p=>ids.add(p.id));
-  }else{
-    state.profiles.filter(p=>p.role==='guardian'||p.role==='patient').forEach(p=>ids.add(p.id));
-  }
+  const patient=state.patients.find(p=>p.id===patientId);
+  const linkedDoctors=state.doctorPatientLinks.filter(link=>link.patient_id===patientId&&link.status==='active').map(link=>link.doctor_user_id);
+  linkedDoctors.forEach(id=>ids.add(id));
+  if(state.role==='guardian'){if(patient?.linked_user_id)ids.add(patient.linked_user_id);}
+  else if(state.role==='patient'){if(patient?.created_by)ids.add(patient.created_by);}
+  else{if(patient?.created_by)ids.add(patient.created_by);if(patient?.linked_user_id)ids.add(patient.linked_user_id);}
   return state.profiles.filter(p=>ids.has(p.id)&&p.id!==state.user?.id);
 }
 function renderMessages(){
-  const patient=activePatient();const rows=state.messages.filter(m=>m.patient_id===patient?.id).sort((a,b)=>new Date(a.created_at)-new Date(b.created_at));const contacts=contactOptions(patient?.id);
+  const patient=activePatient();const contacts=contactOptions(patient?.id);const contact=contacts.find(p=>p.id===state.chatContactId)||contacts[0];const rows=state.messages.filter(m=>m.patient_id===patient?.id&&contact&&((m.sender_user_id===state.user?.id&&m.recipient_user_id===contact.id)||(m.sender_user_id===contact.id&&m.recipient_user_id===state.user?.id))).sort((a,b)=>new Date(a.created_at)-new Date(b.created_at));
   return `${head('Messages','Leave a message for the patient, guardian or connected doctor.')}
   ${!patient?noData('No patient context','Add or link a patient before sending care messages.','✉'):`<div class="card"><div class="card-head"><div><h3>Care conversation</h3><p>${esc(patient.full_name)}</p></div><span class="tag">Message inbox</span></div>
   ${rows.length?`<div class="message-list">${rows.map(m=>`<div class="message ${m.sender_user_id===state.user?.id||state.demo&&m.sender_user_id==='demo-user'?'mine':''}">${esc(m.message_text)}<small>${esc(state.profiles.find(p=>p.id===m.sender_user_id)?.full_name||(m.sender_user_id===state.user?.id?'You':'Care team'))} · ${dateTime(m.created_at)}</small></div>`).join('')}</div>`:noData('No messages yet','Start a message with a connected member of this patient’s care circle.','✉')}
@@ -611,7 +608,60 @@ function renderMessages(){
 
 function renderNotifications(){return `${head('Notifications','Medication reminders, patient updates and dispenser alerts.')}${state.notifications.length?`<div class="card">${state.notifications.map(n=>`<div class="notice-item"><div class="notice-icon">${n.category==='device'?'▣':n.category==='medication'?'💊':'♢'}</div><div class="notice-copy"><strong>${esc(n.title)}</strong><p>${esc(n.body)}</p><small>${dateTime(n.created_at)}</small></div>${n.is_read?'':`<button class="btn btn-outline btn-small" data-action="mark-read" data-id="${esc(n.id)}">Mark read</button>`}</div>`).join('')}</div>`:noData('You are all caught up','New reminders and device updates will appear here.','♢')}`;}
 
-function renderSettings(){const p=state.profile||{};const pref=state.notificationPreferences||{};return `${head('Profile & settings','Manage your account details and notification preferences.')}<div class="grid grid-2"><div class="card"><div class="card-head"><h3>Personal information</h3></div><form data-form="save-profile" class="form-grid"><div class="field full"><label>Full name</label><input name="full_name" value="${esc(p.full_name||'')}" required></div><div class="field full"><label>Email address</label><input value="${esc(state.user?.email||'')}" disabled></div><div class="field full"><label>Phone number</label><input name="phone" value="${esc(p.phone||'')}" placeholder="+94"></div><div class="form-actions field full"><button class="btn btn-primary">Save changes</button></div></form></div><div class="card"><div class="card-head"><h3>Reminder preferences</h3></div><form data-form="save-preferences"><div class="field"><label>Notify guardian (minutes before)</label><select name="guardian_lead_minutes"><option value="15" ${Number(pref.guardian_lead_minutes??15)===15?'selected':''}>15 minutes</option><option value="10" ${Number(pref.guardian_lead_minutes??15)===10?'selected':''}>10 minutes</option><option value="5" ${Number(pref.guardian_lead_minutes??15)===5?'selected':''}>5 minutes</option></select></div><div class="field"><label>Notify patient (minutes before)</label><select name="patient_lead_minutes"><option value="5" ${Number(pref.patient_lead_minutes??5)===5?'selected':''}>5 minutes</option><option value="2" ${Number(pref.patient_lead_minutes??5)===2?'selected':''}>2 minutes</option><option value="10" ${Number(pref.patient_lead_minutes??5)===10?'selected':''}>10 minutes</option></select></div><div class="field"><label>Missed-dose grace period</label><select name="missed_dose_grace_minutes"><option value="15" ${Number(pref.missed_dose_grace_minutes??30)===15?'selected':''}>15 minutes</option><option value="30" ${Number(pref.missed_dose_grace_minutes??30)===30?'selected':''}>30 minutes</option><option value="45" ${Number(pref.missed_dose_grace_minutes??30)===45?'selected':''}>45 minutes</option><option value="60" ${Number(pref.missed_dose_grace_minutes??30)===60?'selected':''}>60 minutes</option></select></div><label style="display:flex;gap:9px;font-size:11px;color:var(--muted);margin:10px 0"><input type="checkbox" name="missed_dose_alert" ${pref.missed_dose_alert===false?'':'checked'}> Send missed-dose alerts</label><div class="form-actions"><button class="btn btn-primary">Save preferences</button></div></form><p class="metric-note">In-app reminders run from the Supabase scheduler. WhatsApp, SMS and email delivery still require external provider configuration.</p></div></div><div class="alert alert-info">Google sign-in and email confirmation are handled by Supabase Auth. The Google provider must be configured in Supabase before Google sign-in can complete.</div>`;}
+
+function doctorIllustrationMarkup(){
+ return '<svg class="doctor-illustration" viewBox="0 0 220 180" role="img" aria-label="Friendly doctor illustration"><ellipse cx="112" cy="166" rx="68" ry="9" fill="#0c4d70" opacity=".10"/><circle cx="116" cy="84" r="76" fill="#d9f4f4"/><path d="M61 174c2-37 18-58 51-61 36-4 58 20 61 61" fill="#fff"/><path d="M80 75c-6-34 10-55 39-56 32-1 47 19 42 56l-10 18H87z" fill="#173d67"/><ellipse cx="119" cy="68" rx="34" ry="39" fill="#e9b997"/><path d="M84 62c1-35 17-50 42-48 23 2 37 20 34 44-8-7-16-16-20-26-11 14-31 23-56 30" fill="#173d67"/><path d="M87 106c8 11 19 16 32 16 14 0 25-5 34-16l21 17 14 51H51l12-51z" fill="#fff"/><path d="M105 116l14 19 14-19" fill="none" stroke="#11aab7" stroke-width="5" stroke-linecap="round"/><path d="M91 115c-3 27 10 42 28 42 19 0 31-15 28-42" fill="none" stroke="#0c7894" stroke-width="4" stroke-linecap="round"/><path d="M119 157v9m0-9c-8 0-12-5-12-12" fill="none" stroke="#0c7894" stroke-width="4" stroke-linecap="round"/><path d="M53 145l-12 18m134-18 12 18" stroke="#e3eff5" stroke-width="13" stroke-linecap="round"/><rect x="140" y="131" width="24" height="31" rx="5" fill="#d7f3ef" stroke="#6abfbd" stroke-width="2"/><path d="M152 138v17m-8-8h16" stroke="#0b8999" stroke-width="3" stroke-linecap="round"/><path d="M105 64h1m25 0h1" stroke="#173d67" stroke-width="5" stroke-linecap="round"/><path d="M110 82c6 5 12 5 18 0" stroke="#a45c5b" stroke-width="3" fill="none" stroke-linecap="round"/></svg>';
+}
+function pillMascotMarkup(){
+ return '<svg class="pill-mascot" viewBox="0 0 110 110" role="img" aria-label="Friendly medicine capsule illustration"><ellipse cx="55" cy="99" rx="31" ry="5" fill="#0c4d70" opacity=".10"/><g transform="rotate(-34 55 53)"><rect x="31" y="20" width="48" height="66" rx="24" fill="#16b9be"/><path d="M31 53h48v10c0 13-10 23-24 23S31 76 31 63z" fill="#e7fbfa"/><path d="M55 20c13 0 24 11 24 24v9H31v-9c0-13 11-24 24-24" fill="#0a6b91"/><circle cx="46" cy="47" r="2.5" fill="#173d67"/><circle cx="63" cy="47" r="2.5" fill="#173d67"/><path d="M48 55c4 4 9 4 13 0" fill="none" stroke="#173d67" stroke-width="2.5" stroke-linecap="round"/></g><path d="M28 70l-10 9m63-10 9 8M43 87l-4 9m28-9 4 9" stroke="#0c7894" stroke-width="4" stroke-linecap="round"/></svg>';
+}
+function renderInfo(){
+ const guides={
+  guardian:[['♙','Create a patient','Add the patient profile and keep the one-time link code private.'],['💊','Add medicines','Enter medicine details exactly as shown on the prescription.'],['▦','Build the schedule','Set the dose time, weekday and dispenser compartment.'],['▣','Connect the dispenser','Register the device code, then follow the ESP32 setup guide.'],['🩺','Connect the doctor','Use the doctor’s registered Medimate email. Patient access is granted only through this Guardian link.']],
+  patient:[['♙','Connect your profile','Enter the one-time code shared by your Guardian.'],['▦','Check your schedule','Review your daily dose times and medicine details.'],['♢','Keep reminders enabled','Check notification preferences and your device status with your Guardian.'],['✉','Contact your care team','Open the floating Messenger button and choose a private conversation.']],
+  doctor:[['♙','Create your Doctor account','Register with your own email and complete your profile.'],['🔗','Wait for a Guardian link','A Guardian connects you using the email address on your Medimate account.'],['📄','Review shared records','Only patients linked by a Guardian appear in your workspace.'],['✉','Communicate privately','Use the floating Messenger button to contact that patient or Guardian.'],['⚕','Keep clinical records accurate','Only enter updates that reflect the responsible clinician’s instructions.']]
+ };
+ const steps=guides[state.role]||guides.guardian;
+ return head('Info & Guide','A quick guide to the main Medimate features.')+
+  '<div class="guide-hero"><div><div class="eyebrow">GETTING STARTED</div><h2>Care routines, made easier.</h2><p>Follow these steps to get the most from your '+esc(roleMeta[state.role].label)+' workspace.</p></div><div class="guide-art">'+doctorIllustrationMarkup()+pillMascotMarkup()+'</div></div>'+
+  '<div class="guide-grid">'+steps.map((step,index)=>'<article class="guide-step"><div class="guide-step-icon">'+step[0]+'</div><div><span>STEP '+(index+1)+'</span><h3>'+step[1]+'</h3><p>'+step[2]+'</p></div></article>').join('')+'</div>'+
+  '<div class="alert alert-info guide-note"><strong>Important:</strong> Medimate supports medication organisation and communication. It does not diagnose, prescribe, verify that medicine was swallowed, or replace professional care. Do not use this demo with real patient records.</div>';
+}
+function renderChatWidget(){
+ if(!state.user&&!state.demo)return '';
+ const patient=activePatient();
+ let contacts=contactOptions(patient?.id);
+ const priority=state.role==='doctor'?['guardian','patient']:state.role==='patient'?['doctor','guardian']:['doctor','patient'];
+ contacts=contacts.sort((a,b)=>priority.indexOf(a.role)-priority.indexOf(b.role));
+ let contact=contacts.find(person=>person.id===state.chatContactId)||contacts[0]||null;
+ state.chatContactId=contact?.id||'';
+ const rows=contact&&patient?state.messages.filter(message=>message.patient_id===patient.id&&((message.sender_user_id===state.user?.id&&message.recipient_user_id===contact.id)||(message.sender_user_id===contact.id&&message.recipient_user_id===state.user?.id))).sort((a,b)=>new Date(a.created_at)-new Date(b.created_at)):[];
+ const unread=state.messages.filter(message=>message.recipient_user_id===state.user?.id&&!message.read_at).length;
+ const messages=rows.length?rows.map(message=>{
+  const mine=message.sender_user_id===state.user?.id;
+  const sender=state.profiles.find(profile=>profile.id===message.sender_user_id);
+  return '<div class="chat-bubble '+(mine?'mine':'')+'">'+esc(message.message_text)+'<small>'+(mine?'You':esc(sender?.full_name||'Care team'))+' · '+dateTime(message.created_at)+'</small></div>';
+ }).join(''):'<div class="chat-empty"><div class="chat-empty-icon">♡</div><strong>Start a private conversation</strong><p>Messages in this thread are visible only to you and the selected linked contact.</p></div>';
+ const quick=[['Request appointment',"I would like to request an appointment. Please let me know the available times."],['Next doctor visit',"Could you confirm the date and time of the next doctor visit?"],['Share care update',"I would like to share an update about the patient’s care."]];
+ let html='<div class="chat-widget-root"><button class="chat-launcher" type="button" data-action="toggle-chat" aria-label="Open private care chat" aria-expanded="'+(state.chatOpen?'true':'false')+'"><span class="chat-launcher-icon">☏</span>'+(unread?'<i class="chat-unread"></i>':'')+'</button>';
+ if(state.chatOpen){
+  html+='<section class="chat-window" aria-label="Private care chat"><header class="chat-window-head"><div class="chat-bot-avatar">✉</div><div class="chat-window-title"><strong>Medimate Messenger</strong><small>Private care conversations</small></div><button type="button" class="chat-window-action" data-action="minimize-chat" aria-label="Minimise chat">−</button><button type="button" class="chat-window-action" data-action="close-chat" aria-label="Close chat">×</button></header><div class="chat-window-body">';
+  if(!patient||!contact)html+='<div class="chat-empty"><div class="chat-empty-icon">♡</div><strong>No linked care contacts yet</strong><p>'+(state.role==='guardian'?'Connect a doctor or link the patient account to start a private conversation.':'A Guardian must connect this patient and share access before a conversation can start.')+'</p></div>';
+  else{
+   html+='<div class="chat-contact-row"><label for="chat-contact-select">Conversation</label><select id="chat-contact-select" data-action="chat-contact-change">'+contacts.map(person=>'<option value="'+esc(person.id)+'" '+(person.id===contact.id?'selected':'')+'>'+esc(person.full_name||person.role)+' · '+esc(person.role)+'</option>').join('')+'</select></div>';
+   html+='<div class="chat-thread" id="chat-thread" aria-live="polite">'+messages+'</div><div class="chat-quick-actions"><span>Quick messages</span>'+quick.map(item=>'<button type="button" data-action="chat-quick" data-message="'+esc(item[1])+'">'+item[0]+'</button>').join('')+'</div>';
+   html+='<form data-form="send-message" class="chat-compose"><input type="hidden" name="patient_id" value="'+esc(patient.id)+'"><input type="hidden" name="recipient_user_id" value="'+esc(contact.id)+'"><input id="chat-message-input" name="message_text" maxlength="5000" placeholder="Write a message…" autocomplete="off" required><button class="chat-send-button" type="submit" aria-label="Send message">➤</button></form><div class="chat-privacy-note">🔒 Only the selected contact can see this private conversation.</div>';
+  }
+  html+='</div></section>';
+ }
+ html+='</div>';return html;
+}
+function renderDoctorProfileSettings(){
+ const d=state.doctorProfile||{};
+ return '<section class="card doctor-profile-settings"><div class="card-head"><div><h3>Professional profile</h3><p>Optional details shown to linked patients and Guardians.</p></div><span class="status">'+esc(d.verification_status||'self_registered').replaceAll('_',' ')+'</span></div><form data-form="save-doctor-profile" class="form-grid"><div class="field full"><label>Medical registration number</label><input name="registration_number" value="'+esc(d.registration_number||'')+'" placeholder="SLMC / professional registration number"></div><div class="field"><label>Specialisation</label><input name="specialization" value="'+esc(d.specialization||'')+'" placeholder="General Physician"></div><div class="field"><label>Hospital / workplace</label><input name="workplace" value="'+esc(d.workplace||'')+'" placeholder="Hospital / clinic"></div><div class="form-actions field full"><button class="btn btn-primary">Save professional details</button></div></form><p class="metric-note">Self-registration enables the prototype workflow. Medimate has not independently verified the professional credentials entered here. Production access should include a formal credential-checking process.</p></section>';
+}
+
+function renderSettings(){const p=state.profile||{};const pref=state.notificationPreferences||{};return `${head('Profile & settings','Manage your account details and notification preferences.')}<div class="grid grid-2"><div class="card"><div class="card-head"><h3>Personal information</h3></div><form data-form="save-profile" class="form-grid"><div class="field full"><label>Full name</label><input name="full_name" value="${esc(p.full_name||'')}" required></div><div class="field full"><label>Email address</label><input value="${esc(state.user?.email||'')}" disabled></div><div class="field full"><label>Phone number</label><input name="phone" value="${esc(p.phone||'')}" placeholder="+94"></div><div class="form-actions field full"><button class="btn btn-primary">Save changes</button></div></form></div><div class="card"><div class="card-head"><h3>Reminder preferences</h3></div><form data-form="save-preferences"><div class="field"><label>Notify guardian (minutes before)</label><select name="guardian_lead_minutes"><option value="15" ${Number(pref.guardian_lead_minutes??15)===15?'selected':''}>15 minutes</option><option value="10" ${Number(pref.guardian_lead_minutes??15)===10?'selected':''}>10 minutes</option><option value="5" ${Number(pref.guardian_lead_minutes??15)===5?'selected':''}>5 minutes</option></select></div><div class="field"><label>Notify patient (minutes before)</label><select name="patient_lead_minutes"><option value="5" ${Number(pref.patient_lead_minutes??5)===5?'selected':''}>5 minutes</option><option value="2" ${Number(pref.patient_lead_minutes??5)===2?'selected':''}>2 minutes</option><option value="10" ${Number(pref.patient_lead_minutes??5)===10?'selected':''}>10 minutes</option></select></div><div class="field"><label>Missed-dose grace period</label><select name="missed_dose_grace_minutes"><option value="15" ${Number(pref.missed_dose_grace_minutes??30)===15?'selected':''}>15 minutes</option><option value="30" ${Number(pref.missed_dose_grace_minutes??30)===30?'selected':''}>30 minutes</option><option value="45" ${Number(pref.missed_dose_grace_minutes??30)===45?'selected':''}>45 minutes</option><option value="60" ${Number(pref.missed_dose_grace_minutes??30)===60?'selected':''}>60 minutes</option></select></div><label style="display:flex;gap:9px;font-size:11px;color:var(--muted);margin:10px 0"><input type="checkbox" name="missed_dose_alert" ${pref.missed_dose_alert===false?'':'checked'}> Send missed-dose alerts</label><div class="form-actions"><button class="btn btn-primary">Save preferences</button></div></form><p class="metric-note">In-app reminders run from the Supabase scheduler. WhatsApp, SMS and email delivery still require external provider configuration.</p></div></div><div class="alert alert-info">Google sign-in and email confirmation are handled by Supabase Auth. The Google provider must be configured in Supabase before Google sign-in can complete.</div>${state.role==='doctor'?renderDoctorProfileSettings():''}`;}
 
 function renderModal(type,id=''){
   const existing=type==='patient'?state.patients.find(p=>p.id===id):type==='medicine'?state.medicines.find(m=>m.id===id):type==='schedule'?state.schedules.find(s=>s.id===id):null;
@@ -648,7 +698,7 @@ function renderModal(type,id=''){
     </form>`;
   }
   if(type==='prescription'){fields=`<form data-form="save-prescription" class="form-grid"><div class="field full"><label>Patient *</label><select name="patient_id" required>${patientOptions($('#modal-backdrop')?.dataset?.patient||activePatient()?.id)}</select></div><div class="field"><label>Doctor name</label><input name="doctor_name" placeholder="Dr. ..."></div><div class="field"><label>Hospital / clinic</label><input name="clinic_name" placeholder="Clinic name"></div><div class="field"><label>Prescription date</label><input type="date" name="prescription_date" value="${todayISO()}"></div><div class="field"><label>Prescription file (PDF / JPG / PNG)</label><input name="file" type="file" accept="application/pdf,image/jpeg,image/png,image/webp"></div><div class="field full"><label>Notes</label><textarea name="notes" placeholder="Add context from the appointment"></textarea></div><div class="alert alert-info field full">The uploaded prescription is stored privately. Confirm the written dose and timing before creating medicine schedules.</div><div class="form-actions field full"><button type="button" class="btn btn-outline" data-action="close-modal">Cancel</button><button class="btn btn-primary">Save prescription</button></div></form>`;}
-  if(type==='device'){fields=`<form data-form="save-device" class="form-grid"><div class="field full"><label>Patient *</label><select name="patient_id" required>${patientOptions(activePatient()?.id)}</select></div><div class="field"><label>Device name</label><input name="device_name" value="Medimate Smart Dispenser"></div><div class="field"><label>Device code *</label><input name="device_code" placeholder="MD-001" required></div><div class="field"><label>Battery capacity (mAh)</label><input name="battery_capacity_mah" type="number" min="1" placeholder="Enter after battery selection"></div><div class="field"><label>Measured average current (mA)</label><input name="average_current_ma" type="number" min="1" placeholder="Measure on prototype"></div><div class="field full"><small>Battery runtime can only be estimated after the battery capacity and measured average current are known. The 21 empty slot records are created automatically.</small></div><div class="form-actions field full"><button type="button" class="btn btn-outline" data-action="close-modal">Cancel</button><button class="btn btn-primary">Register device</button></div></form>`;}
+  if(type==='device'){fields=`<form data-form="save-device" class="form-grid"><div class="field full"><label>Patient *</label><select name="patient_id" required>${patientOptions(activePatient()?.id)}</select></div><div class="field"><label>Device name</label><input name="device_name" value="Medimate Smart Dispenser"></div><div class="field"><label>Device code *</label><input name="device_code" placeholder="MD-001" required></div><div class="field"><label>Battery capacity (mAh)</label><input name="battery_capacity_mah" type="number" min="1" placeholder="Enter after battery selection"></div><div class="field full"><small>Battery information is read from the connected dispenser. You do not need to measure or enter electrical current. The 21 empty slot records are created automatically.</small></div><div class="form-actions field full"><button type="button" class="btn btn-outline" data-action="close-modal">Cancel</button><button class="btn btn-primary">Register device</button></div></form>`;}
   app.insertAdjacentHTML('beforeend',`<div class="modal-backdrop" id="modal-backdrop" data-patient="${esc(document.activeElement?.dataset?.patient||'')}"><div class="modal"><div class="modal-head"><h3>${title}</h3><button class="close-modal" data-action="close-modal">×</button></div>${fields}</div></div>`);
 }
 
@@ -776,14 +826,14 @@ async function submitForm(form){
     closeModal();await finishSavedMutation('Medicine saved.');return;
   }
   if(kind==='save-device'){
-    const payload={patient_id:patientId,device_name:v.device_name||'Medimate Smart Dispenser',device_code:v.device_code.trim(),battery_capacity_mah:v.battery_capacity_mah?Number(v.battery_capacity_mah):null,average_current_ma:v.average_current_ma?Number(v.average_current_ma):null};
+    const payload={patient_id:patientId,device_name:v.device_name||'Medimate Smart Dispenser',device_code:v.device_code.trim(),battery_capacity_mah:null,average_current_ma:null};
     if(state.demo){const id=`demo-device-${Date.now()}`;state.devices.push({id,...payload,battery_percent:null});for(let n=1;n<=21;n++)state.slots.push({id:`${id}-${n}`,device_id:id,slot_number:n,slot_label:`Slot ${String(n).padStart(2,'0')}`});closeModal();renderShell();toast('Demo device and 21 slots created.','success');return;}
     const {data:savedDevice,error}=await supabase.rpc('register_medimate_device',{
       p_patient_id:patientId,
       p_device_name:payload.device_name,
       p_device_code:payload.device_code,
-      p_battery_capacity_mah:payload.battery_capacity_mah,
-      p_average_current_ma:payload.average_current_ma
+      p_battery_capacity_mah:null,
+      p_average_current_ma:null
     });
     if(error)throw error;
     if(!savedDevice?.id)throw new Error('Device was not saved. No database record was returned.');
@@ -866,11 +916,11 @@ async function submitForm(form){
     closeModal();await finishSavedMutation('Prescription record saved.');return;
   }
   if(kind==='send-message'){
-    const payload={patient_id:patientId,sender_user_id:state.user?.id,recipient_user_id:v.recipient_user_id,message_text:v.message_text.trim()};
-    if(state.demo){state.messages.push({id:`demo-msg-${Date.now()}`,...payload,created_at:new Date().toISOString()});renderShell();toast('Demo message sent.','success');return;}
+    const recipient=contactOptions(patientId).find(person=>person.id===v.recipient_user_id);if(!recipient)throw new Error('This person is not a linked contact for the selected patient.');const messageText=String(v.message_text||'').trim();if(!messageText)throw new Error('Write a message before sending.');const payload={patient_id:patientId,sender_user_id:state.user?.id,recipient_user_id:v.recipient_user_id,message_text:messageText};
+    if(state.demo){state.messages.push({id:`demo-msg-${Date.now()}`,...payload,created_at:new Date().toISOString()});state.chatOpen=true;renderShell();toast('Demo message sent.','success');return;}
     const {data:savedMessage,error}=await supabase.from('messages').insert(payload).select().single();if(error)throw error;if(!savedMessage)throw new Error('Message was not saved.');
-    state.messages=[...state.messages,savedMessage];
-    await finishSavedMutation('Message sent.');return;
+    state.messages=[...state.messages,savedMessage];state.chatOpen=true;
+    await finishSavedMutation('Private message sent.');return;
   }
   if(kind==='save-doctor-profile'){
     const payload={
@@ -879,14 +929,14 @@ async function submitForm(form){
       specialization:String(v.specialization||'').trim(),
       workplace:String(v.workplace||'').trim()
     };
-    if(!payload.registration_number||!payload.specialization||!payload.workplace)throw new Error('Complete all three professional fields before saving.');
+    
     if(state.demo){state.doctorProfile={...state.doctorProfile,...payload};renderShell();toast('Demo professional details saved.','success');return;}
-    const {data:savedDoctor,error}=await supabase.from('doctor_profiles').upsert(payload,{onConflict:'doctor_user_id'}).select().single();
+    const {data:savedDoctor,error}=await supabase.from('doctor_profiles').upsert({...payload,verification_status:'self_registered'},{onConflict:'doctor_user_id'}).select().single();
     if(error)throw error;
     if(!savedDoctor)throw new Error('Professional details were not saved. No database record was returned.');
     state.doctorProfile=savedDoctor;
     renderShell();
-    toast('Professional details saved. Administrator verification is still pending.','success');
+    toast('Professional details saved. Your account is self-registered; credentials have not been independently verified.','success');
     return;
   }
   if(kind==='save-profile'){
@@ -920,9 +970,9 @@ async function openPrescription(path){
   window.open(signedUrl,'_blank','noopener');
 }
 async function linkDoctor(patientId){
-  const email=prompt('Enter the verified Medimate doctor email address:');if(!email)return;
+  const email=prompt('Enter the Medimate doctor’s registered email address:');if(!email)return;
   if(state.demo){toast('Demo mode: doctor link simulated.','success');return;}
-  const {error}=await supabase.rpc('link_doctor_by_email',{p_patient_id:patientId,p_doctor_email:email});if(error)throw error;toast('Verified doctor linked to this patient.','success');
+  const {error}=await supabase.rpc('link_doctor_by_email',{p_patient_id:patientId,p_doctor_email:email});if(error)throw error;await finishSavedMutation('Doctor linked. Guardian permission is required for patient access.');
 }
 
 async function refreshDoctorVerificationStatus(){
@@ -968,6 +1018,9 @@ app.addEventListener('click',async e=>{
     if(action==='stay-in-app'){$('#exit-confirm-modal')?.remove();return;}
     if(action==='leave-app'){$('#exit-confirm-modal')?.remove();state.allowExit=true;history.go(-2);return;}
     if(action==='toggle-nav'){state.menuOpen=!state.menuOpen;renderShell();return;}
+    if(action==='toggle-chat'){state.chatOpen=!state.chatOpen;renderShell();return;}
+    if(action==='close-chat'||action==='minimize-chat'){state.chatOpen=false;renderShell();return;}
+    if(action==='chat-quick'){const input=$('#chat-message-input');if(input){input.value=btn.dataset.message||'';input.focus();}return;}
     if(action==='refresh-devices'){await refreshDeviceStatus();return;}
     if(action==='copy-device-config'){await navigator.clipboard.writeText($('#device-config-value')?.textContent||'');toast('ESP32 setup details copied.','success');return;}
     if(action==='close-nav'){state.menuOpen=false;renderShell();return;}
@@ -1044,8 +1097,9 @@ app.addEventListener('click',async e=>{
 
 app.addEventListener('change',e=>{
   const field=e.target;
+  if(field.matches('select[data-action="chat-contact-change"]')){state.chatContactId=field.value;renderShell();return;}
   if(field.matches('select[data-action="patient-filter"]')){
-    state.selectedPatient=field.value;renderShell();return;
+    state.selectedPatient=field.value;state.chatContactId='';renderShell();return;
   }
   if(field.matches('select[name="device_id"]')){
     const form=field.closest('form[data-form="save-schedule"]');if(!form)return;
