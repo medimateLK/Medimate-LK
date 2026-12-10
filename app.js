@@ -999,14 +999,14 @@ async function refreshDoctorVerificationStatus(){
   state.role='doctor';
   state.doctorProfile=doctorResult.data;
 
-  const verified=state.profile.account_status==='active'&&state.doctorProfile?.verification_status==='verified';
-  if(verified)await loadUserData();
+  const doctorEnabled=state.profile.account_status==='active'&&['self_registered','verified'].includes(state.doctorProfile?.verification_status);
+  if(doctorEnabled)await loadUserData();
   renderShell();
   toast(
-    verified
-      ?'Your Doctor account is verified. Clinical access is now available.'
-      :'Verification is still pending. Your professional details remain saved.',
-    verified?'success':''
+    doctorEnabled
+      ?'Doctor workspace ready. Patients appear after a Guardian links your account.'
+      :'This Doctor account is not active. Please contact Medimate support.',
+    doctorEnabled?'success':'error'
   );
 }
 
@@ -1054,7 +1054,7 @@ app.addEventListener('click',async e=>{
       state.schedules=state.schedules.map(s=>s.id===saved.id?saved:s);
       await finishSavedMutation(next?'Schedule activated.':'Schedule paused.');return;
     }
-    if(action==='logout'){if(!state.demo)await supabase.auth.signOut();Object.assign(state,{mode:'signin',role:'guardian',demo:false,user:null,profile:null,menuOpen:false,page:'dashboard',dataLoadErrors:[],patients:[],medicines:[],schedules:[],devices:[],deviceEvents:[],prescriptions:[],logs:[],messages:[],notifications:[],profiles:[],doctorProfile:null,notificationPreferences:null,selectedPatient:'',demoData:null,passwordRecovery:false});updateRoute('dashboard',true);renderAuth();}
+    if(action==='logout'){if(!state.demo)await supabase.auth.signOut();Object.assign(state,{mode:'signin',role:'guardian',demo:false,user:null,profile:null,menuOpen:false,chatOpen:false,chatContactId:'',page:'dashboard',dataLoadErrors:[],patients:[],medicines:[],schedules:[],devices:[],deviceEvents:[],prescriptions:[],logs:[],messages:[],notifications:[],profiles:[],doctorPatientLinks:[],doctorProfile:null,notificationPreferences:null,selectedPatient:'',demoData:null,passwordRecovery:false});updateRoute('dashboard',true);renderAuth();}
     if(action==='open-modal'){if(btn.dataset.modal==='patient'&&state.role!=='guardian')throw new Error('Only a guardian can create or manage patient profiles.');if(btn.dataset.patient)state.selectedPatient=btn.dataset.patient;renderModal(btn.dataset.modal);}
     if(action==='close-modal'){closeModal();}
     if(action==='edit-patient'){renderModal('patient',btn.dataset.id);}
