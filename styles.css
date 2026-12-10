@@ -577,3 +577,49 @@ input:focus,select:focus,textarea:focus{border-color:#1ba6b1!important;box-shado
   .guide-hero>div:first-child{position:relative;z-index:1}
   .chat-window{height:calc(100dvh - 165px)}
 }
+
+
+/* Medimate client review — refined, blended surfaces and clearer actions */
+.page-head h1{letter-spacing:-.035em}
+.page-head p{max-width:760px}
+.card{box-shadow:0 7px 24px rgba(17,61,91,.045);transition:box-shadow .2s ease,border-color .2s ease,transform .2s ease}
+.card:hover{box-shadow:0 12px 30px rgba(17,61,91,.075);border-color:rgba(20,146,164,.17)}
+.banner{box-shadow:0 12px 30px rgba(22,106,131,.055)}
+.sidebar-brand img,.brand-logo,.splash img{background:#fff;border-radius:15px;box-shadow:0 8px 24px rgba(2,28,54,.12)}
+.brand-logo{max-height:104px}
+.doctor-code-panel{
+  display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;
+  margin:15px 0;padding:17px 19px;border:1px solid rgba(14,145,165,.2);
+  border-radius:19px;background:linear-gradient(118deg,#e4f8fa 0%,#f1f8ff 54%,#edfbf7 100%);
+  box-shadow:0 9px 24px rgba(17,107,129,.07)
+}
+.doctor-code-panel>span{flex:0 0 100%;font-size:9px;font-weight:900;letter-spacing:.14em;color:#24899b}
+.doctor-code-panel>strong{font-family:'Nunito Sans',sans-serif;font-size:clamp(19px,3vw,26px);letter-spacing:.1em;color:#0c426b}
+.doctor-code-panel>p{flex:1 1 100%;margin:0;color:#557589;font-size:11px;line-height:1.55}
+.patient-tools-card{margin-top:-9px;border-top:0;border-radius:0 0 18px 18px;background:linear-gradient(150deg,#fff,#f6fbfd)}
+.doctor-linked-summary{padding:10px 12px;margin:10px 0;border-radius:13px;background:linear-gradient(115deg,#f0f9fb,#f5f8ff)}
+.doctor-linked-summary strong{font-size:11px;color:#184866}
+.doctor-linked-summary p{font-size:10px;line-height:1.5;color:#6c8598;margin:4px 0 0}
+.doctor-onboarding-card{overflow:hidden;background:linear-gradient(135deg,#fff 0%,#f0fafc 48%,#f7faff 100%)}
+.doctor-onboarding-card>.guide-art{display:flex;justify-content:flex-end;align-items:center;float:right;margin:-5px 4px 5px 16px;min-height:110px}
+.doctor-onboarding-card .doctor-illustration{width:125px}
+.doctor-onboarding-card .pill-mascot{width:62px;height:62px;margin:44px 0 0 -26px}
+.schedule-add-medicine-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding-top:2px}
+.schedule-add-medicine-row small{color:var(--muted);font-size:10px}
+.chat-window{border-color:rgba(13,126,151,.18);box-shadow:0 26px 78px rgba(6,35,58,.25)}
+.chat-window-head{background:linear-gradient(115deg,#083d70 0%,#087e97 58%,#18aeb2 100%)}
+.chat-privacy-note{border-top:1px solid rgba(16,130,150,.1)}
+.nav-scrim{touch-action:manipulation}
+@media(max-width:760px){
+  .card:hover{transform:none}
+  .doctor-code-panel{padding:15px}
+  .schedule-add-medicine-row{align-items:flex-start;flex-direction:column}
+}
+html[data-theme="dark"] .doctor-code-panel{background:linear-gradient(125deg,#183b4a,#203447 65%,#193b38);border-color:#315c6b}
+html[data-theme="dark"] .doctor-code-panel>span{color:#78dce1}
+html[data-theme="dark"] .doctor-code-panel>strong{color:#e8f8fb}
+html[data-theme="dark"] .doctor-code-panel>p{color:#b7cbd7}
+html[data-theme="dark"] .patient-tools-card{background:linear-gradient(150deg,#1b2b3a,#1c3343)}
+html[data-theme="dark"] .doctor-linked-summary{background:linear-gradient(115deg,#203b4b,#23354a)}
+html[data-theme="dark"] .doctor-linked-summary strong{color:#d6eff5}
+html[data-theme="dark"] .doctor-onboarding-card{background:linear-gradient(135deg,#1b2b3a,#1b3945 55%,#23364a)}
