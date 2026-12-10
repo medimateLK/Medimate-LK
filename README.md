@@ -185,6 +185,7 @@ This is a first-order estimate. Replace configured capacity and average current 
 - `supabase/migrations/202612090006_register_medimate_device_rpc.sql` — adds authenticated Guardian-only dispenser registration and validates all 21 slots
 - `supabase/migrations/202612090007_private_workflow_rpcs.sql` — moves privileged workflow implementations into `app_private` and exposes authenticated-only `SECURITY INVOKER` wrappers
 - `supabase/migrations/202612100001_doctor_invite_code_linking.sql` — enables Doctor self-registration, creates unique Doctor invite codes, and lets Guardians grant per-patient access without administrator activation
+- `supabase/migrations/202612100002_preserve_rejected_doctor_registration.sql` — prevents a rejected Doctor profile from reactivating itself by resubmitting the registration form
 - `supabase/admin/verify_doctor.sql` — owner-only Doctor approval procedure
 - `supabase/GO_LIVE_CHECKLIST.md` — remaining dashboard/provider setup, hardware commissioning and admin tasks
 - `PROJECT_PLAN_SI.md` — client-facing project plan in Sinhala
