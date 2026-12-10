@@ -6,7 +6,7 @@ This checklist separates the items already deployed from the external account se
 
 - [x] PostgreSQL schema with 16 public tables.
 - [x] RLS enabled on all 16 public tables.
-- [x] Guardian, Patient and verified-Doctor relationship/access rules.
+- [x] Guardian and Patient relationships plus Doctor access scoped to each Guardian-authorised patient link.
 - [x] Private Storage bucket `medimate-private` and object policies.
 - [x] Device auto-provisioning of 21 slot records.
 - [x] Device Edge Function `medimate-device` (active version 8).
@@ -30,7 +30,7 @@ This checklist separates the items already deployed from the external account se
 - [x] The `public` schema is enabled in the Data API exposed schemas.
 - [x] All 16 public tables have RLS enabled.
 - [x] The 15 application tables expose authenticated SELECT access with RLS; `device_credentials` remains server-only.
-- [x] Browser writes use least-privilege column grants. Patient creation, Guardian linking, schedule/slot changes and Doctor linking use validated RPCs; dose logs are server/device-function writes only.
+- [x] Browser writes use least-privilege column grants. Patient creation, Guardian linking, schedule/slot changes, Doctor self-registration and Doctor invite-code linking use validated RPCs; dose logs are server/device-function writes only.
 - [x] Browser clients cannot change `profiles.role`, `profiles.account_status`, `profiles.role_confirmed` or `doctor_profiles.verification_status`.
 - [x] No public table has SELECT access for the `anon` role.
 - [x] `public.device_credentials` intentionally has no client-facing policies or table grants; device credentials are accessed only by privileged server-side code.
@@ -118,7 +118,7 @@ The current deployed Cron job creates in-app records only. It does not send What
 - [x] Existing test Guardian, Patient and Doctor accounts used for transaction-only role smoke tests; Doctor status was restored to pending after each test.
 - [x] Database transaction smoke test: Guardian medicine/device registration, all 21 slots, schedule create/edit/pause/reactivate, slot release/reservation and occupied-slot conflict rejection.
 - [x] Verify Patient can read their linked profile, medicines, schedules and prescriptions, while device telemetry remains Guardian-only and direct dose-log writes are blocked.
-- [x] Temporarily verified Doctor inside a rolled-back transaction: Doctor patient access, medicine creation, prescription record and cross-role messaging passed.
+- [x] Prior transaction smoke tests covered Doctor patient access, medicine creation, prescription records and cross-role messaging with temporary verification. Re-run them for the new invite-code self-registration path before clinical use.
 - [x] Reminder function smoke test: Guardian and Patient pre-reminders, missed-dose log/alert and deduplication; test transaction rolled back.
 - [x] Messaging smoke test: Guardian ↔ Doctor ↔ Patient delivery and notification read-state update; test transaction rolled back.
 - [x] Supabase Security Advisor recheck: no exposed `SECURITY DEFINER` RPC warnings remain; `device_credentials` has no client policies by design.
