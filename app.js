@@ -60,7 +60,7 @@ const navMap = {
     ['notifications','♢','Notifications'],['info','ⓘ','Info & Guide'],['settings','⚙','Profile']
   ],
   doctor: [
-    ['dashboard','⌂','Dashboard'],['patients','♙','Connected Patients'],['prescriptions','▤','Prescriptions'],
+    ['dashboard','⌂','Dashboard'],['patients','♙','Connected Patients'],['medicines','✚','Medicine Records'],['schedule','▦','Patient Schedule'],['prescriptions','▤','Prescriptions'],
     ['notifications','♢','Notifications'],['info','ⓘ','Info & Guide'],['settings','⚙','Profile']
   ]
 };
@@ -548,7 +548,7 @@ function renderPatients(){
 }
 
 function renderMedicines(){
-  const action=state.role==='guardian'?`<button class="btn btn-primary btn-small" data-action="open-modal" data-modal="medicine">＋ Add medicine</button>`:'';
+  const action=['guardian','doctor'].includes(state.role)?`<button class="btn btn-primary btn-small" data-action="open-modal" data-modal="medicine">＋ Add medicine</button>`:'';
   const chosen=state.selectedPatient||state.patients[0]?.id;
   const items=state.medicines.filter(m=>m.patient_id===chosen);
   return `${head('Medicine management','Keep each medicine, strength and prescribed dose organised.',action)}${state.patients.length>1?`<div class="field" style="max-width:280px"><label>Select patient</label><select id="medicine-patient" data-action="patient-filter">${patientOptions(chosen)}</select></div>`:''}
@@ -560,8 +560,8 @@ function renderSchedule(){
  const schedules=state.schedules.filter(s=>!patient||s.patient_id===patient.id).sort((a,b)=>String(a.scheduled_time).localeCompare(String(b.scheduled_time)));
  const add=guardian?'<button class="btn btn-primary btn-small" data-action="open-modal" data-modal="schedule">＋ Add schedule</button>':'';
  const rows=schedules.map(item=>`<tr><td><strong>${fmtTime(item.scheduled_time)}</strong></td><td>${esc(medicineName(item.medicine_id))}</td><td>${esc(item.dose_amount)} ${esc(item.dose_unit)}</td>${guardian?`<td>${item.slot_number||'—'}</td>`:''}<td>${(item.days_of_week||[]).map(day=>['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][day]).join(', ')}</td><td>${statusBadge(item.is_active?'active':'inactive')}</td>${guardian?`<td><div class="form-actions"><button class="btn btn-outline btn-small" data-action="edit-schedule" data-id="${esc(item.id)}">Edit</button><button class="btn btn-${item.is_active?'danger':'secondary'} btn-small" data-action="toggle-schedule" data-id="${esc(item.id)}" data-active="${item.is_active?'true':'false'}">${item.is_active?'Pause':'Activate'}</button></div></td>`:''}</tr>`).join('');
- return `${head(guardian?'Medication schedule':'My medicine schedule',guardian?'Set medicine times and assign each weekly dose to a dispenser compartment.':'View the medicine timings shared by your guardian.',add)}
- ${guardian&&state.patients.length>1?`<div class="field" style="max-width:280px"><label>Select patient</label><select id="schedule-patient" data-action="patient-filter">${patientOptions(patient?.id)}</select></div>`:''}
+ return `${head(guardian?'Medication schedule':state.role==='doctor'?'Patient medicine schedule':'My medicine schedule',guardian?'Set medicine times and assign each weekly dose to a dispenser compartment.':state.role==='doctor'?'Review the schedule shared by the patient’s Guardian. Physical dispenser slots remain Guardian-managed.':'View the medicine timings shared by your guardian.',add)}
+ ${(guardian||state.role==='doctor')&&state.patients.length>1?`<div class="field" style="max-width:280px"><label>Select patient</label><select id="schedule-patient" data-action="patient-filter">${patientOptions(patient?.id)}</select></div>`:''}
  ${schedules.length?`<div class="card"><div class="card-head"><div><h3>Weekly plan</h3><p>Each schedule has a weekday and time.</p></div><span class="tag">${schedules.length} schedules</span></div><div class="table-wrap"><table><thead><tr><th>Time</th><th>Medicine</th><th>Dose</th>${guardian?'<th>Slot</th>':''}<th>Day</th><th>Status</th>${guardian?'<th>Manage</th>':''}</tr></thead><tbody>${rows}</tbody></table></div></div>`:noData('No schedules created',guardian?'Add a schedule, choose a weekday and time, then assign a free slot if the dispenser is connected.':'Your guardian will add the medicine timings here.','▦')}
  ${guardian?`<div class="section-title"><h2>Dispenser compartment map</h2><span>21 physical slots · one weekly dose per slot</span></div>${renderSlotMap(patient?.id)}<div class="alert alert-warning">The 21-slot arrangement assumes one physical compartment represents one scheduled dose for one weekday. Confirm the mechanical loading/indexing convention before using real medicines.</div>`:''}`;
 }
