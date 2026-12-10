@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 
-const [app, config, firmware, guide, protocol, edge, rlsMigration, deviceRls, hardeningMigration, leastPrivilegeMigration, deviceRegistrationMigration, privateWorkflowMigration, doctorInviteMigration, workflow] = await Promise.all([
+const [app, config, firmware, guide, protocol, edge, rlsMigration, deviceRls, hardeningMigration, leastPrivilegeMigration, deviceRegistrationMigration, privateWorkflowMigration, doctorInviteMigration, rejectedDoctorMigration, workflow] = await Promise.all([
   readFile(new URL('../app.js', import.meta.url), 'utf8'),
   readFile(new URL('../config.js', import.meta.url), 'utf8'),
   readFile(new URL('../firmware/ESP32_Connection_Test.ino', import.meta.url), 'utf8'),
@@ -15,6 +15,7 @@ const [app, config, firmware, guide, protocol, edge, rlsMigration, deviceRls, ha
   readFile(new URL('../supabase/migrations/202612090006_register_medimate_device_rpc.sql', import.meta.url), 'utf8'),
   readFile(new URL('../supabase/migrations/202612090007_private_workflow_rpcs.sql', import.meta.url), 'utf8'),
   readFile(new URL('../supabase/migrations/202612100001_doctor_invite_code_linking.sql', import.meta.url), 'utf8'),
+  readFile(new URL('../supabase/migrations/202612100002_preserve_rejected_doctor_registration.sql', import.meta.url), 'utf8'),
   readFile(new URL('../.github/workflows/deploy.yml', import.meta.url), 'utf8')
 ]);
 
@@ -46,6 +47,7 @@ assert.ok(app.includes("['Tablet','Capsule','Syrup','Oral liquid','Injection','I
 assert.ok(!app.includes('name="battery_capacity_mah"') && app.includes('p_battery_capacity_mah:null'), 'Patient-facing device form does not request battery capacity or current');
 assert.ok(app.includes('const ids=new Set();') && app.includes('m.recipient_user_id===contact.id') && app.includes('m.sender_user_id===contact.id'), 'Messenger filters contacts and message threads to the selected one-to-one recipient');
 assert.ok(doctorInviteMigration.includes('CREATE UNIQUE INDEX IF NOT EXISTS doctor_profiles_invite_code_uidx') && doctorInviteMigration.includes('CREATE OR REPLACE FUNCTION app_private.register_doctor_profile'), 'Doctor invite codes are generated and stored uniquely in the database');
+assert.ok(rejectedDoctorMigration.includes("verification_status = 'rejected'") && rejectedDoctorMigration.includes('This Doctor registration was rejected'), 'Rejected Doctor registrations cannot self-reactivate by resubmitting the profile form');
 
 assert.ok(app.includes("if(kind==='save-schedule')"), 'Schedule save handler exists');
 assert.ok(app.includes("data-action=\"edit-schedule\""), 'Guardian can edit schedules');
