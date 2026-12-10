@@ -171,7 +171,7 @@ This is a first-order estimate. Replace configured capacity and average current 
 - `styles.css` — design system and responsive layouts
 - `app.js` — app screens, role flows and Supabase operations
 - `config.js` — public project configuration
-- `assets/medimate-logo.png` — supplied Medimate logo crop
+- `assets/medimate-logo.png` — supplied Medimate logo; shown on a white surface for consistent contrast across light and dark layouts
 - `supabase/SCHEMA_REFERENCE.md` — deployed schema and access model
 - `firmware/README_ESP32_SETUP.md` — Guardian-side provisioning steps, Wi-Fi setup portal, credentials, endpoint and production checklist
 - `firmware/ESP32_Connection_Test.ino` — ESP32 Wi-Fi captive portal, secure HTTPS schedule test and heartbeat (not motor/dispensing firmware)
@@ -184,6 +184,7 @@ This is a first-order estimate. Replace configured capacity and average current 
 - `supabase/migrations/202612090005_client_least_privilege_after_rpc_deploy.sql` — removes legacy direct browser write permissions after the atomic-RPC frontend deployment
 - `supabase/migrations/202612090006_register_medimate_device_rpc.sql` — adds authenticated Guardian-only dispenser registration and validates all 21 slots
 - `supabase/migrations/202612090007_private_workflow_rpcs.sql` — moves privileged workflow implementations into `app_private` and exposes authenticated-only `SECURITY INVOKER` wrappers
+- `supabase/migrations/202612100001_doctor_invite_code_linking.sql` — enables Doctor self-registration, creates unique Doctor invite codes, and lets Guardians grant per-patient access without administrator activation
 - `supabase/admin/verify_doctor.sql` — owner-only Doctor approval procedure
 - `supabase/GO_LIVE_CHECKLIST.md` — remaining dashboard/provider setup, hardware commissioning and admin tasks
 - `PROJECT_PLAN_SI.md` — client-facing project plan in Sinhala
