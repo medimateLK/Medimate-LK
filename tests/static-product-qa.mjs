@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 
-const [app, config, firmware, guide, protocol, edge, rlsMigration, deviceRls, hardeningMigration, leastPrivilegeMigration, deviceRegistrationMigration, privateWorkflowMigration, workflow] = await Promise.all([
+const [app, config, firmware, guide, protocol, edge, rlsMigration, deviceRls, hardeningMigration, leastPrivilegeMigration, deviceRegistrationMigration, privateWorkflowMigration, doctorInviteMigration, workflow] = await Promise.all([
   readFile(new URL('../app.js', import.meta.url), 'utf8'),
   readFile(new URL('../config.js', import.meta.url), 'utf8'),
   readFile(new URL('../firmware/ESP32_Connection_Test.ino', import.meta.url), 'utf8'),
@@ -14,6 +14,7 @@ const [app, config, firmware, guide, protocol, edge, rlsMigration, deviceRls, ha
   readFile(new URL('../supabase/migrations/202612090005_client_least_privilege_after_rpc_deploy.sql', import.meta.url), 'utf8'),
   readFile(new URL('../supabase/migrations/202612090006_register_medimate_device_rpc.sql', import.meta.url), 'utf8'),
   readFile(new URL('../supabase/migrations/202612090007_private_workflow_rpcs.sql', import.meta.url), 'utf8'),
+  readFile(new URL('../supabase/migrations/202612100001_doctor_invite_code_linking.sql', import.meta.url), 'utf8'),
   readFile(new URL('../.github/workflows/deploy.yml', import.meta.url), 'utf8')
 ]);
 
@@ -40,6 +41,12 @@ assert.ok(app.includes('setInterval(()=>{if(document.visibilityState===\'visible
 assert.ok(app.includes("Date.now()-seen>5*60*1000"), 'Device becomes offline after stale heartbeat');
 
 assert.ok(app.includes('data-form="save-schedule"'), 'Schedule form exists');
+assert.ok(app.includes('data-action="add-medicine-from-schedule"') && app.includes('resumeScheduleDraft(pendingSchedule,savedMedicine.id'), 'A new medicine can be added from the schedule form without losing the draft');
+assert.ok(app.includes("['Tablet','Capsule','Syrup','Oral liquid','Injection','Inhaler','Drops','Cream','Ointment','Patch','Sachet','Powder','Other']"), 'Medicine catalogue supports a broad range of medicine forms');
+assert.ok(!app.includes('name="battery_capacity_mah"') && app.includes('p_battery_capacity_mah:null'), 'Patient-facing device form does not request battery capacity or current');
+assert.ok(app.includes('const ids=new Set();') && app.includes('m.recipient_user_id===contact.id') && app.includes('m.sender_user_id===contact.id'), 'Messenger filters contacts and message threads to the selected one-to-one recipient');
+assert.ok(doctorInviteMigration.includes('CREATE UNIQUE INDEX IF NOT EXISTS doctor_profiles_invite_code_uidx') && doctorInviteMigration.includes('CREATE OR REPLACE FUNCTION app_private.register_doctor_profile'), 'Doctor invite codes are generated and stored uniquely in the database');
+
 assert.ok(app.includes("if(kind==='save-schedule')"), 'Schedule save handler exists');
 assert.ok(app.includes("data-action=\"edit-schedule\""), 'Guardian can edit schedules');
 assert.ok(app.includes("data-action=\"toggle-schedule\""), 'Guardian can pause/reactivate schedules');
@@ -66,12 +73,12 @@ assert.ok(app.includes('PASSWORD_RECOVERY'), 'Password recovery callback exists'
 assert.ok(app.includes('updateUser({password:values.password})'), 'User can save a new password');
 assert.ok(app.includes('signInWithPassword'), 'Email/password sign-in is implemented');
 assert.ok(app.includes('state.role=profile.role'), 'Role is loaded from authenticated profile across devices');
-assert.ok(app.includes("state.profile?.account_status!=='active' || state.doctorProfile?.verification_status!=='verified'"), 'Doctor workspace requires both account activation and professional verification');
-assert.ok(app.includes("['messages','✉','Messages'],['notifications','♢','Notifications'],['settings','⚙','Profile']"), 'Doctor navigation includes the notifications page used by the shared header button');
+assert.ok(app.includes("supabase.rpc('register_doctor_profile'") && app.includes("['self_registered','verified'].includes(state.doctorProfile?.verification_status)"), 'Doctor prototype workspace uses self-registration without admin activation');
+assert.ok(doctorNav.includes("['medicines','✚','Medicine Records']") && doctorNav.includes("['schedule','▦','Patient Schedule']") && app.includes('data-action="toggle-chat"'), 'Doctor workspace includes medicine records, read-only schedule and the floating Messenger');
 assert.ok(app.includes("case 'notifications':return renderNotifications();"), 'Pending Doctors can access their own notifications without opening clinical sections');
-assert.ok(app.includes('data-action="check-doctor-status"') && app.includes("if(action==='check-doctor-status'){await refreshDoctorVerificationStatus();return;}"), 'The verification CTA performs a live status check');
+assert.ok(app.includes('YOUR DOCTOR INVITE CODE') && app.includes("data-action='copy-code'")===false && app.includes('data-action="copy-code"'), 'Doctor profile displays and copies its Guardian-shareable invite code');
 assert.ok(app.includes('async function refreshDoctorVerificationStatus()') && app.includes("supabase.auth.getUser()") && app.includes("supabase.from('doctor_profiles').select('*')"), 'Doctor status refresh reads current authenticated account and professional verification state');
-assert.ok(app.includes("state.profile.account_status==='active'&&state.doctorProfile?.verification_status==='verified'"), 'Clinical pages unlock only when both Doctor verification gates are active');
+assert.ok(doctorInviteMigration.includes("dp.verification_status IN ('self_registered','verified')") && doctorInviteMigration.includes("app_private.link_doctor_by_code") && doctorInviteMigration.includes("app_private.can_manage_patient(p_patient_id)"), 'A self-registered Doctor sees a patient only after a Guardian links that patient by code');
 assert.ok(app.includes('data-page="settings">Open profile settings'), 'The locked clinical page links to the correct profile settings page');
 assert.ok(app.includes("toast('This section is not available for your account.','error')"), 'Unavailable navigation targets explain why a button cannot open a page');
 const navStart=app.indexOf('const navMap = {');
@@ -92,7 +99,7 @@ assert.ok(!app.includes("device_code:v.device_code.trim(),status:'offline'"), 'D
 assert.ok(hardeningMigration.includes('profiles_protect_authorization_fields') && hardeningMigration.includes('prevent_profile_role_escalation'), 'Database blocks users from changing their own role and account status');
 assert.ok(hardeningMigration.includes('enforce_schedule_patient_integrity') && hardeningMigration.includes('enforce_device_slot_integrity') && hardeningMigration.includes('enforce_medication_log_integrity'), 'Database enforces patient-consistent schedules, slots and dose logs');
 assert.ok(hardeningMigration.includes("'device_sensor'::text") && hardeningMigration.includes("DROP POLICY IF EXISTS logs_insert_guardian"), 'Sensor confirmation is accepted and clients cannot forge dose logs');
-assert.ok(hardeningMigration.includes('DROP POLICY IF EXISTS doctor_patient_insert') && hardeningMigration.includes('GRANT EXECUTE ON FUNCTION public.link_doctor_by_email'), 'Doctor links are created only through the verified-doctor RPC');
+assert.ok(doctorInviteMigration.includes('CREATE OR REPLACE FUNCTION public.link_doctor_by_code') && doctorInviteMigration.includes('SECURITY INVOKER') && doctorInviteMigration.includes('GRANT EXECUTE ON FUNCTION public.link_doctor_by_code'), 'Guardian Doctor-code linking uses an authenticated invoker wrapper');
 assert.ok(leastPrivilegeMigration.includes('REVOKE ALL PRIVILEGES ON ALL TABLES IN SCHEMA public FROM anon, authenticated'), 'Browser database privileges follow least privilege after frontend deployment');
 assert.ok(hardeningMigration.includes('Atomic patient creation') && !hardeningMigration.includes('REVOKE ALL PRIVILEGES ON ALL TABLES IN SCHEMA public FROM anon, authenticated'), 'The first database migration remains compatible with the currently deployed frontend');
 assert.ok(leastPrivilegeMigration.includes('DROP POLICY IF EXISTS schedules_insert') && leastPrivilegeMigration.includes('DROP POLICY IF EXISTS slots_update'), 'Legacy direct schedule and slot writes are removed after atomic RPC deployment');
