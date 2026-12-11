@@ -20,6 +20,8 @@ jobs:
           node-version: '22'
       - name: Install dependencies
         run: npm install --no-audit --no-fund
+      - name: Run medication occurrence unit tests
+        run: npm test
       - name: Build React Vite SPA
         run: npm run build
       - name: Verify generated site
