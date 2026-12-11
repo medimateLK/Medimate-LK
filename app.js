@@ -1178,6 +1178,16 @@ app.addEventListener('click',async e=>{
     if(action==='copy-device-token'){await navigator.clipboard.writeText($('#device-token-value')?.textContent||'');toast('Device key copied.','success');}
     if(action==='close-device-token'){$('#device-token-modal')?.remove();}
     if(action==='open-prescription'){await openPrescription(btn.dataset.path);}
+    if(action==='edit-prescription'){if(state.role!=='guardian')throw new Error('Only Guardians can edit prescription records.');renderModal('prescription',btn.dataset.id);return;}
+    if(action==='delete-prescription'){
+      if(state.role!=='guardian')throw new Error('Only Guardians can delete prescription records.');
+      if(!confirm('Delete this prescription record and its attached file?'))return;
+      const rx=state.prescriptions.find(row=>row.id===btn.dataset.id);if(!rx)throw new Error('Prescription record not found.');
+      if(state.demo){state.prescriptions=state.prescriptions.filter(row=>row.id!==rx.id);renderShell();return;}
+      const {error}=await supabase.from('prescriptions').delete().eq('id',rx.id);if(error)throw error;
+      if(rx.file_path){const {error:storageError}=await supabase.storage.from(MEDIMATE_CONFIG.STORAGE_BUCKET).remove([rx.file_path]);if(storageError)console.warn('Prescription file cleanup:',storageError.message);}
+      state.prescriptions=state.prescriptions.filter(row=>row.id!==rx.id);renderShell();toast('Prescription deleted.','success');return;
+    }
     if(action==='mark-read'){
       if(state.demo){state.notifications=state.notifications.map(n=>n.id===btn.dataset.id?{...n,is_read:true}:n);renderShell();return;}
       const {data:updatedNotice,error}=await supabase.from('notifications').update({is_read:true}).eq('id',btn.dataset.id).select('id').single();if(error)throw error;if(!updatedNotice)throw new Error('Notification could not be marked as read.');
