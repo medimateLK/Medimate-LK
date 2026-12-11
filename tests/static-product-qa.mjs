@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 
-const [app, config, firmware, guide, protocol, edge, rlsMigration, deviceRls, hardeningMigration, leastPrivilegeMigration, deviceRegistrationMigration, privateWorkflowMigration, doctorInviteMigration, rejectedDoctorMigration, doseBundleMigration, messageReadMigration, scheduleIndexMigration, styles, index, workflow] = await Promise.all([
+const [app, config, firmware, guide, protocol, edge, rlsMigration, deviceRls, hardeningMigration, leastPrivilegeMigration, deviceRegistrationMigration, privateWorkflowMigration, doctorInviteMigration, rejectedDoctorMigration, doseBundleMigration, messageReadMigration, scheduleIndexMigration, messageReadScopeMigration, styles, index, workflow] = await Promise.all([
   readFile(new URL('../app.js', import.meta.url), 'utf8'),
   readFile(new URL('../config.js', import.meta.url), 'utf8'),
   readFile(new URL('../firmware/ESP32_Connection_Test.ino', import.meta.url), 'utf8'),
@@ -19,6 +19,7 @@ const [app, config, firmware, guide, protocol, edge, rlsMigration, deviceRls, ha
   readFile(new URL('../supabase/migrations/202612110001_guardian_prescriptions_multi_medicine_doses.sql', import.meta.url), 'utf8'),
   readFile(new URL('../supabase/migrations/202612110002_message_read_receipts.sql', import.meta.url), 'utf8'),
   readFile(new URL('../supabase/migrations/202612110003_index_schedule_item_medicine_fk.sql', import.meta.url), 'utf8'),
+  readFile(new URL('../supabase/migrations/202612110004_scope_message_read_receipts_to_linked_patients.sql', import.meta.url), 'utf8'),
   readFile(new URL('../styles.css', import.meta.url), 'utf8'),
   readFile(new URL('../index.html', import.meta.url), 'utf8'),
   readFile(new URL('../.github/workflows/deploy.yml', import.meta.url), 'utf8')
@@ -58,6 +59,7 @@ assert.ok(doseBundleMigration.includes('CREATE TABLE IF NOT EXISTS public.medica
 assert.ok(app.includes("supabase.rpc('save_medication_schedule_bundle'") && app.includes("fd.getAll('medicine_ids')") && app.includes('scheduleMedicineLabel(item)'), 'Schedule UI saves and displays multiple medicines per dose slot');
 assert.ok(doseBundleMigration.includes('prescriptions_update') && doseBundleMigration.includes('prescriptions_delete') && doseBundleMigration.includes('can_manage_patient'), 'Prescription write access is Guardian-only at database RLS level');
 assert.ok(messageReadMigration.includes('messages_update_read') && messageReadMigration.includes('GRANT UPDATE(read_at)'), 'Private message read receipts only permit updating the read_at column');
+assert.ok(messageReadScopeMigration.includes('app_private.can_access_patient(patient_id)'), 'Message read receipts are limited to currently linked patient conversations');
 assert.ok(app.includes("data-action=\"select-chat-contact\"") && app.includes('Recent conversations') && app.includes('New chat') && app.includes('medimate-chat-position'), 'Messenger shows chat history, supports new one-to-one chats and remembers its draggable position');
 assert.ok(app.includes('function renderQuickHelpWidget()') && app.includes('Quick Help') && app.includes('const bank='), 'Quick Help displays page-aware questions and answers');
 assert.ok(app.includes('notification-count') && app.includes('syncNotificationPolling') && app.includes('mark-all-read') && app.includes("update({read_at:now})"), 'Unread notifications and message read receipts are tracked and refreshed');
