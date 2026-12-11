@@ -58,11 +58,11 @@ const navMap = {
   ],
   patient: [
     ['dashboard','⌂','My Dashboard'],['schedule','▦','My Schedule'],['prescriptions','▤','Prescriptions'],['history','◷','Medicine History'],
-    ['notifications','♢','Notifications'],['info','ⓘ','Info & Guide'],['settings','⚙','Profile']
+    ['notifications','🔔','Notifications'],['info','ⓘ','Info & Guide'],['settings','⚙','Profile']
   ],
   doctor: [
     ['dashboard','⌂','Dashboard'],['patients','♙','Connected Patients'],['medicines','✚','Medicine Records'],['schedule','▦','Patient Schedule'],['prescriptions','▤','Prescriptions'],
-    ['notifications','♢','Notifications'],['info','ⓘ','Info & Guide'],['settings','⚙','Profile']
+    ['notifications','🔔','Notifications'],['info','ⓘ','Info & Guide'],['settings','⚙','Profile']
   ]
 };
 
@@ -513,8 +513,8 @@ function renderGuardianDashboard(){
   ${!patient?`${noData('No patients added yet','Add a patient profile to start organising medicines and schedules.','♙')}<div style="margin-top:12px"><button class="btn btn-primary" data-action="navigate" data-page="patients">＋ Add your first patient</button></div>`:`
   <div class="banner"><div><div class="eyebrow">MEDIMATE CARE OVERVIEW</div><h2>Care made simpler, one reminder at a time.</h2><p>Monitor ${esc(patient.full_name)}'s medicine routine, check device status and keep care details in one place.</p><button class="btn btn-primary btn-small" data-action="navigate" data-page="schedule">View medicine plan →</button></div><div class="banner-art">${doctorIllustrationMarkup()}</div></div>
   <div class="grid grid-4">
-    <div class="card"><div class="metric"><div><div class="metric-label">My patients</div><div class="metric-value">${state.patients.length}</div><div class="metric-note">Profiles you manage</div></div><div class="metric-icon blue">♙</div></div></div>
-    <div class="card"><div class="metric"><div><div class="metric-label">Active medicines</div><div class="metric-value">${meds.length}</div><div class="metric-note">For ${esc(patient.full_name.split(' ')[0])}</div></div><div class="metric-icon">✚</div></div></div>
+    <div class="card dashboard-shortcut" role="button" tabindex="0" data-action="navigate" data-page="patients" aria-label="Open My Patients"><div class="metric"><div><div class="metric-label">My patients</div><div class="metric-value">${state.patients.length}</div><div class="metric-note">Profiles you manage</div></div><div class="metric-icon blue">♙</div></div></div>
+    <div class="card dashboard-shortcut" role="button" tabindex="0" data-action="navigate" data-page="medicines" aria-label="Open Active Medicines"><div class="metric"><div><div class="metric-label">Active medicines</div><div class="metric-value">${meds.length}</div><div class="metric-note">For ${esc(patient.full_name.split(' ')[0])}</div></div><div class="metric-icon">✚</div></div></div>
     <div class="card"><div class="metric"><div><div class="metric-label">Today's confirmations</div><div class="metric-value">${taken}</div><div class="metric-note">${schedules.length} scheduled doses</div></div><div class="metric-icon green">✓</div></div></div>
     <div class="card"><div class="metric"><div><div class="metric-label">Dispenser</div><div class="metric-value" style="font-size:20px;margin-top:13px">${deviceDisplayStatus(device)==='online'?'Online':device?'Offline':'Not set'}</div><div class="metric-note">${device?esc(device.device_code):'Connect a device'}</div></div><div class="metric-icon amber">▣</div></div></div>
   </div>
