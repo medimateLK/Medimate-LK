@@ -17,7 +17,7 @@ function Conversation({patientId,patient,data,role,setPatientId,refresh,busy,onC
  const contacts=useMemo(()=>contactsForPatient(data,patientId,uid),[data,patientId,uid]);
  const [selected,setSelected]=useState(()=>target?.patientId===patientId?target.contactId||'':'');
  const [search,setSearch]=useState(''),[message,setMessage]=useState(''),[error,setError]=useState(''),[sending,setSending]=useState(false);
- const feed=useRef(null),request=useRef(false);
+ const feed=useRef(null),request=useRef(false);useEffect(()=>{if(!uid)return;refresh();const interval=setInterval(()=>{if(!document.hidden&&!request.current)refresh()},25000);return()=>clearInterval(interval)},[uid,refresh]);
  const active=contacts.find(c=>c.id===selected)||null;
  const messages=useMemo(()=>threadMessages(data.messages,patientId,uid,active?.id),[data.messages,patientId,uid,active?.id]);
  useEffect(()=>{if(target?.patientId===patientId&&target.contactId&&contacts.some(c=>c.id===target.contactId))setSelected(target.contactId)},[target?.nonce,patientId,contacts.length]);
