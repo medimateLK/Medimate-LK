@@ -46,3 +46,22 @@ jobs:
     steps:
       - id: deployment
         uses: actions/deploy-pages@v4
+      - name: Verify live GitHub Pages serves React (not legacy)
+        shell: bash
+        run: |
+          set -euo pipefail
+          url="https://medimatelk.github.io/Medimate-LK/index.html?verify=${GITHUB_SHA}"
+          for attempt in $(seq 1 12); do
+            if curl -fsSL --max-time 20 -H 'Cache-Control: no-cache' "$url" -o /tmp/medimate-live.html; then
+              if grep -q 'id="root"' /tmp/medimate-live.html && grep -Eq '/Medimate-LK/assets/index-[^"]+\\.js' /tmp/medimate-live.html && ! grep -Eq '(app\\.js|styles\\.css|id="app")' /tmp/medimate-live.html; then
+                echo "LIVE VERIFIED: React root and compiled Vite asset found; legacy scripts absent."
+                grep -oE '/Medimate-LK/assets/index-[^"]+\\.js' /tmp/medimate-live.html | head -1
+                exit 0
+              fi
+            fi
+            echo "Waiting for React Pages propagation: attempt $attempt/12"
+            sleep 10
+          done
+          echo 'ERROR: live Pages index.html is not React Vite output'
+          head -c 1000 /tmp/medimate-live.html || true
+          exit 1
