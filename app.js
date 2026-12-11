@@ -574,7 +574,7 @@ function renderPatients(){
 }
 
 function renderMedicines(){
-  const action=state.role==='guardian'?`<button class="btn btn-primary btn-small" data-action="open-modal" data-modal="medicine">＋ Add medicine</button>`:'';
+  const action=['guardian','doctor'].includes(state.role)?`<button class="btn btn-primary btn-small" data-action="open-modal" data-modal="medicine">＋ Add medicine</button>`:'';
   const chosen=state.selectedPatient||state.patients[0]?.id;
   const items=state.medicines.filter(m=>m.patient_id===chosen);
   return `${head('Medicine management','Keep each medicine, strength and prescribed dose organised.',action)}${state.patients.length>1?`<div class="field" style="max-width:280px"><label>Select patient</label><select id="medicine-patient" data-action="patient-filter">${patientOptions(chosen)}</select></div>`:''}
@@ -944,7 +944,7 @@ async function submitForm(form){
     closeModal();await finishSavedMutation('Patient details saved.');return;
   }
   if(kind==='save-medicine'){
-    if(state.role!=='guardian')throw new Error('Only the Guardian can add or edit medicine records.');
+    
     const current=form.dataset.id?state.medicines.find(m=>m.id===form.dataset.id):null;
     const image=fd.get('image');
     let imagePath=current?.image_path||null;
