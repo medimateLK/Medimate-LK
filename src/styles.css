@@ -1,3 +1,23 @@
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
 @tailwind base;@tailwind components;@tailwind utilities;
 :root{font-family:Inter,system-ui,sans-serif;font-synthesis:none;text-rendering:optimizeLegibility;-webkit-font-smoothing:antialiased}html,body,#root{height:100%;width:100%;margin:0;overflow:hidden}*{box-sizing:border-box}button{cursor:pointer}button:disabled{opacity:.5;cursor:not-allowed}button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid #149e98;outline-offset:2px}summary{list-style-position:inside} .page-stack{display:flex;flex-direction:column;gap:12px;min-height:0}.panel{@apply rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:bg-slate-900 dark:border-slate-800;}.field{@apply rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-xs text-slate-800 outline-none focus:border-care-500 dark:bg-slate-800 dark:border-slate-700 dark:text-white;}.primary-btn{@apply inline-flex items-center gap-2 rounded-xl bg-care-600 px-3 py-2 text-xs font-bold text-white transition-colors hover:bg-care-700 disabled:opacity-50;}.secondary-btn{@apply inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700 transition-colors hover:bg-slate-50 dark:bg-slate-800 dark:text-slate-200 dark:border-slate-700;}.icon-btn{@apply relative grid h-9 w-9 place-items-center rounded-xl text-slate-600 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800;}
+
+/* Medimate exhibition polish: consistent type, readable spacing and blue/teal identity */
+:root{font-size:15px}
+body{font-size:15px}
+.panel{@apply rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:bg-slate-900 dark:border-slate-700;}
+.page-stack{gap:16px}
+.field{@apply text-sm px-4 py-3;}
+.primary-btn{@apply text-sm px-4 py-2.5 shadow-sm;}
+.secondary-btn{@apply text-sm px-4 py-2.5;}
+.icon-btn{@apply h-10 w-10;}
+.panel h2,.panel h3{font-size:1.05rem;line-height:1.5rem}
+.page-stack>div:first-child>h2{font-size:1.5rem;line-height:2rem}
+.nav-icon-badge{display:grid;place-items:center;flex-shrink:0;width:34px;height:34px;border-radius:11px;background:#e0f2fe;color:#0369a1}
+.nav-icon-patients,.nav-icon-prescriptions,.nav-icon-settings{background:#ccfbf1;color:#0f766e}
+.nav-icon-medicines,.nav-icon-history,.nav-icon-info{background:#d1fae5;color:#047857}
+.nav-icon-schedule,.nav-icon-device,.nav-icon-notifications{background:#cffafe;color:#0e7490}
+.dark .nav-icon-badge{background:rgba(14,165,233,.15);color:#7dd3fc}
+.dark .nav-icon-patients,.dark .nav-icon-prescriptions,.dark .nav-icon-settings{background:rgba(20,184,166,.16);color:#5eead4}
+.dark .nav-icon-medicines,.dark .nav-icon-history,.dark .nav-icon-info{background:rgba(16,185,129,.16);color:#6ee7b7}
+@media(max-width:640px){.panel{padding:14px}.page-stack{gap:12px}:root{font-size:14px}}
