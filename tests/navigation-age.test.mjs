@@ -1,0 +1,9 @@
+import test from 'node:test';import assert from 'node:assert/strict';
+import {exactAge,ageDecade,ageRange,patientMalePortrait} from '../src/lib/ageAvatar.js';
+import {safePage,routeUrl,routeFromUrl,readRoute,advanceRoute} from '../src/lib/navigation.js';
+const now=new Date(2026,11,11,12);
+test('DOB calculation respects birthdays and invalid dates',()=>{assert.equal(exactAge('2000-12-12',now),25);assert.equal(exactAge('2000-12-11',now),26);assert.equal(exactAge('2026-12-12',now),null);assert.equal(exactAge('2020-02-30',now),null);assert.equal(exactAge(null,now),null)});
+test('ten decade bands include age zero and ages above 100',()=>{for(let i=0;i<10;i++){assert.equal(ageDecade((2026-i*10)+'-12-11',now),i*10)}assert.equal(ageDecade('1926-12-11',now),90);assert.equal(ageRange('1920-01-01',now),'90+ years')});
+test('manual patient portrait override and missing DOB use valid existing files',()=>{assert.equal(patientMalePortrait(null,'patient_child_male'),'characters/age/age-patient-male-00.webp');assert.equal(patientMalePortrait(null,'auto'),'characters/age/age-patient-male-30.webp');assert.equal(patientMalePortrait(null,'patient_senior_male'),'characters/age/age-patient-male-70.webp')});
+test('routes reject role-inappropriate pages and preserve other URL parameters',()=>{assert.equal(safePage('device','patient'),'dashboard');assert.equal(safePage('patients','doctor'),'patients');assert.equal(routeUrl('https://example.invalid/Medimate-LK/?v=abc#token','medicines'),'/Medimate-LK/?v=abc&page=medicines#token');assert.equal(routeFromUrl('https://example.invalid/?page=history','doctor'),'history')});
+test('history belongs only to current account and keeps back depth',()=>{const root={uid:'u',page:'dashboard',depth:0,chat:false};const next=advanceRoute(root,'medicines','guardian');assert.equal(next.depth,1);assert.equal(readRoute({medimate:next},'u','guardian').page,'medicines');assert.equal(readRoute({medimate:next},'other','guardian'),null)});
