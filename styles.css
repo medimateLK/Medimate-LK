@@ -929,3 +929,43 @@ body{font-feature-settings:"ss01" on,"cv11" on}
  .chat-new-thread{align-items:stretch}
  .chat-new-thread select{flex-basis:100%}
 }
+
+
+/* Medimate visual refinement: consistent controls and readable responsive surfaces */
+:root{--bg:#f5f8fc;--ink:#183247;--muted:#60778b;--line:#e0e9f0;--radius:20px;--shadow:0 14px 42px rgba(19,53,84,.07)}
+body{font-family:'Manrope','DM Sans',sans-serif;-webkit-font-smoothing:antialiased}
+.card{border-radius:20px;box-shadow:0 8px 28px rgba(15,55,89,.045);transition:border-color .2s ease,box-shadow .2s ease,transform .2s ease}
+.card:hover{border-color:#cbdfe9;box-shadow:0 14px 34px rgba(15,55,89,.075)}
+.dashboard-shortcut{cursor:pointer}
+.dashboard-shortcut:hover,.dashboard-shortcut:focus-visible{transform:translateY(-3px);border-color:#76cbd2;box-shadow:0 16px 32px rgba(12,107,133,.12)}
+.btn,.nav-item,.role-choice,.btn-icon{transition:background-color .18s ease,color .18s ease,border-color .18s ease,box-shadow .18s ease,transform .18s ease}
+.btn:hover:not(:disabled){transform:translateY(-2px);filter:brightness(1.035);box-shadow:0 8px 20px rgba(13,79,111,.13)}
+.btn:active:not(:disabled){transform:translateY(0) scale(.98)}
+.btn-outline:hover,.btn-icon:hover{background:#eaf8fb;border-color:#7cc9d2;color:#086779}
+.nav-item .nav-ico{display:grid;place-items:center;width:28px;height:28px;flex:0 0 28px;border-radius:9px;background:rgba(255,255,255,.09);font-size:17px}
+.nav-item.active .nav-ico,.nav-item:hover .nav-ico{background:rgba(255,255,255,.18)}
+.auth-brand{background:radial-gradient(circle at 85% 20%,rgba(51,202,203,.3),transparent 40%),linear-gradient(145deg,#082c4a,#0a5675 65%,#087f8b)}
+.auth-card{border-radius:26px;box-shadow:0 24px 60px rgba(12,55,82,.09)}
+.auth-heading h2,.page-head h1,.banner h2{font-family:'Manrope','DM Sans',sans-serif;letter-spacing:-.035em}
+.page-head p,.banner p{font-size:13px;line-height:1.7}
+.metric-label{font-size:12px}.metric-note{font-size:11px;line-height:1.55}
+.list-row strong,.patient-card h3{font-size:13px}.list-row small,.patient-card p{font-size:11px}
+th,td{font-size:12px}.card-head h3{font-size:14px}
+html[data-theme="dark"] .dashboard-shortcut:hover{border-color:#3f929d;box-shadow:0 14px 34px rgba(0,0,0,.24)}
+html[data-theme="dark"] .btn-outline,html[data-theme="dark"] .btn-icon{background:#203448;color:#d7eef8;border:1px solid #41576a}
+html[data-theme="dark"] .btn-outline:hover,html[data-theme="dark"] .btn-icon:hover{background:#29475a;border-color:#6ccbd2;color:#fff}
+html[data-theme="dark"] .btn-secondary{background:#234957;color:#b7f0ee}
+html[data-theme="dark"] .btn-ghost{color:#c0d2df}
+html[data-theme="dark"] .btn-danger{background:#462b36;color:#ffcbd0}
+html[data-theme="dark"] .dashboard-shortcut .metric-value{color:#e0f3ff}
+html[data-theme="dark"] .banner{background:linear-gradient(115deg,#1b3548,#1d3c46);border-color:#355665}
+html[data-theme="dark"] .banner p{color:#bcd3df}
+html[data-theme="dark"] .role-choice.active{background:#174953;border-color:#55b9c2}
+html[data-theme="dark"] .field input,html[data-theme="dark"] .field select,html[data-theme="dark"] .field textarea{background:#192c3d;color:#ecf6fa;border-color:#41586a}
+html[data-theme="dark"] .field label{color:#c6d9e6}
+html[data-theme="dark"] .list-row,html[data-theme="dark"] .empty{background:#1a2c3c;border-color:#385063}
+html[data-theme="dark"] .list-row strong{color:#e0eff9}
+html[data-theme="dark"] .list-row small{color:#b7cad8}
+html[data-theme="dark"] .metric-icon{background:#234b55;color:#b2e9ed}
+@media(max-width:700px){.content{padding:16px}.card{padding:16px}.page-head{gap:12px;flex-wrap:wrap}.banner{padding:20px}.auth-panel{padding:18px}.auth-card{padding:24px 20px}.btn{white-space:normal;text-align:center}}
+@media(prefers-reduced-motion:reduce){.card,.btn,.nav-item,.role-choice,.btn-icon{transition:none!important;animation:none!important}}
