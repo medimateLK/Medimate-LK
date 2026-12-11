@@ -74,15 +74,15 @@ const navMap = {
   guardian: [
     ['dashboard','dashboard','Dashboard'],['patients','patients','My Patients'],['medicines','medicines','Medicines'],
     ['schedule','schedule','Medicine Schedule'],['prescriptions','prescriptions','Prescriptions'],['device','device','Device'],
-    ['history','history','Medicine History'],['notifications','notifications','Notifications'],['info','info','Info & Guide'],['settings','settings','Settings']
+    ['history','history','Medicine History'],['messages','messages','Messages'],['notifications','notifications','Notifications'],['info','info','Info & Guide'],['settings','settings','Settings']
   ],
   patient: [
     ['dashboard','dashboard','My Dashboard'],['medicines','medicines','My Medicines'],['schedule','schedule','My Schedule'],['prescriptions','prescriptions','Prescriptions'],['history','history','Medicine History'],
-    ['notifications','notifications','Notifications'],['info','info','Info & Guide'],['settings','settings','Profile']
+    ['messages','messages','Messages'],['notifications','notifications','Notifications'],['info','info','Info & Guide'],['settings','settings','Profile']
   ],
   doctor: [
     ['dashboard','dashboard','Dashboard'],['patients','patients','Connected Patients'],['medicines','medicines','Medicine Records'],['schedule','schedule','Patient Schedule'],['prescriptions','prescriptions','Prescriptions'],
-    ['notifications','notifications','Notifications'],['info','info','Info & Guide'],['settings','settings','Profile']
+    ['messages','messages','Messages'],['notifications','notifications','Notifications'],['info','info','Info & Guide'],['settings','settings','Profile']
   ]
 };
 
@@ -493,6 +493,7 @@ function renderCurrentPage() {
     case 'prescriptions':return renderPrescriptions();
     case 'device':return renderDevices();
     case 'history':return renderHistory();
+    case 'messages':return renderMessages();
     case 'notifications':return renderNotifications();
     case 'info':return renderInfo();
     case 'settings':return renderSettings();
@@ -697,20 +698,25 @@ function contactOptions(patientId){
   else{if(patient?.created_by)ids.add(patient.created_by);if(patient?.linked_user_id)ids.add(patient.linked_user_id);}
   return state.profiles.filter(p=>ids.has(p.id)&&p.id!==state.user?.id);
 }
-function renderMessages(){
-  const patient=activePatient();
-  const contacts=contactOptions(patient?.id);
-  const contact=contacts.find(p=>p.id===state.chatContactId)||contacts[0]||null;
-  state.chatContactId=contact?.id||'';
-  const rows=state.messages.filter(m=>m.patient_id===patient?.id&&contact&&
-    ((m.sender_user_id===state.user?.id&&m.recipient_user_id===contact.id)||
-     (m.sender_user_id===contact.id&&m.recipient_user_id===state.user?.id)))
-    .sort((a,b)=>new Date(a.created_at)-new Date(b.created_at));
-  return `${head('Messages','Private one-to-one conversations with linked care contacts.')}
-  ${!patient?noData('No patient context','Add or link a patient before sending care messages.','✉'):`<div class="card"><div class="card-head"><div><h3>${contact?'Chat with '+esc(contact.full_name||contact.role):'Care conversation'}</h3><p>${esc(patient.full_name)} · private one-to-one chat</p></div><span class="tag">🔒 Private</span></div>
-  ${rows.length?`<div class="message-list">${rows.map(m=>`<div class="message ${m.sender_user_id===state.user?.id||state.demo&&m.sender_user_id==='demo-user'?'mine':''}">${esc(m.message_text)}<small>${esc(state.profiles.find(p=>p.id===m.sender_user_id)?.full_name||(m.sender_user_id===state.user?.id?'You':'Care team'))} · ${dateTime(m.created_at)}</small></div>`).join('')}</div>`:noData('No messages yet','Start a private conversation with the selected linked contact.','✉')}
-  <form data-form="send-message" class="message-form"><input type="hidden" name="patient_id" value="${esc(patient.id)}"><input name="message_text" maxlength="5000" placeholder="Write a message…" required><select name="recipient_user_id" data-action="chat-contact-change" style="max-width:190px;border:1px solid var(--line);border-radius:10px;padding:8px;font-size:10px" required>${contacts.map(p=>`<option value="${esc(p.id)}" ${p.id===contact?.id?'selected':''}>${esc(p.full_name||p.role)} · ${esc(p.role)}</option>`).join('')}</select><button class="btn btn-primary btn-small" ${contacts.length?'':'disabled'}>Send</button></form>${!contacts.length?'<div class="alert alert-warning">No linked contacts are available. Connect a Doctor or link the Patient account first.</div>':''}</div>`}`;
+function renderChatInterface(embedded=false){
+ const patient=activePatient();
+ const contacts=contactOptions(patient?.id);
+ const contact=contacts.find(p=>p.id===state.chatContactId)||contacts[0]||null;
+ const messages=contact&&patient?state.messages.filter(m=>m.patient_id===patient.id&&((m.sender_user_id===state.user?.id&&m.recipient_user_id===contact.id)||(m.sender_user_id===contact.id&&m.recipient_user_id===state.user?.id))).sort((a,b)=>new Date(a.created_at)-new Date(b.created_at)):[];
+ const lastFor=person=>state.messages.filter(m=>m.patient_id===patient?.id&&((m.sender_user_id===state.user?.id&&m.recipient_user_id===person.id)||(m.sender_user_id===person.id&&m.recipient_user_id===state.user?.id))).sort((a,b)=>new Date(b.created_at)-new Date(a.created_at))[0];
+ return `<section class="unified-chat ${embedded?'embedded-chat':'page-chat'}" aria-label="Care team messages">
+  <aside class="unified-contacts"><div class="unified-contacts-head"><h2>Messages</h2><p>Connected care team</p><label class="chat-search-wrap">${uiIcon('patients',17)}<input id="chat-contact-search" type="search" placeholder="Search contacts" autocomplete="off" aria-label="Search contacts"></label></div>
+   <div class="unified-contact-list">${contacts.map(person=>{const last=lastFor(person);const unread=state.messages.filter(m=>m.patient_id===patient?.id&&m.sender_user_id===person.id&&m.recipient_user_id===state.user?.id&&!m.read_at).length;return `<button class="unified-contact ${contact?.id===person.id?'active':''}" type="button" data-action="select-chat-contact" data-id="${esc(person.id)}" data-contact-name="${esc((person.full_name||'').toLowerCase())}" data-contact-role="${esc(person.role)}"><span class="unified-avatar">${uiIcon(person.role,21)}</span><span class="unified-contact-text"><strong>${esc(person.full_name||person.role)}</strong><span class="role-chip">${esc(person.role)}</span><small>${last?esc(last.message_text.slice(0,60)):'Start a conversation'}</small></span><span class="unified-contact-meta">${last?'<time>'+esc(new Date(last.created_at).toLocaleDateString())+'</time>':''}${unread?'<b>'+unread+'</b>':''}</span></button>`}).join('')||'<p class="unified-empty-contacts">No connected contacts yet. Link a Doctor or Patient to start messaging.</p>'}</div>
+  </aside>
+  <div class="unified-conversation">${contact&&patient?`
+    <header class="unified-conversation-head"><span class="unified-avatar">${uiIcon(contact.role,21)}</span><div class="unified-conversation-name"><strong>${esc(contact.full_name||contact.role)}</strong><small><span class="role-chip">${esc(contact.role)}</span> · Connected care contact</small></div>${embedded?'<button type="button" class="unified-close" data-action="close-chat" aria-label="Close messages">×</button>':''}</header>
+    <div class="unified-message-feed" id="chat-thread" role="log" aria-live="polite">${messages.length?messages.map(m=>`<div class="unified-bubble ${m.sender_user_id===state.user?.id?'mine':'theirs'}"><span>${esc(m.message_text)}</span><time>${dateTime(m.created_at)}</time></div>`).join(''):'<div class="unified-empty-thread">No messages yet. Send a message to start this conversation.</div>'}</div>
+    <form class="unified-compose" data-form="send-message"><input type="hidden" name="patient_id" value="${esc(patient.id)}"><input type="hidden" name="recipient_user_id" value="${esc(contact.id)}"><input name="message_text" id="chat-message-input" maxlength="5000" placeholder="Type a message…" aria-label="Message" required autocomplete="off"><button type="submit" aria-label="Send message">${uiIcon('messages',20)}<span>Send</span></button></form>`:
+    `<div class="unified-no-chat"><strong>No conversation selected</strong><p>${patient?'Connect a care team member to start messaging.':'Connect a patient profile first.'}</p></div>`}
+  </div>
+ </section>`;
 }
+function renderMessages(){return renderChatInterface(false);}
 
 function renderNotifications(){
  const unread=state.notifications.filter(n=>!n.is_read).length;
@@ -824,34 +830,8 @@ function renderQuickHelpWidget(){
 }
 function renderChatWidget(){
  if(!state.user&&!state.demo)return '';
- const patient=activePatient();
- let contacts=contactOptions(patient?.id);
- const priority=state.role==='doctor'?['guardian','patient']:state.role==='patient'?['doctor','guardian']:['doctor','patient'];
- contacts=contacts.sort((a,b)=>priority.indexOf(a.role)-priority.indexOf(b.role));
- const unread=state.messages.filter(message=>message.recipient_user_id===state.user?.id&&!message.read_at).length;
- const contact=contacts.find(person=>person.id===state.chatContactId)||null;
- const rows=contact&&patient?state.messages.filter(message=>message.patient_id===patient.id&&((message.sender_user_id===state.user?.id&&message.recipient_user_id===contact.id)||(message.sender_user_id===contact.id&&message.recipient_user_id===state.user?.id))).sort((a,b)=>new Date(a.created_at)-new Date(b.created_at)):[];
- const messages=rows.length?rows.map(message=>{const mine=message.sender_user_id===state.user?.id;const sender=state.profiles.find(profile=>profile.id===message.sender_user_id);return '<div class="chat-bubble '+(mine?'mine':'')+'">'+esc(message.message_text)+'<small>'+(mine?'You':esc(sender?.full_name||'Care team'))+' · '+dateTime(message.created_at)+'</small></div>';}).join(''):'<div class="chat-empty"><div class="chat-empty-icon">♡</div><strong>Start a private conversation</strong><p>Only you and the selected linked contact can see this conversation.</p></div>';
- const quick=[['Request appointment',"I would like to request an appointment. Please let me know the available times."],['Next doctor visit',"Could you confirm the date and time of the next doctor visit?"],['Share care update',"I would like to share an update about the patient’s care."]];
- const latestFor=person=>state.messages.filter(m=>m.patient_id===patient?.id&&((m.sender_user_id===state.user?.id&&m.recipient_user_id===person.id)||(m.sender_user_id===person.id&&m.recipient_user_id===state.user?.id))).sort((a,b)=>new Date(b.created_at)-new Date(a.created_at))[0];
- let pos=state.messengerPosition;try{if(!pos)pos=JSON.parse(localStorage.getItem('medimate-chat-position')||'null');}catch{}
- const posStyle=pos?'left:'+Math.max(8,Math.min(innerWidth-78,pos.x))+'px;top:'+Math.max(8,Math.min(innerHeight-78,pos.y))+'px;right:auto;bottom:auto;':'';
- let html='<div class="chat-widget-root" style="'+posStyle+'"><button class="chat-launcher" type="button" data-action="toggle-chat" aria-label="Open private messages" aria-expanded="'+(state.chatOpen?'true':'false')+'" title="Messages"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11.5a7.5 7.5 0 0 1-7.5 7.5H6l-3 2v-6.5A7.5 7.5 0 1 1 20 11.5Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M7.5 10.5h9M7.5 14h6" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg><span class="chat-drag-hint">Drag</span>'+(unread?'<i class="chat-unread">'+(unread>9?'9+':unread)+'</i>':'')+'</button>';
- if(state.chatOpen){
-  html+='<section class="chat-window" aria-label="Private messages"><header class="chat-window-head"><div class="chat-bot-avatar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11.5a7.5 7.5 0 0 1-7.5 7.5H6l-3 2v-6.5A7.5 7.5 0 1 1 20 11.5Z" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></div><div class="chat-window-title"><strong>Messages</strong><small>Private one-to-one conversations</small></div><button type="button" class="chat-window-action" data-action="close-chat" aria-label="Close chat">×</button></header><div class="chat-window-body">';
-  if(!patient||!contacts.length){html+='<div class="chat-empty"><div class="chat-empty-icon">♡</div><strong>No linked care contacts yet</strong><p>'+(state.role==='guardian'?'Connect a Doctor or link the Patient account to start a conversation.':'A Guardian must link the care team before a private conversation can start.')+'</p></div>';}
-  else{
-   html+='<div class="chat-inbox-head"><strong>Recent conversations</strong><button type="button" class="btn btn-primary btn-small" data-action="new-chat">＋ New chat</button></div>';
-   html+='<div class="chat-inbox-list">'+contacts.map(person=>{const last=latestFor(person);const active=contact?.id===person.id&&!state.chatNewConversation;const unreadCount=state.messages.filter(m=>m.sender_user_id===person.id&&m.recipient_user_id===state.user?.id&&!m.read_at&&m.patient_id===patient.id).length;return '<button type="button" class="chat-inbox-contact '+(active?'active':'')+'" data-action="select-chat-contact" data-id="'+esc(person.id)+'"><span class="chat-contact-avatar role-'+esc(person.role)+'" title="'+esc(person.role)+'">'+uiIcon(person.role,19)+'</span><span class="chat-inbox-copy"><strong>'+esc(person.full_name||person.role)+'</strong><small class="chat-role-label">'+esc(person.role)+'</small><small>'+(last?esc(last.message_text.slice(0,48)):'Start a new conversation')+'</small></span><span class="chat-inbox-meta">'+(last?'<small>'+esc(new Date(last.created_at).toLocaleDateString())+'</small>':'')+(unreadCount?'<i>'+unreadCount+'</i>':'')+'</span></button>';}).join('')+'</div>';
-   if(state.chatNewConversation){
-    html+='<div class="chat-new-thread"><label for="chat-new-contact">Start a conversation with</label><select id="chat-new-contact">'+contacts.map(person=>'<option value="'+esc(person.id)+'">'+esc(person.full_name||person.role)+' · '+esc(person.role)+'</option>').join('')+'</select><button type="button" class="btn btn-primary btn-small" data-action="open-new-chat">Open conversation</button></div>';
-   }else if(contact){
-    html+='<div class="chat-active-title"><span class="chat-contact-avatar role-'+esc(contact.role)+'">'+uiIcon(contact.role,19)+'</span><div><strong>'+esc(contact.full_name||contact.role)+'</strong><small>'+esc(contact.role)+' · Private chat</small></div></div><div class="chat-thread" id="chat-thread" aria-live="polite">'+messages+'</div><div class="chat-quick-actions"><span>Quick messages</span>'+quick.map(item=>'<button type="button" data-action="chat-quick" data-message="'+esc(item[1])+'">'+item[0]+'</button>').join('')+'</div><form data-form="send-message" class="chat-compose"><input type="hidden" name="patient_id" value="'+esc(patient.id)+'"><input type="hidden" name="recipient_user_id" value="'+esc(contact.id)+'"><input id="chat-message-input" name="message_text" maxlength="5000" placeholder="Write a message…" autocomplete="off" required><button class="chat-send-button" type="submit" aria-label="Send message">➤</button></form><div class="chat-privacy-note">🔒 Only you and '+esc(contact.full_name||contact.role)+' can see this conversation.</div>';
-   }
-  }
-  html+='</div></section>';
- }
- html+='</div>';return html;
+ const unread=state.messages.filter(m=>m.recipient_user_id===state.user?.id&&!m.read_at).length;
+ return `<div class="chat-widget-root"><button class="chat-launcher" type="button" data-action="toggle-chat" aria-label="Toggle care messages" aria-expanded="${state.chatOpen?'true':'false'}">${uiIcon('messages',24)}${unread?'<span class="chat-unread">'+unread+'</span>':''}</button>${state.chatOpen?'<div class="unified-chat-overlay">'+renderChatInterface(true)+'</div>':''}</div>`;
 }
 function renderDoctorProfileSettings(){
  const d=state.doctorProfile||{};
@@ -1309,10 +1289,12 @@ document.addEventListener('pointerup',e=>{
  state.dragState=null;
 });
 
+app.addEventListener('input',e=>{if(e.target.id==='chat-contact-search'){const query=e.target.value.trim().toLowerCase();document.querySelectorAll('.unified-contact').forEach(row=>{row.hidden=!((row.dataset.contactName||'').includes(query)||(row.dataset.contactRole||'').includes(query));});}});
 app.addEventListener('click',async e=>{
   const btn=e.target.closest('[data-action]');if(!btn)return;const action=btn.dataset.action;
   try{
     if(action==='toggle-theme'){toggleTheme();return;}
+    if(action==='chat-contact-search')return;
     if(action==='download-report'){await downloadCareReport();toast('PDF report generated from available records.','success');return;}
     if(action==='stay-in-app'){$('#exit-confirm-modal')?.remove();return;}
     if(action==='leave-app'){$('#exit-confirm-modal')?.remove();state.allowExit=true;history.go(-2);return;}
@@ -1364,7 +1346,7 @@ app.addEventListener('click',async e=>{
       state.schedules=state.schedules.map(s=>s.id===saved.id?saved:s);
       await finishSavedMutation(next?'Schedule activated.':'Schedule paused.');return;
     }
-    if(action==='logout'||action==='sign-out'){if(!state.demo)await supabase.auth.signOut();Object.assign(state,{mode:'signin',role:'guardian',demo:false,user:null,profile:null,menuOpen:false,chatOpen:false,chatContactId:'',scheduleDraft:null,page:'dashboard',dataLoadErrors:[],patients:[],medicines:[],schedules:[],devices:[],deviceEvents:[],prescriptions:[],logs:[],messages:[],notifications:[],profiles:[],doctorPatientLinks:[],doctorProfile:null,notificationPreferences:null,selectedPatient:'',demoData:null,passwordRecovery:false});updateRoute('dashboard',true);renderAuth();}
+    if(action==='logout'||action==='sign-out'){if(!state.demo){const {error}=await supabase.auth.signOut();if(error)throw error;}Object.assign(state,{mode:'signin',role:'guardian',demo:false,user:null,profile:null,menuOpen:false,chatOpen:false,chatContactId:'',scheduleDraft:null,page:'dashboard',dataLoadErrors:[],patients:[],medicines:[],schedules:[],devices:[],deviceEvents:[],prescriptions:[],logs:[],messages:[],notifications:[],profiles:[],doctorPatientLinks:[],doctorProfile:null,notificationPreferences:null,selectedPatient:'',demoData:null,passwordRecovery:false});updateRoute('dashboard',true);renderAuth();return;}
     if(action==='open-modal'){if(btn.dataset.modal==='patient'&&state.role!=='guardian')throw new Error('Only a guardian can create or manage patient profiles.');if(btn.dataset.patient)state.selectedPatient=btn.dataset.patient;renderModal(btn.dataset.modal);}
     if(action==='close-modal'){closeModalAndRestoreSchedule();return;}
     if(action==='edit-patient'){renderModal('patient',btn.dataset.id);}
