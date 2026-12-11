@@ -155,7 +155,7 @@ Deno.serve(async (req: Request) => {
     if (eventType === "compartment_opened" && matchedSchedule && scheduledFor) {
       const { data: existingLog, error: existingError } = await admin.from("medication_logs")
         .select("id,status,event_id").eq("schedule_id", matchedSchedule.id)
-        .eq("scheduled_for", scheduledFor.toISOString()).maybeSingle();
+        .eq("scheduled_for", scheduledFor.toISOString()).or("confirmation_source.in.(device_sensor,device_button),status.eq.missed").maybeSingle();
       if (existingError) return json({ error: "Could not check whether this dose was already recorded" }, 500);
       if (existingLog && existingLog.status !== "missed") {
         if (existingLog.event_id === eventId) {
