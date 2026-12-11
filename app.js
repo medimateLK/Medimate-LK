@@ -1143,9 +1143,9 @@ async function submitForm(form){
   }
   if(kind==='send-message'){
     const recipient=contactOptions(patientId).find(person=>person.id===v.recipient_user_id);if(!recipient)throw new Error('This person is not a linked contact for the selected patient.');const messageText=String(v.message_text||'').trim();if(!messageText)throw new Error('Write a message before sending.');const payload={patient_id:patientId,sender_user_id:state.user?.id,recipient_user_id:v.recipient_user_id,message_text:messageText};
-    if(state.demo){state.messages.push({id:`demo-msg-${Date.now()}`,...payload,created_at:new Date().toISOString()});state.chatOpen=true;renderShell();toast('Demo message sent.','success');return;}
+    if(state.demo){state.messages.push({id:`demo-msg-${Date.now()}`,...payload,created_at:new Date().toISOString()});state.chatOpen=state.page!=='messages';renderShell();toast('Demo message sent.','success');return;}
     const {data:savedMessage,error}=await supabase.from('messages').insert(payload).select().single();if(error)throw error;if(!savedMessage)throw new Error('Message was not saved.');
-    state.messages=[...state.messages,savedMessage];state.chatOpen=true;
+    state.messages=[...state.messages,savedMessage];state.chatOpen=state.page!=='messages';
     await finishSavedMutation('Private message sent.');return;
   }
   if(kind==='save-doctor-profile'){
@@ -1294,7 +1294,7 @@ app.addEventListener('click',async e=>{
   const btn=e.target.closest('[data-action]');if(!btn)return;const action=btn.dataset.action;
   try{
     if(action==='toggle-theme'){toggleTheme();return;}
-    if(action==='chat-contact-search')return;
+    
     if(action==='download-report'){await downloadCareReport();toast('PDF report generated from available records.','success');return;}
     if(action==='stay-in-app'){$('#exit-confirm-modal')?.remove();return;}
     if(action==='leave-app'){$('#exit-confirm-modal')?.remove();state.allowExit=true;history.go(-2);return;}
