@@ -59,7 +59,7 @@ try{
  const newPatient={id:'88888888-8888-4888-8888-888888888888',created_by:id,linked_user_id:null,full_name:payload.full_name,email:payload.email,date_of_birth:payload.date_of_birth,gender:payload.gender,chronic_conditions:payload.chronic_conditions,link_code:'A123456789012345678901234567890B'};
  tables.patient_profiles.push(newPatient);tables.guardian_patient_links.push({patient_id:newPatient.id,guardian_user_id:id});
  await route.fulfill({status:200,contentType:'application/json',headers:{'access-control-allow-origin':'*'},body:JSON.stringify(newPatient)});return;
- }if(key==='patient_profiles'&&route.request().method()==='PATCH'){const record=tables.patient_profiles.find(x=>x.id===u.searchParams.get('id')?.slice(3));assert.ok(record);Object.assign(record,route.request().postDataJSON());await route.fulfill({status:200,contentType:'application/json',body:JSON.stringify([{id:record.id}])});return;}let body=u.pathname.includes('/rest/v1/')?(tables[key]||[]):u.pathname.endsWith('/user')?user:{};if(u.pathname.includes('/rest/v1/')&&u.searchParams.get('id')?.startsWith('eq.'))body=body.filter(x=>x.id===u.searchParams.get('id').slice(3));if(route.request().headers()['accept']?.includes('application/vnd.pgrst.object+json')&&Array.isArray(body))body=body[0]||null;
+ }if((key==='patient_profiles'||key==='profiles')&&route.request().method()==='PATCH'){const record=tables[key].find(x=>x.id===u.searchParams.get('id')?.slice(3));assert.ok(record);Object.assign(record,route.request().postDataJSON());await route.fulfill({status:200,contentType:'application/json',body:JSON.stringify([{id:record.id}])});return;}let body=u.pathname.includes('/rest/v1/')?(tables[key]||[]):u.pathname.endsWith('/user')?user:{};if(u.pathname.includes('/rest/v1/')&&u.searchParams.get('id')?.startsWith('eq.'))body=body.filter(x=>x.id===u.searchParams.get('id').slice(3));if(route.request().headers()['accept']?.includes('application/vnd.pgrst.object+json')&&Array.isArray(body))body=body[0]||null;
   await route.fulfill({status:200,contentType:'application/json',headers:{'access-control-allow-origin':'*'},body:JSON.stringify(body)});
  });
  const page=await context.newPage();await page.goto(base);
@@ -149,6 +149,7 @@ try{
    let body;
    if(key==='send_patient_sos'){sosCalls++;assert.equal(testRole,'patient');assert.equal(route.request().postDataJSON().p_patient_id,p1);body=2;}
    else if(key==='sos-email'){emailCalls++;assert.equal(testRole,'patient');body={status:'not_configured',accepted:0};}
+   else if(key==='profiles'&&route.request().method()==='PATCH'){const rec=tables.profiles.find(x=>x.id===uid);Object.assign(rec,route.request().postDataJSON());body=[{id:uid}];}
    else if(url.pathname.includes('/rest/v1/')){
     body=(tables[key]||[]).filter(x=>key!=='patient_profiles'||x.id===p1);
     for(const [k,v] of url.searchParams){if(v.startsWith('eq.'))body=body.filter(x=>String(x[k])===v.slice(3));}
@@ -161,6 +162,19 @@ try{
   await tab.locator('.dashboard-character').evaluate(img=>img.decode());
   if(testRole==='doctor'){assert.ok((await tab.locator('.dashboard-character').getAttribute('src')).endsWith('/doctor-mascot.webp'),'Doctor dashboard uses lady doctor artwork');for(const width of [320,390,768,1440]){await tab.setViewportSize({width,height:900});await fit(tab);}await tab.setViewportSize({width:1440,height:900});}
   await tab.screenshot({path:'ui-qa/dashboard-'+testRole+'-1440.png'});
+  if(testRole==='patient'){
+   await tab.getByRole('button',{name:'My account settings'}).click();
+   const own=tab.locator('section.panel').filter({has:tab.getByRole('heading',{name:'My Profile',exact:true})});
+   await own.getByRole('radio',{name:/Senior · Female/}).click();
+   const choices=own.getByRole('radiogroup');const portraits=await choices.locator('[role=radio] img').evaluateAll(imgs=>imgs.map(i=>i.getAttribute('src')));assert.equal(new Set(portraits.slice(1,-1)).size,8);
+   await choices.locator('img').evaluateAll(imgs=>Promise.all(imgs.map(i=>i.decode())));
+   assert.ok((await own.locator('.avatar-selected-preview img').getAttribute('src')).endsWith('patient_senior_female.webp'));
+   await own.getByRole('radio',{name:/Automatic/}).click();await own.locator('[name=gender]').selectOption('female');await own.locator('[name=date_of_birth]').fill('2010-01-01');
+   assert.ok((await own.locator('.avatar-selected-preview img').getAttribute('src')).endsWith('patient_young_female.webp'));
+   await own.getByRole('radio',{name:/Senior · Female/}).click();await own.getByRole('button',{name:'Save My Profile'}).click();await tab.getByText('Profile saved successfully.',{exact:true}).waitFor();
+   await tab.reload();await tab.getByRole('heading',{name:'My Profile',exact:true}).waitFor();assert.equal(await own.getByRole('radio',{name:/Senior · Female/}).getAttribute('aria-checked'),'true');
+   await tab.getByRole('button',{name:'Back to previous page'}).click();await tab.locator('.dashboard-character').waitFor();assert.ok((await tab.locator('.dashboard-character').getAttribute('src')).endsWith('patient_senior_female.webp'));console.log('PASS patient avatar distinct assets, live automatic preview and manual save/reload');
+  }
   await tab.getByRole('button',{name:'Open messages',exact:true}).click();
   await tab.getByRole('button',{name:/Demo Guardian/}).waitFor();
   if(testRole==='patient')await tab.getByRole('button',{name:/QA Doctor/}).waitFor();

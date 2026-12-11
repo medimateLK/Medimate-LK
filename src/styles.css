@@ -287,3 +287,12 @@ select option{color:var(--ink);background:var(--surface)}
 @media(min-width:641px) and (max-width:900px){.app-header-actions>.account-header-button{width:auto;height:auto;max-width:135px}.account-header-name{max-width:85px}}
 @media(min-width:1024px){.workspace-scroll{padding-bottom:84px!important;scroll-padding-bottom:84px}}
 @media(max-width:640px){.app-header{min-height:56px}.app-patient-select.patient-switcher .patient-select-control select{min-height:40px}.guide-intro,.guide-section,.guide-support{min-width:0}.guide-intro input[type=search]{font-size:16px}.dashboard-doctor-character{width:36%}}
+
+/* Avatar preview uses the same portrait asset as every saved profile. */
+.avatar-selected-preview{display:flex;align-items:center;gap:12px;padding:10px;margin:8px 0 12px;border:1px solid var(--line);border-radius:12px;background:var(--canvas);min-width:0}
+.avatar-selected-preview strong{font-size:.9rem;color:var(--ink)}.avatar-selected-preview p{font-size:.78rem;color:var(--muted);margin-top:4px}
+.avatar-choice-grid button{position:relative;justify-content:flex-start;min-height:110px;min-width:0;padding:8px 4px;overflow-wrap:anywhere}
+.avatar-choice-grid button[aria-checked=true]{border-color:var(--accent)}.avatar-choice-grid .care-avatar-photo{max-width:100%}
+.avatar-choice-grid button>span:last-child{line-height:1.25}
+.care-avatar-photo img:not(.doctor-face){object-fit:contain;object-position:center bottom}
+@media(max-width:360px){.avatar-choice-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.avatar-choice-grid button{min-height:102px}}
