@@ -816,3 +816,64 @@ html[data-theme="dark"] .sidebar-brand{border-bottom-color:#e8f0f4}
 html[data-theme="dark"] .nav-item{color:#5d788d}
 html[data-theme="dark"] .nav-item:hover{background:#e9f5f7;color:#0b7186}
 html[data-theme="dark"] .sidebar-note{border-color:#dce9ef;background:linear-gradient(145deg,#fff,#eff7fa);color:#6a8394}
+
+
+/* Medimate client feedback: app-like layout, premium controls and clean surfaces */
+:root{--radius:20px;--shadow:0 14px 38px rgba(14,55,86,.075);--font-ui:'Manrope','DM Sans',sans-serif}
+html,body{height:100%;font-family:var(--font-ui);overscroll-behavior:none}
+body{overflow:hidden}
+.app-root{height:100dvh;min-height:0}
+.app-shell{height:100dvh;min-height:0;overflow:hidden}
+.main-column{height:100%;min-height:0;overflow:hidden}
+.content{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#c6d8e4 transparent}
+.sidebar{height:100dvh;overflow-y:auto}
+.auth-wrap{height:100dvh;min-height:0;overflow:hidden}
+.auth-panel{min-height:0;overflow:auto;overscroll-behavior:contain}
+.auth-card{max-height:calc(100dvh - 48px);overflow:auto}
+.btn,.btn-icon,.nav-item,.role-choice{transition:background .2s ease,border-color .2s ease,color .2s ease,box-shadow .2s ease,transform .2s ease}
+.btn{border-radius:14px;letter-spacing:.005em;box-shadow:none}
+.btn-primary{background:linear-gradient(115deg,#0a477d 0%,#087f91 100%);box-shadow:0 7px 18px rgba(8,91,129,.15)}
+.btn-primary:hover{box-shadow:0 10px 24px rgba(8,91,129,.22);transform:translateY(-1px)}
+.btn-secondary{background:linear-gradient(120deg,#e9f8f7,#eaf3fb);border:1px solid #d7eeef;color:#087887}
+.btn-outline{border:1px solid #dce8ef;background:rgba(255,255,255,.82);color:#17466b}
+.btn-outline:hover,.btn-icon:hover{background:#eef8fa;border-color:#a9dce0;color:#087887}
+.btn-icon{border:1px solid #e2edf2;border-radius:13px;background:#fff;color:#17466b;box-shadow:0 3px 10px rgba(17,57,83,.04)}
+.role-choice{border-radius:17px;background:linear-gradient(150deg,#fff,#f8fcfd);box-shadow:0 4px 14px rgba(17,57,83,.035)}
+.role-choice.active{background:linear-gradient(145deg,#e9f9f8,#edf5ff);border-color:#72cbd0;box-shadow:0 6px 18px rgba(17,158,166,.10)}
+.card{border-color:#e9f0f4;box-shadow:0 8px 24px rgba(19,64,93,.045)}
+.card:hover{box-shadow:0 12px 30px rgba(19,64,93,.07)}
+.topbar{box-shadow:0 4px 18px rgba(20,58,83,.025)}
+.profile-pill{border-color:#e7eef3;box-shadow:0 3px 12px rgba(15,55,82,.035)}
+.profile-avatar,.avatar,.patient-avatar-premium{box-shadow:inset 0 0 0 1px rgba(255,255,255,.55)}
+.sidebar-brand img{background:transparent;border-radius:0;padding:0;object-fit:contain;filter:drop-shadow(0 2px 8px rgba(0,0,0,.12))}
+.brand-logo{background:transparent;padding:0;border-radius:0;object-fit:contain;filter:drop-shadow(0 3px 12px rgba(0,0,0,.12))}
+.mobile-brand{background:transparent;object-fit:contain}
+.nav-item{border-radius:13px}
+.nav-item.active{background:linear-gradient(105deg,rgba(17,167,183,.95),rgba(22,193,190,.85));box-shadow:0 7px 18px rgba(0,0,0,.12)}
+.sidebar-signout{margin-top:10px;border:1px solid rgba(255,255,255,.12);color:#d6edf7}
+.sidebar-signout:hover{background:rgba(255,255,255,.1)}
+.chat-launcher{width:62px;height:62px;border-radius:22px;background:linear-gradient(145deg,#087e9b,#0a477d);box-shadow:0 14px 34px rgba(5,65,103,.28);border:3px solid rgba(255,255,255,.88)}
+.chat-launcher svg{width:28px;height:28px}
+.chat-window{border:1px solid #dceaf0;border-radius:22px;box-shadow:0 24px 70px rgba(9,47,73,.24);overflow:hidden}
+.chat-window-head{background:linear-gradient(115deg,#073b70,#078a9a)}
+.chat-inbox-contact{border-radius:14px;border:1px solid transparent}
+.chat-inbox-contact:hover,.chat-inbox-contact.active{background:#eef9fa;border-color:#d1edef}
+.chat-contact-avatar{border-radius:50%;background:linear-gradient(145deg,#d8f2f0,#dce9fa);color:#075d78;font-weight:800}
+.quick-help-launcher{width:48px;height:48px;border-radius:17px;background:linear-gradient(145deg,#fff,#edf7fb);border:1px solid #d9e9f0;box-shadow:0 8px 24px rgba(17,62,91,.14);color:#087c91}
+.quick-help-panel{border:1px solid #dceaf0;border-radius:20px;box-shadow:0 20px 58px rgba(9,47,73,.2)}
+.quick-help-panel header{background:linear-gradient(115deg,#edf9f9,#eef5fc)}
+@media(max-width:760px){
+ .app-shell{height:100dvh;min-height:0}
+ .main-column{height:100dvh;min-height:0}
+ .content{height:auto;min-height:0;overflow-y:auto;padding-bottom:calc(96px + env(safe-area-inset-bottom))}
+ .sidebar{height:auto}
+ .auth-wrap{height:100dvh;min-height:0}
+ .auth-panel{min-height:0}
+ .auth-card{max-height:calc(100dvh - 36px)}
+ .chat-window{width:min(360px,calc(100vw - 24px));max-height:min(70dvh,620px)}
+}
+html[data-theme="dark"] .btn-outline{background:#1a3041;color:#dcedfb;border-color:#40586c}
+html[data-theme="dark"] .btn-secondary{background:linear-gradient(120deg,#173f48,#203b50);border-color:#315a65;color:#c4f7f4}
+html[data-theme="dark"] .role-choice{background:linear-gradient(150deg,#1b2c3b,#192b3a)}
+html[data-theme="dark"] .role-choice.active{background:linear-gradient(145deg,#173f49,#1d3850)}
+html[data-theme="dark"] .sidebar-brand img,html[data-theme="dark"] .brand-logo{filter:drop-shadow(0 2px 8px rgba(0,0,0,.2))}
