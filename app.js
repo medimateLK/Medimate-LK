@@ -970,22 +970,33 @@ async function submitForm(form){
     closeModal();await finishSavedMutation(current?'Dose schedule updated.':'Dose schedule saved.');return;
   }
   if(kind==='save-prescription'){
-    let filePath=null,fileName=null;const file=fd.get('file');
-    if(state.demo){fileName=file?.name||null;state.prescriptions.unshift({id:`demo-rx-${Date.now()}`,patient_id:patientId,doctor_name:v.doctor_name,clinic_name:v.clinic_name,prescription_date:v.prescription_date,file_name:fileName,notes:v.notes});closeModal();renderShell();toast('Demo prescription saved.','success');return;}
+    if(state.role!=='guardian')throw new Error('Only Guardians can add or edit prescription records.');
+    const existing=form.dataset.id?state.prescriptions.find(row=>row.id===form.dataset.id):null;
+    let filePath=existing?.file_path||null,fileName=existing?.file_name||null;const file=fd.get('file');
+    if(state.demo){
+      fileName=file?.name||fileName;
+      const row={id:existing?.id||'demo-rx-'+Date.now(),patient_id:patientId,doctor_name:v.doctor_name,clinic_name:v.clinic_name,prescription_date:v.prescription_date,file_name:fileName,notes:v.notes};
+      state.prescriptions=existing?state.prescriptions.map(item=>item.id===existing.id?{...item,...row}:item):[row,...state.prescriptions];
+      closeModal();renderShell();toast(existing?'Demo prescription updated.':'Demo prescription saved.','success');return;
+    }
+    let uploadedNewPath=null;
     if(file&&file.size){
       fileName=file.name;let uploadFile=file;
       if(file.type.startsWith('image/')){if(file.size>15*1024*1024)throw new Error('Original prescription image must be 15 MB or smaller.');uploadFile=await compressImage(file);}
       if(uploadFile.size>5*1024*1024)throw new Error('Uploaded file must be 5 MB or smaller after image optimization. PDF files are not compressed.');
       const ext=uploadFile.type==='image/jpeg'?'jpg':file.name.split('.').pop().toLowerCase();
-      const path=`${patientId}/${crypto.randomUUID()}.${ext}`;
-      const {error}=await supabase.storage.from(MEDIMATE_CONFIG.STORAGE_BUCKET).upload(path,uploadFile,{contentType:uploadFile.type||file.type,upsert:false});
-      if(error)throw error;filePath=path;
+      uploadedNewPath=patientId+'/'+crypto.randomUUID()+'.'+ext;
+      const {error}=await supabase.storage.from(MEDIMATE_CONFIG.STORAGE_BUCKET).upload(uploadedNewPath,uploadFile,{contentType:uploadFile.type||file.type,upsert:false});
+      if(error)throw error;filePath=uploadedNewPath;
     }
-    const {data:savedPrescription,error}=await supabase.from('prescriptions').insert({patient_id:patientId,uploaded_by:state.user.id,doctor_name:v.doctor_name,clinic_name:v.clinic_name,prescription_date:v.prescription_date||todayISO(),file_path:filePath,file_name:fileName,notes:v.notes}).select().single();
-    if(error){if(filePath)await supabase.storage.from(MEDIMATE_CONFIG.STORAGE_BUCKET).remove([filePath]);throw error;}
-    if(!savedPrescription){if(filePath)await supabase.storage.from(MEDIMATE_CONFIG.STORAGE_BUCKET).remove([filePath]);throw new Error('Prescription record was not saved.');}
-    state.prescriptions=[savedPrescription,...state.prescriptions];
-    closeModal();await finishSavedMutation('Prescription record saved.');return;
+    const payload={patient_id:patientId,uploaded_by:state.user.id,doctor_name:v.doctor_name||null,clinic_name:v.clinic_name||null,prescription_date:v.prescription_date||todayISO(),file_path:filePath,file_name:fileName,notes:v.notes||null};
+    const query=existing?supabase.from('prescriptions').update(payload).eq('id',existing.id):supabase.from('prescriptions').insert(payload);
+    const {data:savedPrescription,error}=await query.select().single();
+    if(error){if(uploadedNewPath)await supabase.storage.from(MEDIMATE_CONFIG.STORAGE_BUCKET).remove([uploadedNewPath]);throw error;}
+    if(!savedPrescription){if(uploadedNewPath)await supabase.storage.from(MEDIMATE_CONFIG.STORAGE_BUCKET).remove([uploadedNewPath]);throw new Error('Prescription record was not saved.');}
+    if(existing?.file_path&&uploadedNewPath&&existing.file_path!==uploadedNewPath){const {error:cleanupError}=await supabase.storage.from(MEDIMATE_CONFIG.STORAGE_BUCKET).remove([existing.file_path]);if(cleanupError)console.warn('Old prescription file cleanup:',cleanupError.message);}
+    state.prescriptions=existing?state.prescriptions.map(row=>row.id===savedPrescription.id?savedPrescription:row):[savedPrescription,...state.prescriptions];
+    closeModal();await finishSavedMutation(existing?'Prescription record updated.':'Prescription record saved.');return;
   }
   if(kind==='send-message'){
     const recipient=contactOptions(patientId).find(person=>person.id===v.recipient_user_id);if(!recipient)throw new Error('This person is not a linked contact for the selected patient.');const messageText=String(v.message_text||'').trim();if(!messageText)throw new Error('Write a message before sending.');const payload={patient_id:patientId,sender_user_id:state.user?.id,recipient_user_id:v.recipient_user_id,message_text:messageText};
