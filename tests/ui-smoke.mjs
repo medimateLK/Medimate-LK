@@ -51,7 +51,7 @@ try{
  const exp=Math.floor(Date.now()/1000)+3600,enc=x=>Buffer.from(JSON.stringify(x)).toString('base64url'),token=enc({alg:'HS256',typ:'JWT'})+'.'+enc({sub:id,role:'authenticated',exp})+'.cWE';
  await context.addInitScript(({user,token,exp})=>{localStorage.setItem('sb-ydoshqpfdcquryungybs-auth-token',JSON.stringify({access_token:token,refresh_token:'synthetic-test-only',expires_at:exp,expires_in:3600,token_type:'bearer',user}));localStorage.setItem('medimate-theme','dark')},{user,token,exp});
  const pa='55555555-5555-4555-8555-555555555555',pb='66666666-6666-4666-8666-666666666666',dr='77777777-7777-4777-8777-777777777777';
- const tables={doctor_profiles:[{doctor_user_id:dr,registration_number:'QA-123',verification_status:'self_registered'}],profiles:[profile,{id:pa,role:'patient',full_name:'QA Patient One',account_status:'active',gender:'female',date_of_birth:'1950-01-01',avatar_variant:'patient_senior_female'},{id:pb,role:'patient',full_name:'QA Patient Two',account_status:'active'},{id:dr,role:'doctor',full_name:'QA Doctor',account_status:'active'}],guardian_patient_links:[{patient_id:p1,guardian_user_id:id},{patient_id:p2,guardian_user_id:id}],doctor_patient_links:[{patient_id:p1,doctor_user_id:dr,status:'active'}],patient_profiles:[{id:p1,full_name:'QA Patient One',created_by:id,linked_user_id:pa,date_of_birth:'1980-01-01',gender:'female'},{id:p2,full_name:'QA Patient Two',created_by:id,linked_user_id:pb,date_of_birth:'1990-01-01',gender:'male'}],medicines:[{id:'m1',patient_id:p1,name:'QA Medicine Alpha',strength:'Demo',dose_amount:1,dose_unit:'tablet',is_active:true},{id:'m2',patient_id:p2,name:'QA Medicine Beta',strength:'Demo',dose_amount:2,dose_unit:'tablet',is_active:true}],devices:[{id:did,patient_id:p1,device_name:'QA Dispenser',device_code:'QA-01',status:'offline'}],device_slots:[{id:'slot1',device_id:did,slot_number:1,medicine_id:'m1'}]};
+ const tables={doctor_profiles:[{doctor_user_id:dr,registration_number:'QA-123',verification_status:'self_registered'}],profiles:[profile,{id:pa,role:'patient',full_name:'QA Patient One',account_status:'active',gender:'female',date_of_birth:'1950-01-01',avatar_variant:'patient_senior_female'},{id:pb,role:'patient',full_name:'QA Patient Two',account_status:'active'},{id:dr,role:'doctor',full_name:'QA Doctor',account_status:'active'}],guardian_patient_links:[{patient_id:p1,guardian_user_id:id},{patient_id:p2,guardian_user_id:id}],doctor_patient_links:[{patient_id:p1,doctor_user_id:dr,status:'active'}],patient_profiles:[{id:p1,full_name:'QA Patient One',created_by:id,linked_user_id:pa,date_of_birth:'1973-01-01',gender:'female',avatar_variant:'patient_senior_female'},{id:p2,full_name:'QA Patient Two',created_by:id,linked_user_id:pb,date_of_birth:'1990-01-01',gender:'male'}],medicines:[{id:'m1',patient_id:p1,name:'QA Medicine Alpha',strength:'Demo',dose_amount:1,dose_unit:'tablet',is_active:true},{id:'m2',patient_id:p2,name:'QA Medicine Beta',strength:'Demo',dose_amount:2,dose_unit:'tablet',is_active:true}],devices:[{id:did,patient_id:p1,device_name:'QA Dispenser',device_code:'QA-01',status:'offline'}],device_slots:[{id:'slot1',device_id:did,slot_number:1,medicine_id:'m1'}]};
  await context.route('https://*.supabase.co/**',async route=>{
   const u=new URL(route.request().url());const key=u.pathname.split('/').pop();
   if(key==='create_patient_with_history'){
@@ -71,7 +71,7 @@ try{
  const hero=await page.locator('.dashboard-welcome').boundingBox(),patientCard=await page.locator('.dashboard-patient-card').boundingBox();
  assert.ok(hero.y+hero.height<=patientCard.y+1,'patient context must follow the welcome');
  const ageFor=year=>new Date().getFullYear()-year;
- assert.equal(await page.locator('.dashboard-patient-card .patient-age').textContent(),'Age '+ageFor(1980));
+ assert.equal(await page.locator('.dashboard-patient-card .patient-age').textContent(),'Age '+ageFor(1973));
  await page.getByLabel('Select active patient').selectOption(p2);
  await page.locator('.dashboard-patient-card .patient-age').filter({hasText:'Age '+ageFor(1990)}).waitFor();
  await page.getByLabel('Select active patient').selectOption(p1);
@@ -80,7 +80,7 @@ try{
  await page.getByRole('button',{name:'Open navigation'}).click();
  await page.getByRole('button',{name:'Medicines',exact:true}).click();
  await page.getByText('QA Medicine Alpha',{exact:true}).waitFor();
- assert.equal(await page.getByLabel('Select active patient').count(),1);assert.equal(await page.locator('.app-header .patient-age').textContent(),'Age '+ageFor(1980));
+ assert.equal(await page.getByLabel('Select active patient').count(),1);assert.equal(await page.locator('.app-header .patient-age').textContent(),'Age '+ageFor(1973));
  assert.equal(await page.getByText('QA Medicine Beta',{exact:true}).count(),0);
  const heading=page.locator('.section-heading').filter({hasText:'Medicines'}).last(),action=heading.getByRole('button',{name:'Add medicine'});
  assert.ok(await action.isVisible());const h=await heading.locator('h2').boundingBox(),a=await action.boundingBox();assert.ok(h.x+h.width<=a.x+1||h.y+h.height<=a.y+1,'medicine heading overlaps action');
@@ -164,25 +164,23 @@ try{
   await tab.screenshot({path:'ui-qa/dashboard-'+testRole+'-1440.png'});
   if(testRole==='patient'){
    const hero=tab.locator('.dashboard-character'),small=tab.locator('.dashboard-patient-card img'),account=tab.locator('.account-header-button img');
-   const samePortrait=async suffix=>{await hero.waitFor();const src=await hero.getAttribute('src');assert.ok(src.endsWith(suffix));assert.equal(await small.getAttribute('src'),src);assert.equal(await account.getAttribute('src'),src);await hero.evaluate(i=>i.decode());};
-   await samePortrait('patient_adult_female.webp');
-   await tab.getByRole('button',{name:'My account settings'}).click();
+   const samePortrait=async(suffix,variant)=>{await hero.waitFor();const src=await hero.getAttribute('src');assert.ok(src.endsWith(suffix),src);assert.equal(await small.getAttribute('src'),src);assert.equal(await account.getAttribute('src'),src);assert.equal(await hero.getAttribute('data-avatar-variant'),variant);await hero.evaluate(i=>i.decode());};
+   await samePortrait('patient_adult_female.webp','patient_adult_female');
+   await tab.setViewportSize({width:390,height:844});await fit(tab);await samePortrait('patient_adult_female.webp','patient_adult_female');await tab.screenshot({path:'ui-qa/patient-age-53-dashboard-390.png'});
+   await tab.setViewportSize({width:1440,height:900});await tab.getByRole('button',{name:'My account settings'}).click();
    const own=tab.locator('section.panel').filter({has:tab.getByRole('heading',{name:'My Profile',exact:true})});
    const shared=tab.locator('section.panel').filter({has:tab.getByRole('heading',{name:'Patient Profile',exact:true})});
-   assert.equal(await own.getByRole('radiogroup').count(),0,'linked patient must have a single avatar picker');
-   const choices=shared.getByRole('radiogroup');const portraits=await choices.locator('[role=radio] img').evaluateAll(imgs=>imgs.map(i=>i.getAttribute('src')));assert.equal(new Set(portraits.slice(1,-1)).size,8);
-   await choices.locator('img').evaluateAll(imgs=>Promise.all(imgs.map(i=>i.decode())));
-   await shared.getByRole('radio',{name:/Senior · Female/}).click();
-   assert.ok((await shared.locator('.avatar-selected-preview img').getAttribute('src')).endsWith('patient_senior_female.webp'));
-   await shared.getByRole('button',{name:'Save Patient Profile'}).click();await tab.getByText('Profile saved successfully.',{exact:true}).waitFor();
-   await tab.reload();await tab.getByRole('heading',{name:'Patient Profile',exact:true}).waitFor();assert.equal(await shared.getByRole('radio',{name:/Senior · Female/}).getAttribute('aria-checked'),'true');
-   await tab.getByRole('button',{name:'Back to previous page'}).click();await samePortrait('patient_senior_female.webp');
-   await tab.getByRole('button',{name:'My account settings'}).click();
-   await shared.getByRole('radio',{name:/Automatic/}).click();await shared.getByRole('button',{name:'Save Patient Profile'}).click();await tab.getByText('Profile saved successfully.',{exact:true}).waitFor();
-   await shared.getByRole('button',{name:'Edit personal and medical details'}).click();
-   const edit=tab.getByRole('dialog',{name:'Edit patient details'});await edit.locator('[name=date_of_birth]').fill('2010-01-01');await edit.getByRole('button',{name:'Save changes'}).click();await tab.getByText('Patient details saved.',{exact:true}).waitFor();
-   await tab.getByRole('button',{name:'Back to previous page'}).click();await samePortrait('patient_young_female.webp');
-   console.log('PASS linked patient dashboard, profile avatar persistence and automatic age changes');
+   assert.equal(await own.getByRole('radiogroup').count(),0);assert.equal(await shared.getByRole('radiogroup').count(),0);
+   assert.ok((await shared.locator('.avatar-selected-preview img').getAttribute('src')).endsWith('patient_adult_female.webp'));
+   const year=new Date().getFullYear();
+   for(const [age,gender,suffix,variant] of [[60,'female','patient_senior_female.webp','patient_senior_female'],[10,'male','age-patient-male-00.webp','patient_child_male'],[10,'female','patient_child_female.webp','patient_child_female'],[18,'male','age-patient-male-20.webp','patient_young_male'],[18,'female','patient_young_female.webp','patient_young_female'],[53,'male','age-patient-male-50.webp','patient_adult_male'],[65,'male','age-patient-male-70.webp','patient_senior_male'],[53,'female','patient_adult_female.webp','patient_adult_female']]){
+    await shared.getByRole('button',{name:'Edit personal and medical details'}).click();
+    const edit=tab.getByRole('dialog',{name:'Edit patient details'});await edit.locator('[name=date_of_birth]').fill((year-age)+'-01-01');await edit.locator('[name=gender]').selectOption(gender);await edit.getByRole('button',{name:'Save changes'}).click();await tab.getByText('Patient details saved.',{exact:true}).waitFor();
+    assert.ok((await shared.locator('.avatar-selected-preview img').getAttribute('src')).endsWith(suffix));
+    await tab.getByRole('button',{name:'Back to previous page'}).click();await samePortrait(suffix,variant);await tab.getByRole('button',{name:'My account settings'}).click();
+   }
+   await tab.getByRole('button',{name:'Back to previous page'}).click();await tab.reload();await samePortrait('patient_adult_female.webp','patient_adult_female');
+   console.log('PASS eight age-and-gender categories, legacy senior override ignored, identical large and small dashboard images, reload');
   }
   await tab.getByRole('button',{name:'Open messages',exact:true}).click();
   await tab.getByRole('button',{name:/Demo Guardian/}).waitFor();
