@@ -56,7 +56,7 @@ const navMap = {
     ['history','◷','Medicine History'],['notifications','♢','Notifications'],['info','ⓘ','Info & Guide'],['settings','⚙','Settings']
   ],
   patient: [
-    ['dashboard','⌂','My Dashboard'],['schedule','▦','My Schedule'],['history','◷','Medicine History'],
+    ['dashboard','⌂','My Dashboard'],['schedule','▦','My Schedule'],['prescriptions','▤','Prescriptions'],['history','◷','Medicine History'],
     ['notifications','♢','Notifications'],['info','ⓘ','Info & Guide'],['settings','⚙','Profile']
   ],
   doctor: [
@@ -205,7 +205,7 @@ function renderAuth(error='',notice='') {
         ${error?`<div class="alert alert-danger">${esc(error)}</div>`:''}
         <form id="auth-form">
           ${state.mode==='signup'?`<div class="field"><label>Full name</label><input name="full_name" autocomplete="name" placeholder="Enter your full name" required></div>`:''}
-          <div class="field"><label>Email address</label><input name="email" type="email" autocomplete="email" placeholder="you@example.com" required></div>
+          <div class="field"><label>Email address</label><input name="email" type="email" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Enter your email address" required></div>
           ${state.mode==='recovery'?'':`<div class="field"><label>Password</label><input name="password" type="password" autocomplete="${state.mode==='signup'?'new-password':'current-password'}" placeholder="Enter your password" minlength="8" required></div>`}
           ${state.mode==='signup'?`<div class="field"><small>By creating an account, you agree to use Medimate for medication organisation and communication. It is not an emergency or diagnostic service.</small></div>`:state.mode==='signin'?`<div style="display:flex;justify-content:flex-end;margin:-3px 0 12px"><button class="text-link" type="button" data-action="forgot-password">Forgot password?</button></div>`:`<div class="field"><small>The reset link expires for security. Check your spam folder too.</small></div>`}
           <div class="auth-actions"><button class="btn btn-primary" type="submit">${state.mode==='signup'?'Create account':state.mode==='recovery'?'Send reset link':'Sign in'} <span>→</span></button></div>
@@ -575,7 +575,7 @@ function renderPatients(){
 }
 
 function renderMedicines(){
-  const action=['guardian','doctor'].includes(state.role)?`<button class="btn btn-primary btn-small" data-action="open-modal" data-modal="medicine">＋ Add medicine</button>`:'';
+  const action=state.role==='guardian'?`<button class="btn btn-primary btn-small" data-action="open-modal" data-modal="medicine">＋ Add medicine</button>`:'';
   const chosen=state.selectedPatient||state.patients[0]?.id;
   const items=state.medicines.filter(m=>m.patient_id===chosen);
   return `${head('Medicine management','Keep each medicine, strength and prescribed dose organised.',action)}${state.patients.length>1?`<div class="field" style="max-width:280px"><label>Select patient</label><select id="medicine-patient" data-action="patient-filter">${patientOptions(chosen)}</select></div>`:''}
@@ -945,6 +945,7 @@ async function submitForm(form){
     closeModal();await finishSavedMutation('Patient details saved.');return;
   }
   if(kind==='save-medicine'){
+    if(state.role!=='guardian')throw new Error('Only the Guardian can add or edit medicine records.');
     const current=form.dataset.id?state.medicines.find(m=>m.id===form.dataset.id):null;
     const image=fd.get('image');
     let imagePath=current?.image_path||null;
@@ -1043,6 +1044,7 @@ async function submitForm(form){
     closeModal();await finishSavedMutation(current?'Dose schedule updated.':'Dose schedule saved.');return;
   }
   if(kind==='save-prescription'){
+    if(state.role!=='guardian')throw new Error('Only the Guardian can add or edit prescription records.');
     if(state.role!=='guardian')throw new Error('Only Guardians can add or edit prescription records.');
     const existing=form.dataset.id?state.prescriptions.find(row=>row.id===form.dataset.id):null;
     let filePath=existing?.file_path||null,fileName=existing?.file_name||null;const file=fd.get('file');
