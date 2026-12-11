@@ -1110,6 +1110,25 @@ async function refreshDoctorVerificationStatus(){
 }
 
 // Global actions
+app.addEventListener('pointerdown',e=>{
+ const launcher=e.target.closest('.chat-launcher');if(!launcher||e.button!==0)return;
+ const root=launcher.closest('.chat-widget-root');if(!root)return;
+ state.dragState={pointerId:e.pointerId,startX:e.clientX,startY:e.clientY,originX:root.getBoundingClientRect().left,originY:root.getBoundingClientRect().top,moved:false};
+});
+document.addEventListener('pointermove',e=>{
+ const drag=state.dragState;if(!drag||e.pointerId!==drag.pointerId)return;
+ const dx=e.clientX-drag.startX,dy=e.clientY-drag.startY;
+ if(Math.abs(dx)+Math.abs(dy)>7){drag.moved=true;state.dragMoved=true;}
+ if(!drag.moved)return;
+ const x=Math.max(8,Math.min(innerWidth-72,drag.originX+dx)),y=Math.max(8,Math.min(innerHeight-72,drag.originY+dy));
+ const root=$('.chat-widget-root');if(root){root.style.left=x+'px';root.style.top=y+'px';root.style.right='auto';root.style.bottom='auto';}
+});
+document.addEventListener('pointerup',e=>{
+ const drag=state.dragState;if(!drag||e.pointerId!==drag.pointerId)return;
+ if(drag.moved){const root=$('.chat-widget-root');if(root){const rect=root.getBoundingClientRect();state.messengerPosition={x:rect.left,y:rect.top};try{localStorage.setItem('medimate-chat-position',JSON.stringify(state.messengerPosition));}catch{}}}
+ state.dragState=null;
+});
+
 app.addEventListener('click',async e=>{
   const btn=e.target.closest('[data-action]');if(!btn)return;const action=btn.dataset.action;
   try{
@@ -1117,7 +1136,12 @@ app.addEventListener('click',async e=>{
     if(action==='stay-in-app'){$('#exit-confirm-modal')?.remove();return;}
     if(action==='leave-app'){$('#exit-confirm-modal')?.remove();state.allowExit=true;history.go(-2);return;}
     if(action==='toggle-nav'){state.menuOpen=!state.menuOpen;renderShell();return;}
-    if(action==='toggle-chat'){state.chatOpen=!state.chatOpen;renderShell();return;}
+    if(action==='toggle-chat'){if(state.dragMoved){state.dragMoved=false;return;}state.chatOpen=!state.chatOpen;state.quickHelpOpen=false;renderShell();return;}
+    if(action==='toggle-quick-help'){state.quickHelpOpen=!state.quickHelpOpen;state.chatOpen=false;renderShell();return;}
+    if(action==='toggle-profile-menu'){state.profileMenuOpen=!state.profileMenuOpen;renderShell();return;}
+    if(action==='select-chat-contact'){state.chatContactId=btn.dataset.id;state.chatNewConversation=false;renderShell();return;}
+    if(action==='new-chat'){state.chatNewConversation=true;state.chatContactId='';renderShell();return;}
+    if(action==='open-new-chat'){const selected=$('#chat-new-contact')?.value;if(!selected)throw new Error('Choose a linked contact first.');state.chatContactId=selected;state.chatNewConversation=false;renderShell();return;}
     if(action==='close-chat'||action==='minimize-chat'){state.chatOpen=false;renderShell();return;}
     if(action==='chat-quick'){const input=$('#chat-message-input');if(input){input.value=btn.dataset.message||'';input.focus();}return;}
     if(action==='refresh-devices'){await refreshDeviceStatus();return;}
@@ -1128,7 +1152,7 @@ app.addEventListener('click',async e=>{
     if(action==='toggle-auth'){state.mode=state.mode==='signup'?'signin':'signup';renderAuth();}
     if(action==='demo'){setDemo(state.role);}
     if(action==='google-signin'){await handleGoogle();}
-    if(action==='navigate'){state.menuOpen=false;navigateToPage(btn.dataset.page);return;}
+    if(action==='navigate'){state.menuOpen=false;state.profileMenuOpen=false;state.quickHelpOpen=false;navigateToPage(btn.dataset.page);return;}
     if(action==='check-doctor-status'){await refreshDoctorVerificationStatus();return;}
     if(action==='retry-data-load'){await loadUserData();renderShell();if(!state.dataLoadErrors.length)toast('Saved information refreshed.','success');else toast('Some sections are still unavailable. Please try again later.','error');return;}
     if(action==='edit-schedule'){if(state.role!=='guardian')throw new Error('Only guardians can edit schedules.');renderModal('schedule',btn.dataset.id);return;}
