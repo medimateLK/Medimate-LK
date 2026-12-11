@@ -730,7 +730,24 @@ function renderQuickHelpWidget(){
   ['How do I contact my care team?','Use the floating message icon, choose a previous conversation or start a new one, then select the linked person.'],
   ['Is Medimate an emergency service?','No. Medimate is for medication organisation and care communication. It does not replace a clinician or emergency service.']
  ];
- const items=[...(bank[page]||bank.dashboard),...general.slice(0,1)];
+ const roleBank={
+  guardian:{
+   patients:[['How do I add a patient?','Choose Add patient, enter the patient details and save. Open that patient card to copy their one-time Patient link code.'],['How do I connect a Doctor?','Open the patient card, choose Connect doctor and enter the Doctor invite code. The Doctor is linked to this patient only.'],['How do I edit patient details?','Open the patient card and choose Edit details. Save the updated information to refresh the patient profile.']],
+   medicines:[['How do I add another medicine?','Choose Add medicine, select the patient and enter the medicine name, strength, dosage form, dose unit and instructions. Save one medicine record at a time.'],['Can one dose contain multiple medicines?','Yes. Add each medicine separately, then open Medicine Schedule and select all medicines that belong to the same dose and physical slot.']],
+   prescriptions:[['Can I add or edit a prescription?','Yes. Guardians can add, edit, replace an attachment or delete a prescription record. Select the correct patient before saving.'],['Can the Doctor edit my prescription record?','No. Doctor and Patient accounts can view prescription records only. The Guardian manages the stored records.']]
+  },
+  patient:{
+   dashboard:[['Where can I see today’s medicines?','Open My Schedule to view dose times and all medicines grouped into each dose.'],['Can I edit my medicine or prescription?','No. Your Guardian manages medicine plans and prescription records. You can view the information and contact your care team.']],
+   prescriptions:[['How do I view my prescription?','Open Prescriptions and select the record to view its details or attached file. Only your Guardian can add or change records.']],
+   schedule:[['What does a slot mean?','A slot represents one complete dose at a particular time. It may contain more than one medicine.'],['Can I change the schedule?','No. Contact your Guardian if a time or medicine looks incorrect.']]
+  },
+  doctor:{
+   dashboard:[['How do I connect to a patient?','Complete your professional profile and copy your Doctor invite code. The patient’s Guardian enters that code on the relevant patient card.'],['Why can’t I see a patient yet?','A patient appears only after their Guardian links your Doctor account to that specific patient.']],
+   patients:[['How do I access a patient record?','Open Connected Patients and select the patient whose Guardian has linked you. Review the patient details, medicine records and schedule.'],['Can I edit prescription records?','No. Doctor accounts have read-only access to prescription records. Ask the Guardian to add or update the record.']],
+   prescriptions:[['Can I add or edit a prescription record?','No. Doctor accounts can view prescription records only. The Guardian manages stored prescription files and record details.']]
+  }
+ };
+ const items=[...(roleBank[role]?.[page]||bank[page]||bank.dashboard),...general.slice(0,1)];
  const panel=state.quickHelpOpen?'<section class="quick-help-panel" role="dialog" aria-label="Medimate Quick Help"><header><div class="quick-help-mark">?</div><div><strong>Quick Help</strong><small>'+esc(roleMeta[role]?.label||role)+' · '+esc(pageTitle())+'</small></div><button type="button" class="quick-help-close" data-action="toggle-quick-help" aria-label="Close Quick Help">×</button></header><p class="quick-help-intro">What would you like help with?</p><div class="quick-help-questions">'+items.map((item,index)=>'<details '+(index===0?'open':'')+'><summary>'+esc(item[0])+'</summary><p>'+esc(item[1])+'</p></details>').join('')+'</div><button type="button" class="btn btn-outline quick-help-guide" data-action="navigate" data-page="info">Open full Info &amp; Guide <span>→</span></button></section>':'';
  return '<div class="quick-help-root">'+panel+'<button class="quick-help-launcher" type="button" data-action="toggle-quick-help" aria-label="Open Quick Help" title="Quick Help"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M9.7 9a2.4 2.4 0 1 1 4.2 1.6c-1.2 1.1-1.9 1.4-1.9 3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M12 17.3h.01" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/></svg></button></div>';
 }
