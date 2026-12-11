@@ -3,7 +3,7 @@ import {supabase,DEVICE_FUNCTION} from './supabase';
 // Do not bypass existing RLS or device verification; no client-side simulated confirmations.
 const result=({data,error})=>{if(error)throw error;return data};
 export async function createPatient(payload){return result(await supabase.rpc('create_patient_with_guardian',payload))}
-export async function linkPatient(code){return result(await supabase.rpc('link_patient_with_code',{p_link_code:code}))}
+export async function linkPatient(code){return result(await supabase.rpc('link_patient_with_code',{p_code:String(code||'').trim().toUpperCase()}))}
 export async function linkDoctor(payload){return result(await supabase.rpc('link_doctor_by_code',payload))}
 export async function registerDoctor(payload){return result(await supabase.rpc('register_doctor_profile',payload))}
 export async function registerDispenser(payload){return result(await supabase.rpc('register_medimate_device',payload))}
