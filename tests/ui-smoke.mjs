@@ -65,9 +65,22 @@ try{
  const page=await context.newPage();await page.goto(base);
  await page.getByLabel('Select active patient').waitFor({timeout:20000});
  await page.getByLabel('Select active patient').selectOption(p1);
+ // Dashboard must show the welcome first, with one patient selector and current age below it.
+ assert.equal(await page.getByLabel('Select active patient').count(),1);
+ assert.equal(await page.locator('.app-header').getByLabel('Select active patient').count(),0);
+ const hero=await page.locator('.dashboard-welcome').boundingBox(),patientCard=await page.locator('.dashboard-patient-card').boundingBox();
+ assert.ok(hero.y+hero.height<=patientCard.y+1,'patient context must follow the welcome');
+ const ageFor=year=>new Date().getFullYear()-year;
+ assert.equal(await page.locator('.dashboard-patient-card .patient-age').textContent(),'Age '+ageFor(1980));
+ await page.getByLabel('Select active patient').selectOption(p2);
+ await page.locator('.dashboard-patient-card .patient-age').filter({hasText:'Age '+ageFor(1990)}).waitFor();
+ await page.getByLabel('Select active patient').selectOption(p1);
+ for(const width of [320,390,768,1440]){await page.setViewportSize({width,height:844});await fit(page);const h=await page.locator('.dashboard-welcome').boundingBox(),p=await page.locator('.dashboard-patient-card').boundingBox();assert.ok(h.y+h.height<=p.y+1);}
+ await page.setViewportSize({width:390,height:844});await page.screenshot({path:'ui-qa/dashboard-guardian-dark-390.png'});
  await page.getByRole('button',{name:'Open navigation'}).click();
  await page.getByRole('button',{name:'Medicines',exact:true}).click();
  await page.getByText('QA Medicine Alpha',{exact:true}).waitFor();
+ assert.equal(await page.getByLabel('Select active patient').count(),1);assert.equal(await page.locator('.app-header .patient-age').textContent(),'Age '+ageFor(1980));
  assert.equal(await page.getByText('QA Medicine Beta',{exact:true}).count(),0);
  const heading=page.locator('.section-heading').filter({hasText:'Medicines'}).last(),action=heading.getByRole('button',{name:'Add medicine'});
  assert.ok(await action.isVisible());const h=await heading.locator('h2').boundingBox(),a=await action.boundingBox();assert.ok(h.x+h.width<=a.x+1||h.y+h.height<=a.y+1,'medicine heading overlaps action');

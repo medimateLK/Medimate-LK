@@ -251,3 +251,24 @@ select option{color:var(--ink);background:var(--surface)}
 @keyframes brand-pieces-out{to{opacity:0}}
 @media(max-width:640px){.app-patient-select{order:9;width:100%;padding:5px 6px 7px;border-top:1px solid var(--line);border-radius:0}.app-patient-select label{flex-direction:column;align-items:flex-start;gap:2px}.app-patient-select label select{width:100%}.app-patient-select>span{width:36px!important;height:36px!important}.auth-role-illustration{height:78px}.auth-roles button{min-height:136px}}
 @media(prefers-reduced-motion:reduce){.animated-brand .brand-complete{opacity:1;animation:none!important}.brand-pieces{display:none}}
+
+/* Dashboard hierarchy and a single patient context per page. */
+.dashboard-top{display:flex;flex-direction:column;gap:12px;min-width:0}
+.dashboard-welcome-copy{max-width:65%;overflow-wrap:anywhere}
+.dashboard-patient-card{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;min-width:0}
+.patient-switcher-main{display:flex;align-items:center;gap:10px;min-width:0;flex:1}
+.patient-switcher-copy{display:flex;flex-direction:column;gap:3px;min-width:0;flex:1}
+.patient-switcher-copy small,.patient-switcher-copy .patient-select-label{color:var(--muted);font-size:.72rem;font-weight:600}
+.patient-switcher-copy strong{overflow-wrap:anywhere;font-size:.95rem}
+.patient-select-control{position:relative;display:block;width:100%;min-width:0}
+.patient-select-control select{appearance:none;-webkit-appearance:none;display:block;width:100%;min-width:0;max-width:100%;min-height:44px;padding:7px 28px 7px 0;border:0;background:transparent;color:var(--ink);font-size:.95rem;font-weight:700;text-overflow:ellipsis;cursor:pointer}
+.patient-select-control .patient-select-chevron{position:absolute;right:4px;top:50%;transform:translateY(-50%);pointer-events:none;color:var(--muted)}
+.patient-select-control select:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:4px}
+.patient-select-control option{background:var(--surface);color:var(--ink)}
+.dashboard-manage-patients{flex-shrink:0;min-height:44px}
+.app-patient-select.patient-switcher{width:250px;max-width:100%;flex-shrink:1}
+.app-patient-select .patient-select-control select{min-height:40px;padding:4px 23px 4px 0}
+.app-patient-select .patient-age{font-size:.7rem;padding:4px 6px}
+@media(max-width:900px){.app-header{flex-wrap:wrap}.app-header-actions{display:contents}.app-patient-select.patient-switcher{order:9;width:100%;flex-basis:100%;border-top:1px solid var(--line);border-radius:0;padding:5px 6px}.app-patient-select .patient-switcher-main{width:100%}}
+@media(max-width:640px){.dashboard-patient-card{padding:12px!important;gap:8px}.dashboard-patient-card .patient-switcher-main{flex-basis:100%}.dashboard-manage-patients{margin-left:54px}.dashboard-welcome-copy{max-width:66%}.dashboard-character{width:35%}.dashboard-welcome h2{overflow-wrap:anywhere}.dashboard-stats>.panel{min-width:0;overflow-wrap:anywhere}}
+@media(max-width:360px){.dashboard-welcome-copy{max-width:69%}.dashboard-character{width:31%}.dashboard-welcome .primary-btn{white-space:normal}.dashboard-patient-card .patient-age{font-size:.72rem}.dashboard-manage-patients{margin-left:0}}
