@@ -911,61 +911,58 @@ async function submitForm(form){
     closeModal();await finishSavedMutation('Device registered with 21 empty slots.');return;
   }
   if(kind==='save-schedule'){
-    if(state.role!=='guardian')throw new Error('Only the guardian can create or edit medicine schedules.');
+    if(state.role!=='guardian')throw new Error('Only the Guardian can create or edit medicine schedules.');
     const current=form.dataset.id?state.schedules.find(s=>s.id===form.dataset.id):null;
     const day=Number(v.day_of_week);
     if(!Number.isInteger(day)||day<0||day>6)throw new Error('Choose a weekday.');
+    const selectedIds=[...new Set(fd.getAll('medicine_ids').map(String).filter(Boolean))];
+    if(!selectedIds.length)throw new Error('Select at least one medicine for this dose.');
+    if(selectedIds.length>10)throw new Error('A single dose can contain up to 10 medicine types.');
+    const medicineItems=selectedIds.map((medicineId,index)=>{
+      const medicine=state.medicines.find(m=>m.id===medicineId&&m.patient_id===v.patient_id&&m.is_active!==false);
+      const amount=Number(v['item_dose_'+medicineId]||medicine?.dose_amount||1);
+      const unit=String(v['item_unit_'+medicineId]||medicine?.dose_unit||'tablet');
+      if(!medicine||!Number.isFinite(amount)||amount<=0||!unit)throw new Error('Check the medicine and dose details for every selected medicine.');
+      return {medicine_id:medicineId,dose_amount:amount,dose_unit:unit};
+    });
+    const primary=medicineItems[0];
     const deviceId=v.device_id||null,slot=deviceId&&v.slot_number?Number(v.slot_number):null;
     if(deviceId&&!slot)throw new Error('Choose a physical slot for this device.');
     if(slot&&(!Number.isInteger(slot)||slot<1||slot>21))throw new Error('Slot number must be between 1 and 21.');
-    const medicine=state.medicines.find(m=>m.id===v.medicine_id&&m.patient_id===v.patient_id);
-    if(!medicine)throw new Error('Choose a medicine belonging to the selected patient.');
     const device=deviceId?state.devices.find(d=>d.id===deviceId&&d.patient_id===v.patient_id):null;
     if(deviceId&&!device)throw new Error('Choose a dispenser assigned to the selected patient.');
     const startDate=v.start_date||todayISO(),endDate=v.end_date||null;
     if(endDate&&endDate<startDate)throw new Error('End date must be on or after the start date.');
-    const targetSlot=deviceId&&slot?state.slots.find(s=>s.device_id===deviceId&&s.slot_number===slot):null;
+    const targetSlot=deviceId&&slot?state.slots.find(x=>x.device_id===deviceId&&Number(x.slot_number)===slot):null;
     if(deviceId&&slot&&!targetSlot)throw new Error('That dispenser slot was not found. Refresh device status and reopen this form.');
     if(targetSlot?.schedule_id&&targetSlot.schedule_id!==current?.id)throw new Error('That slot is already assigned. Choose a free slot.');
-    const payload={medicine_id:v.medicine_id,device_id:deviceId,slot_number:slot,days_of_week:[day],scheduled_time:v.scheduled_time,dose_amount:Number(v.dose_amount),dose_unit:v.dose_unit,reminder_minutes:[Number(v.guardian_reminder||15),Number(v.patient_reminder||5)],start_date:startDate,end_date:endDate,is_active:current?.is_active??true};
+    const payload={medicine_id:primary.medicine_id,device_id:deviceId,slot_number:slot,days_of_week:[day],scheduled_time:v.scheduled_time,dose_amount:primary.dose_amount,dose_unit:primary.dose_unit,reminder_minutes:[Number(v.guardian_reminder||15),Number(v.patient_reminder||5)],start_date:startDate,end_date:endDate,is_active:current?.is_active??true};
     if(!current)payload.patient_id=v.patient_id;
     if(state.demo){
-      const scheduleId=current?.id||`demo-sch-${Date.now()}`;
-      state.schedules=current?state.schedules.map(s=>s.id===current.id?{...s,...payload}:s):[...state.schedules,{id:scheduleId,...payload}];
-      const previousSlot=state.slots.find(s=>s.device_id===current?.device_id&&s.slot_number===current?.slot_number);
-      if(previousSlot&&(current.device_id!==deviceId||Number(current.slot_number)!==Number(slot))){previousSlot.schedule_id=null;previousSlot.medicine_id=null;}
-      if(deviceId&&slot){const target=state.slots.find(s=>s.device_id===deviceId&&s.slot_number===slot);if(target){target.schedule_id=scheduleId;target.medicine_id=v.medicine_id;}}
-      closeModal();renderShell();toast('Demo schedule saved.','success');return;
+      const scheduleId=current?.id||'demo-sch-'+Date.now();
+      const saved={id:scheduleId,...payload};
+      state.schedules=current?state.schedules.map(row=>row.id===current.id?saved:row):[saved,...state.schedules];
+      state.scheduleItems=state.scheduleItems.filter(item=>item.schedule_id!==scheduleId).concat(medicineItems.map((item,index)=>({id:'demo-schedule-item-'+scheduleId+'-'+index,schedule_id:scheduleId,...item,position:index+1})));
+      const previous=state.slots.find(x=>x.device_id===current?.device_id&&Number(x.slot_number)===Number(current?.slot_number));
+      if(previous&&(current.device_id!==deviceId||Number(current.slot_number)!==Number(slot))){previous.schedule_id=null;previous.medicine_id=null;}
+      if(deviceId&&slot){const target=state.slots.find(x=>x.device_id===deviceId&&Number(x.slot_number)===slot);if(target){target.schedule_id=scheduleId;target.medicine_id=primary.medicine_id;}}
+      closeModal();renderShell();toast('Demo dose schedule saved.','success');return;
     }
-    const {data:savedSchedule,error}=await supabase.rpc('save_medication_schedule',{
-      p_schedule_id:current?.id||null,
-      p_patient_id:v.patient_id,
-      p_medicine_id:v.medicine_id,
-      p_device_id:deviceId,
-      p_slot_number:slot,
-      p_days_of_week:[day],
-      p_scheduled_time:v.scheduled_time,
-      p_dose_amount:Number(v.dose_amount),
-      p_dose_unit:v.dose_unit,
+    const {data:savedSchedule,error}=await supabase.rpc('save_medication_schedule_bundle',{
+      p_schedule_id:current?.id||null,p_patient_id:v.patient_id,p_medicine_id:primary.medicine_id,
+      p_device_id:deviceId,p_slot_number:slot,p_days_of_week:[day],p_scheduled_time:v.scheduled_time,
+      p_dose_amount:primary.dose_amount,p_dose_unit:primary.dose_unit,
       p_reminder_minutes:[Number(v.guardian_reminder||15),Number(v.patient_reminder||5)],
-      p_start_date:startDate,
-      p_end_date:endDate,
-      p_is_active:current?.is_active??true
+      p_start_date:startDate,p_end_date:endDate,p_is_active:current?.is_active??true,p_items:medicineItems
     });
     if(error)throw error;
     const savedRow=Array.isArray(savedSchedule)?savedSchedule[0]:savedSchedule;
-    if(!savedRow?.id)throw new Error('The schedule and dispenser slot were not saved. No database record was returned.');
-    state.schedules=current?state.schedules.map(s=>s.id===savedRow.id?savedRow:s):[savedRow,...state.schedules];
-    if(current?.device_id&&current?.slot_number&&(current.device_id!==deviceId||Number(current.slot_number)!==Number(slot))){
-      const oldSlot=state.slots.find(s=>s.device_id===current.device_id&&Number(s.slot_number)===Number(current.slot_number));
-      if(oldSlot){oldSlot.schedule_id=null;oldSlot.medicine_id=null;}
-    }
-    if(deviceId&&slot){
-      let target=state.slots.find(s=>s.device_id===deviceId&&Number(s.slot_number)===Number(slot));
-      if(!target){target={id:`local-slot-${deviceId}-${slot}`,device_id:deviceId,slot_number:slot,slot_label:`Slot ${String(slot).padStart(2,'0')}`};state.slots.push(target);}
-      target.schedule_id=savedRow.id;target.medicine_id=v.medicine_id;
-    }
-    closeModal();await finishSavedMutation(current?'Schedule updated.':'Medication schedule saved.');return;
+    if(!savedRow?.id)throw new Error('The schedule and medicine bundle were not saved.');
+    state.schedules=current?state.schedules.map(row=>row.id===savedRow.id?savedRow:row):[savedRow,...state.schedules];
+    state.scheduleItems=state.scheduleItems.filter(item=>item.schedule_id!==savedRow.id).concat(savedRow.items||[]);
+    if(current?.device_id&&current?.slot_number&&(current.device_id!==deviceId||Number(current.slot_number)!==Number(slot))){const oldSlot=state.slots.find(x=>x.device_id===current.device_id&&Number(x.slot_number)===Number(current.slot_number));if(oldSlot){oldSlot.schedule_id=null;oldSlot.medicine_id=null;}}
+    if(deviceId&&slot){let target=state.slots.find(x=>x.device_id===deviceId&&Number(x.slot_number)===Number(slot));if(!target){target={id:'local-slot-'+deviceId+'-'+slot,device_id:deviceId,slot_number:slot,slot_label:'Slot '+String(slot).padStart(2,'0')};state.slots.push(target);}target.schedule_id=savedRow.id;target.medicine_id=primary.medicine_id;}
+    closeModal();await finishSavedMutation(current?'Dose schedule updated.':'Dose schedule saved.');return;
   }
   if(kind==='save-prescription'){
     let filePath=null,fileName=null;const file=fd.get('file');
