@@ -35,6 +35,24 @@ jobs:
             exit 1
           fi
           test -n "$(find dist/assets -maxdepth 1 -name 'index-*.js' -print -quit)"
+      - name: Responsive Chromium UI smoke tests
+        run: |
+          npm install --no-save --package-lock=false --no-audit --no-fund playwright@1.55.0
+          npx playwright install --with-deps chromium
+          npm run preview -- --host 127.0.0.1 --port 4173 > /tmp/medimate-preview.log 2>&1 &
+          for attempt in $(seq 1 20); do
+            if curl -fsS http://127.0.0.1:4173/Medimate-LK/ >/dev/null; then break; fi
+            sleep 1
+          done
+          node tests/ui-smoke.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ui-qa-screenshots
+          path: ui-qa
+          if-no-files-found: ignore
+      - name: Stamp tested release
+        run: printf '%s' "$GITHUB_SHA" > dist/release.txt
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
@@ -55,7 +73,7 @@ jobs:
           url="https://medimatelk.github.io/Medimate-LK/index.html?verify=${GITHUB_SHA}"
           for attempt in $(seq 1 12); do
             if curl -fsSL --max-time 20 -H 'Cache-Control: no-cache' "$url" -o /tmp/medimate-live.html; then
-              if grep -q 'id="root"' /tmp/medimate-live.html && grep -Eq '/Medimate-LK/assets/index-[^"]+\.js' /tmp/medimate-live.html && ! grep -Eq '(app\.js|styles\.css|id="app")' /tmp/medimate-live.html; then
+              if [ "$(curl -fsSL --max-time 20 -H 'Cache-Control: no-cache' "https://medimatelk.github.io/Medimate-LK/release.txt?verify=${GITHUB_SHA}" || true)" = "$GITHUB_SHA" ] && grep -q 'id="root"' /tmp/medimate-live.html && grep -Eq '/Medimate-LK/assets/index-[^"]+\.js' /tmp/medimate-live.html && ! grep -Eq '(app\.js|styles\.css|id="app")' /tmp/medimate-live.html; then
                 echo "LIVE VERIFIED: React root and compiled Vite asset found; legacy scripts absent."
                 grep -oE '/Medimate-LK/assets/index-[^"]+\.js' /tmp/medimate-live.html | head -1
                 exit 0
