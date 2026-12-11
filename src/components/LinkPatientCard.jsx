@@ -1,11 +1,13 @@
-import React,{useState} from 'react';
+import React,{useState,useEffect,useRef} from 'react';
 import {Link2} from 'lucide-react';
+import {useAuth} from '../context/AuthContext';
 import {supabase} from '../lib/supabase';
 import {linkPatient} from '../lib/device';
 import {useCare} from '../context/CareContext';
 export default function LinkPatientCard({compact=false}){
- const {refresh}=useCare();const [code,setCode]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState('');
+ const {refresh}=useCare();const {user}=useAuth();const attempted=useRef(false);const [code,setCode]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState('');
  async function own(){if(busy)return;setBusy(true);setError('');try{const {error}=await supabase.rpc('create_own_patient_profile');if(error)throw error;await refresh();setNotice('Your care profile is ready.')}catch(e){setError(e.message)}finally{setBusy(false)}}
+ useEffect(()=>{if(!compact&&user?.user_metadata?.patient_setup==='own'&&!attempted.current){attempted.current=true;own()}},[user?.id,compact]);
  async function submit(e){e.preventDefault();setBusy(true);setError('');setNotice('');
   try{await linkPatient(code);await refresh();setCode('');setNotice('Your patient profile is linked successfully.')}
   catch(e){setError(e.message||'Unable to link patient profile.')}
