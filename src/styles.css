@@ -34,3 +34,10 @@ select option{color:#0f172a;background:#fff}
 .dark select option{color:#f1f5f9;background:#0f172a}
 .panel button,.panel input,.panel select{max-width:100%}
 @media(max-width:640px){.panel{padding:14px}.page-stack{gap:12px}:root{font-size:14px}.primary-btn,.secondary-btn{font-size:13px;padding:10px 12px}}
+
+/* Modal scroll and safe-area footer: action remains visible while form fields scroll. */
+.modal-scroll{overscroll-behavior:contain;padding-bottom:calc(1rem + env(safe-area-inset-bottom));}
+.modal-scroll form{min-width:0;}
+.modal-scroll .modal-submit{position:sticky;bottom:0;z-index:2;display:flex;width:100%;justify-content:center;margin-top:1rem;padding-top:.85rem;padding-bottom:calc(.85rem + env(safe-area-inset-bottom));border-top:1px solid rgba(148,163,184,.45);box-shadow:0 -6px 16px rgba(15,23,42,.07);}
+.dark .modal-scroll .modal-submit{border-top-color:rgba(148,163,184,.3);}
+@media(max-width:400px){.modal-scroll{max-height:calc(100dvh - 1rem)}.panel{min-width:0}.modal-scroll form{overflow-wrap:anywhere}}
