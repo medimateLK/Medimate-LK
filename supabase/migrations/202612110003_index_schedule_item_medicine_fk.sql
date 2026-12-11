@@ -1,0 +1,1 @@
+CREATE INDEX IF NOT EXISTS medication_schedule_items_medicine_id_idx ON public.medication_schedule_items(medicine_id);
