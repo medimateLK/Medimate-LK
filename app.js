@@ -623,7 +623,7 @@ function renderSlotMap(patientId){const device=state.devices.find(d=>d.patient_i
 function renderPrescriptions(){
   const patient=activePatient();const rxs=state.prescriptions.filter(r=>!patient||r.patient_id===patient.id);
   const action=state.role==='guardian'?`<button class="btn btn-primary btn-small" data-action="open-modal" data-modal="prescription">＋ Add prescription</button>`:'';
-  return `${head('Prescription records','Review patient prescription records and attached documents.',action)}${state.patients.length>1?`<div class="field" style="max-width:280px"><label>Select patient</label><select data-action="patient-filter" id="rx-patient">${patientOptions(patient?.id)}</select></div>`:''}
+  return `${head('Prescription records','Review patient prescription records and attached documents.',action+reportAction())}${state.patients.length>1?`<div class="field" style="max-width:280px"><label>Select patient</label><select data-action="patient-filter" id="rx-patient">${patientOptions(patient?.id)}</select></div>`:''}
   ${rxs.length?`<div class="list-stack">${rxs.map(r=>`<div class="list-row"><div class="row-icon">${uiIcon('prescriptions',20)}</div><div class="row-copy"><strong>${esc(r.doctor_name||'Doctor not specified')}</strong><small>${esc(r.clinic_name||'Clinic not specified')} · ${fmtDate(r.prescription_date)} · ${esc(r.file_name||'No file attached')}</small>${r.notes?`<small>${esc(r.notes)}</small>`:''}</div><div class="row-end">${r.file_path?`<button class="btn btn-outline btn-small" data-action="open-prescription" data-path="${esc(r.file_path)}">View</button>`:statusBadge('record')}${state.role==='guardian'?`<button class="btn btn-outline btn-small" data-action="edit-prescription" data-id="${esc(r.id)}">Edit</button><button class="btn btn-danger btn-small" data-action="delete-prescription" data-id="${esc(r.id)}">Delete</button>`:''}</div></div>`).join('')}</div>`:noData('No prescriptions uploaded','Upload a prescription photo or PDF. Verify the medicine and dose before adding it to the active schedule.','📋')}
   <div class="alert alert-info">Uploaded prescriptions are stored in a private bucket. Only linked patients, guardians and authorised doctors can access them.</div>`;
 }
@@ -641,9 +641,49 @@ function renderDevices(){
   <div class="section-title"><h2>Recent device events</h2><span>Latest 30 records</span></div><div class="card">${eventRows?`<div class="table-wrap"><table><thead><tr><th>Time</th><th>Event</th><th>Slot</th><th>Battery</th><th>Wi-Fi</th></tr></thead><tbody>${eventRows}</tbody></table></div>`:`<div class="empty"><div class="empty-icon">▣</div><strong>No device events yet</strong><p>Heartbeat, schedule sync, button press, compartment sensor and fault events will appear here when the ESP32 sends them.</p></div>`}<p class="metric-note">A button press is only an action request. Medication history is updated only after the device reports a sensor-confirmed compartment opening. Neither event proves that medicine was swallowed.</p></div>`;
 }
 
+
+function reportAction(){return state.role==='guardian'||state.role==='doctor'?'<button type="button" class="btn btn-outline btn-small" data-action="download-report">'+uiIcon('prescriptions',16)+' Download PDF report</button>':'';}
+async function downloadCareReport(){
+ if(!['guardian','doctor'].includes(state.role))throw new Error('Reports are available to Guardians and Doctors.');
+ const patient=activePatient();if(!patient)throw new Error('Select a connected patient before generating a report.');
+ if(!state.demo){const fresh=await loadUserData();if(!fresh)throw new Error('Report data could not be fully refreshed. Retry when your connection is stable.');}
+ const {jsPDF}=await import('https://cdn.jsdelivr.net/npm/jspdf@2.5.2/+esm');
+ const doc=new jsPDF({unit:'mm',format:'a4'}),pageW=210;
+ let y=21;const left=18,right=192;
+ const line=(txt,size=10,bold=false,color=[35,65,79])=>{
+  doc.setFont('helvetica',bold?'bold':'normal');doc.setFontSize(size);doc.setTextColor(...color);
+  const lines=doc.splitTextToSize(String(txt||'—'),right-left);for(const piece of lines){if(y>271){doc.addPage();y=20;}doc.text(piece,left,y);y+=size*.47+2;}};
+ const section=(name)=>{y+=5;if(y>265){doc.addPage();y=20;}doc.setDrawColor(215,230,232);doc.line(left,y-4,right,y-4);line(name,12,true,[12,110,115]);y+=2;};
+ doc.setFillColor(16,84,100);doc.rect(0,0,pageW,11,'F');
+ line('MEDIMATE  |  PATIENT CARE REPORT',17,true,[15,75,88]);y+=1;
+ line('Patient: '+patient.full_name,11,true);
+ line('Prepared for: '+(state.profile?.full_name||state.role)+' ('+state.role+')');
+ line('Generated: '+new Date().toLocaleString());line('Source: Medimate saved records. Not a clinical diagnosis or proof of ingestion.',9,false,[99,117,129]);
+ section('ACTIVE MEDICATIONS');
+ const medicines=state.medicines.filter(m=>m.patient_id===patient.id&&m.is_active!==false);
+ if(!medicines.length)line('No active medicine records found.');
+ medicines.forEach((m,i)=>{line((i+1)+'. '+m.name+'  '+(m.strength||''),10,true);line('Dose: '+(m.dose_amount??'Not recorded')+' '+(m.dose_unit||'')+'  |  Route: '+(m.route||'Not recorded'),9);if(m.instructions)line('Instructions: '+m.instructions,9);});
+ section('SCHEDULES');
+ const schedules=state.schedules.filter(x=>x.patient_id===patient.id&&x.is_active!==false);
+ if(!schedules.length)line('No active schedules found.');
+ schedules.forEach((sc,i)=>line((i+1)+'. '+(state.medicines.find(m=>m.id===sc.medicine_id)?.name||'Medicine record')+' | '+(sc.scheduled_time||'Time not recorded')+' | '+(sc.days_of_week||[]).map(d=>['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][d]).join(', '),9));
+ section('RECORDED DOSE HISTORY');
+ const logs=state.logs.filter(l=>l.patient_id===patient.id).sort((a,b)=>new Date(b.confirmed_at||b.created_at)-new Date(a.confirmed_at||a.created_at));
+ const confirmed=logs.filter(l=>['taken','delayed'].includes(l.status)).length;
+ const missed=logs.filter(l=>l.status==='missed').length;
+ line('Recorded events: '+logs.length+'  |  Confirmed: '+confirmed+'  |  Marked missed: '+missed,10,true);
+ if(!logs.length)line('No recorded dose events. No adherence rate can be determined.');
+ logs.slice(0,100).forEach(l=>line((l.scheduled_for||l.confirmed_at||l.created_at||'Unknown time')+'  |  '+(l.status||'unknown')+'  |  '+(l.confirmation_source||'source unknown'),8));
+ section('IMPORTANT NOTES');
+ line('This report includes saved records only. Missing records do not establish that a dose was missed. A dispenser sensor event does not verify that medication was swallowed.',9);
+ const pages=doc.getNumberOfPages();for(let p=1;p<=pages;p++){doc.setPage(p);doc.setFontSize(8);doc.setTextColor(130,143,151);doc.text('Medimate LK  |  Page '+p+' of '+pages,192,289,{align:'right'});}
+ const filename='medimate-report-'+String(patient.full_name||'patient').toLowerCase().replace(/[^a-z0-9]+/g,'-')+'-'+new Date().toISOString().slice(0,10)+'.pdf';
+ doc.save(filename);
+}
+
 function renderHistory(){
   const patient=activePatient();const rows=state.logs.filter(l=>!patient||l.patient_id===patient.id).sort((a,b)=>new Date(b.confirmed_at||b.created_at)-new Date(a.confirmed_at||a.created_at));
-  return `${head('Medicine history','Review confirmed doses, missed doses and device activity.')}${rows.length?`<div class="card"><div class="card-head"><div><h3>Recent medication activity</h3><p>Compartment sensor confirmations and guardian records</p></div><span class="tag">${rows.length} records</span></div><div class="table-wrap"><table><thead><tr><th>Medicine</th><th>Date & time</th><th>Slot</th><th>Status</th><th>Confirmation</th></tr></thead><tbody>${rows.map(l=>`<tr><td>${l.schedule_id?scheduleMedicineLabel(state.schedules.find(row=>row.id===l.schedule_id)||{id:l.schedule_id,medicine_id:l.medicine_id}):esc(medicineName(l.medicine_id))}</td><td>${dateTime(l.confirmed_at||l.created_at)}</td><td>${l.slot_number||'—'}</td><td>${statusBadge(l.status)}</td><td>${esc((l.confirmation_source||'manual').replaceAll('_',' '))}</td></tr>`).join('')}</tbody></table></div><p class="metric-note">A device-sensor confirmation records that the compartment-open sensor detected access. It cannot verify swallowing.</p></div>`:noData('No medication history yet','Once a compartment sensor confirms an opening or a guardian records a dose, it will appear here.','🕘')}`;
+  return `${head('Medicine history','Review confirmed doses, missed doses and device activity.',reportAction())}${rows.length?`<div class="card"><div class="card-head"><div><h3>Recent medication activity</h3><p>Compartment sensor confirmations and guardian records</p></div><span class="tag">${rows.length} records</span></div><div class="table-wrap"><table><thead><tr><th>Medicine</th><th>Date & time</th><th>Slot</th><th>Status</th><th>Confirmation</th></tr></thead><tbody>${rows.map(l=>`<tr><td>${l.schedule_id?scheduleMedicineLabel(state.schedules.find(row=>row.id===l.schedule_id)||{id:l.schedule_id,medicine_id:l.medicine_id}):esc(medicineName(l.medicine_id))}</td><td>${dateTime(l.confirmed_at||l.created_at)}</td><td>${l.slot_number||'—'}</td><td>${statusBadge(l.status)}</td><td>${esc((l.confirmation_source||'manual').replaceAll('_',' '))}</td></tr>`).join('')}</tbody></table></div><p class="metric-note">A device-sensor confirmation records that the compartment-open sensor detected access. It cannot verify swallowing.</p></div>`:noData('No medication history yet','Once a compartment sensor confirms an opening or a guardian records a dose, it will appear here.','🕘')}`;
 }
 
 function contactOptions(patientId){
@@ -1272,6 +1312,7 @@ app.addEventListener('click',async e=>{
   const btn=e.target.closest('[data-action]');if(!btn)return;const action=btn.dataset.action;
   try{
     if(action==='toggle-theme'){toggleTheme();return;}
+    if(action==='download-report'){await downloadCareReport();toast('PDF report generated from available records.','success');return;}
     if(action==='stay-in-app'){$('#exit-confirm-modal')?.remove();return;}
     if(action==='leave-app'){$('#exit-confirm-modal')?.remove();state.allowExit=true;history.go(-2);return;}
     if(action==='toggle-nav'){state.menuOpen=!state.menuOpen;renderShell();return;}
