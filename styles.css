@@ -1110,3 +1110,29 @@ html[data-theme="dark"] .chat-inbox-contact.active{background:#234b4c;border-col
 @media(max-width:760px){.auth-wrap{display:flex;flex-direction:column;height:auto;min-height:100dvh}.auth-brand{padding:24px;min-height:0;gap:12px}.auth-brand .brand-copy h1{font-size:34px;margin:10px 0}.auth-brand .brand-copy>p{font-size:12px;line-height:1.65}.auth-brand .brand-points,.auth-role-art{display:none}.auth-panel{flex:1;min-height:0;padding:20px 14px 34px}.auth-card{max-height:none;overflow:visible;padding:25px 21px;border-radius:23px}.sidebar{height:100dvh}.content{padding:18px}.topbar{height:68px;flex-basis:68px}.banner{min-height:0;padding:22px}.page-head h1{font-size:26px}}
 @media(max-width:480px){.auth-brand .brand-copy h1{font-size:30px}.role-choice{min-height:88px;padding:12px 5px}.role-choice .role-emoji{font-size:23px}.role-choice strong{font-size:11px}.card{padding:17px}.metric-value{font-size:29px}.banner-art{max-width:130px}}
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{scroll-behavior:auto!important;animation-duration:.01ms!important;transition-duration:.01ms!important}}
+
+
+/* Professional clinical visual system: no cartoon decoration */
+.ui-icon{display:inline-block;vertical-align:middle;flex-shrink:0;stroke:currentColor;fill:none}
+.role-emoji{display:flex!important;justify-content:center;align-items:center;color:#137e83;height:36px}
+.role-choice.active .role-emoji{color:#087d7a}
+.nav-item .nav-ico{display:flex;align-items:center;justify-content:center}
+.metric-icon{display:grid;place-items:center}
+.row-icon{display:grid;place-items:center;color:#14888a}
+.chat-contact-avatar .ui-icon{width:19px;height:19px}
+.auth-role-art,.banner-art,.guide-art,.pill-mascot,.pill-mascot-wrap{display:none!important}
+.auth-brand{justify-content:space-between}
+.auth-brand .brand-copy{margin:auto 0}
+.auth-brand .brand-foot{padding-top:34px}
+.banner{min-height:0;padding:29px 34px;background:linear-gradient(115deg,#edf7f5,#f4f8fa);border:1px solid #dcebe8}
+.banner>div:first-child{max-width:850px}
+.banner h2{font-size:clamp(22px,2vw,29px)}
+.banner p{max-width:750px}
+.guide-hero{background:linear-gradient(115deg,#eef8f5,#f3f7fa);border:1px solid #dcebe8}
+.guide-hero>div:first-child{max-width:850px}
+.metric-icon{border-radius:14px!important}
+.metric-icon svg{width:23px;height:23px}
+.chat-inbox-contact .chat-role-label{text-transform:capitalize}
+html[data-theme="dark"] .role-emoji{color:#7be0d5}
+html[data-theme="dark"] .banner,html[data-theme="dark"] .guide-hero{background:linear-gradient(115deg,#1c3941,#203741);border-color:#35505a}
+@media(max-width:760px){.auth-brand .brand-copy{margin:0}.auth-brand .brand-foot{display:none}.banner{padding:22px}.auth-brand .brand-points{display:none}}
