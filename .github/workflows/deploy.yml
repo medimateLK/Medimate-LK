@@ -1,10 +1,15 @@
-name: Verify React v2 build (not production deployment)
+name: Build and Deploy Medimate React v2 to GitHub Pages
 on:
   push:
     branches: [main]
   workflow_dispatch:
 permissions:
   contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: medimate-react-pages
+  cancel-in-progress: true
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -15,5 +20,23 @@ jobs:
           node-version: '22'
       - name: Install dependencies
         run: npm install --no-audit --no-fund
-      - name: Verify React Vite production build
+      - name: Build React Vite SPA
         run: npm run build
+      - name: Verify generated site
+        run: |
+          test -s dist/index.html
+          test -d dist/assets
+          grep -q '/Medimate-LK/assets/' dist/index.html
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
