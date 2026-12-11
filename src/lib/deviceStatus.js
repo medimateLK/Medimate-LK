@@ -1,0 +1,2 @@
+/** A reported online flag is insufficient without a recent ESP32 heartbeat. */
+export function getDeviceStatus(device,now=Date.now(),timeoutMs=300000){const heartbeat=device?.last_seen_at?new Date(device.last_seen_at).getTime():NaN;const ageMs=Number.isFinite(heartbeat)?Math.max(0,now-heartbeat):null;const online=Boolean(device&&device.status==='online'&&ageMs!==null&&ageMs<timeoutMs);return {online,label:online?'Online':device?'Offline / unverified':'Not connected',ageMs,lastSeenAt:device?.last_seen_at||null,battery:device?.battery_percent??null}}
