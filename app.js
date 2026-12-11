@@ -678,15 +678,40 @@ function pillMascotMarkup(){
 }
 function renderInfo(){
  const guides={
-  guardian:[['♙','Create a patient','Create a patient profile and share its single-use link code only with that patient.'],['💊','Add every medicine','Add each prescribed medicine as a separate record. You can add more at any time.'],['▦','Assign medicine slots','Create a separate schedule for each medicine, dose time and physical compartment.'],['▣','Connect the dispenser','Register its device code. The app creates the 21 empty compartments automatically.'],['🩺','Connect a Doctor','Ask for the Doctor invite code and enter it on the correct patient card. This grants access only to that patient.']],
-  patient:[['♙','Connect your profile','Enter the one-time code shared by your Guardian.'],['▦','Check your schedule','Review your daily dose times and medicine details.'],['♢','Keep reminders enabled','Check notification preferences and your device status with your Guardian.'],['✉','Contact your care team','Open the floating Messenger button and choose a private conversation.']],
-  doctor:[['♙','Create your Doctor account','Register with your own email and complete your professional profile.'],['🔗','Share your invite code','Copy the Doctor code from your dashboard and share it with the relevant Guardian.'],['📄','Review shared records','A patient appears only after their Guardian enters your code for that patient.'],['✉','Communicate privately','Use the floating Messenger button to select a patient or Guardian and chat one-to-one.'],['⚕','Keep clinical records accurate','Only record updates that reflect the responsible clinician’s instructions.']]
+  guardian:[
+   ['♙','Create patient profiles','Add each person you care for. Share the one-time Patient link code only with that person.'],
+   ['💊','Build the medicine list','Add each medicine as a separate record with its strength, form, route and instructions. Edit or deactivate a medicine when the prescription changes.'],
+   ['▦','Build a complete dose','Add a schedule for a dose time, select two or more medicines if they must be taken together, then enter each medicine’s individual amount and unit.'],
+   ['▣','Assign one physical compartment','A slot represents one complete dose bundle, not one medicine record. Select one free slot for the group of medicines taken together. The dispenser must be physically loaded to match this bundle.'],
+   ['🩺','Connect a Doctor','Ask the Doctor for their MEDDOC invite code. Enter it on the relevant patient card. Each link grants access to that patient only.'],
+   ['📄','Manage prescription records','Add, edit, replace attachments or delete prescription records. Doctors and Patients can view them but cannot change them.'],
+   ['✉','Use private messages','Open the floating message icon. Choose a previous one-to-one conversation or select New chat to start with a linked person.'],
+   ['♢','Track notifications','Use the bell and unread counter. Open a notification or mark all as read.']
+  ],
+  patient:[
+   ['♙','Connect your profile','Enter the one-time Patient link code supplied by your Guardian.'],
+   ['▦','Review your daily dose bundles','Check the time and all medicine items listed in each dose. The slot contains the complete group of medicines for that time.'],
+   ['📄','View prescriptions','Open Prescription records to view the records shared by your Guardian. Changes must be made by the Guardian.'],
+   ['✉','Contact your care team','Open the floating message icon, choose an existing conversation or select New chat. Messages are private to the selected linked contact.'],
+   ['♢','Check reminders','The bell displays unread notifications. Open the notification page to review reminders and updates.'],
+   ['ⓘ','Get help at any time','Use the Quick Help button for questions about the current page, or open this guide for the full workflow.']
+  ],
+  doctor:[
+   ['🩺','Register your Doctor account','Sign in as Doctor and submit your professional registration number, specialisation and workplace.'],
+   ['🔗','Share your invite code','Copy your unique MEDDOC invite code from the dashboard and share it with the relevant Guardian.'],
+   ['♙','Wait for patient-specific linking','A patient appears only after their Guardian enters your invite code on that patient’s card. One link does not grant access to every patient.'],
+   ['💊','Review and update medicine records','Open Medicine Records to review the shared list and add or update a clinical medicine record where appropriate.'],
+   ['📄','View prescription records','Prescription records are read-only for Doctors in this prototype. Ask the Guardian to add or update the stored prescription document.'],
+   ['▦','Review the patient schedule','The schedule is read-only. Physical compartment and dose-slot assignments remain under Guardian control.'],
+   ['✉','Communicate privately','Use the floating Messenger to select a linked patient or Guardian and continue a one-to-one conversation.']
+  ]
  };
  const steps=guides[state.role]||guides.guardian;
- return head('Info & Guide','A quick guide to the main Medimate features.')+
-  '<div class="guide-hero"><div><div class="eyebrow">GETTING STARTED</div><h2>Care routines, made easier.</h2><p>Follow these steps to get the most from your '+esc(roleMeta[state.role].label)+' workspace.</p></div><div class="guide-art">'+doctorIllustrationMarkup()+pillMascotMarkup()+'</div></div>'+
+ const art=state.role==='doctor'?doctorIllustrationMarkup():state.role==='patient'?patientIllustrationMarkup():guardianIllustrationMarkup();
+ return head('Info & Guide','Step-by-step instructions for your Medimate workspace.')+
+  '<div class="guide-hero"><div><div class="eyebrow">GETTING STARTED</div><h2>Care routines, made easier.</h2><p>Follow these steps to use your '+esc(roleMeta[state.role].label)+' workspace confidently. Use Quick Help for short answers while working.</p></div><div class="guide-art">'+art+pillMascotMarkup()+'</div></div>'+
   '<div class="guide-grid">'+steps.map((step,index)=>'<article class="guide-step"><div class="guide-step-icon">'+step[0]+'</div><div><span>STEP '+(index+1)+'</span><h3>'+step[1]+'</h3><p>'+step[2]+'</p></div></article>').join('')+'</div>'+
-  '<div class="alert alert-info guide-note"><strong>Important:</strong> Medimate supports medication organisation and communication. It does not diagnose, prescribe, verify that medicine was swallowed, or replace professional care. Do not use this demo with real patient records.</div>';
+  '<div class="alert alert-info guide-note"><strong>Important:</strong> Medimate supports medication organisation and care communication. It does not diagnose, prescribe, independently verify Doctor credentials, or confirm that medicine was swallowed. Use synthetic records during this prototype demonstration. Do not use this demo with real patient records.</div>';
 }
 function renderQuickHelpWidget(){
  if(!state.user&&!state.demo)return '';
