@@ -13,7 +13,7 @@ const state = {
   menuOpen: false, page: 'dashboard', dataLoadErrors: [], patients: [], medicines: [], schedules: [], devices: [],
   slots: [], deviceEvents: [], prescriptions: [], logs: [], messages: [], notifications: [],
   profiles: [], doctorPatientLinks: [], doctorProfile: null, notificationPreferences: null, selectedPatient: '', search: '',
-  chatOpen: false, chatContactId: '', scheduleDraft: null, demoData: null, passwordRecovery: false, allowExit: false
+  chatOpen: false, chatContactId: '', chatNewConversation:false, quickHelpOpen:false, profileMenuOpen:false, messengerPosition:null, dragMoved:false, scheduleDraft: null, scheduleItems:[], demoData: null, passwordRecovery: false, allowExit: false
 };
 
 const THEME_KEY='medimate-theme';
@@ -409,11 +409,13 @@ function renderShell() {
   if(!nav.some(n=>n[0]===state.page)) state.page='dashboard';
   const current=nav.find(n=>n[0]===state.page)||nav[0];
   const initial=(state.profile?.full_name||state.user?.email||'M')[0].toUpperCase();
+  const unreadCount=state.notifications.filter(n=>!n.is_read).length;
+  const joined=state.user?.created_at?new Date(state.user.created_at).toLocaleDateString(undefined,{year:'numeric',month:'short',day:'numeric'}):'Not available';
   app.innerHTML=`
   <div class="app-shell ${state.menuOpen?'menu-open':''}">
     <button class="nav-scrim" type="button" data-action="close-nav" aria-label="Close navigation"></button>
     <aside class="sidebar">
-      <div class="sidebar-brand"><img src="assets/medimate-logo.png" alt="Medimate"><button class="sidebar-close btn-icon" type="button" data-action="close-nav" aria-label="Close navigation">×</button></div>
+      <div class="sidebar-brand"><img src="assets/medimate-logo.png" alt="Medimate"></div>
       <div class="side-caption">${esc(roleMeta[role]?.label||role)} workspace</div>
       <nav class="nav-list" id="app-nav">${nav.map(([id,icon,label])=>`<button class="nav-item ${state.page===id?'active':''}" data-action="navigate" data-page="${id}" aria-current="${state.page===id?'page':'false'}"><span class="nav-ico">${icon}</span><span>${label}</span></button>`).join('')}</nav>
       <div class="sidebar-bottom"><div class="sidebar-note"><strong>♡ Your smart Medi Care Assistant</strong>Small reminders. Better routines. More connected care.</div></div>
