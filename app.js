@@ -1186,12 +1186,13 @@ app.addEventListener('click',async e=>{
     if(action==='toggle-chat'){if(state.dragMoved){state.dragMoved=false;return;}state.chatOpen=!state.chatOpen;state.quickHelpOpen=false;renderShell();return;}
     if(action==='toggle-quick-help'){state.quickHelpOpen=!state.quickHelpOpen;state.chatOpen=false;renderShell();return;}
     if(action==='toggle-profile-menu'){state.profileMenuOpen=!state.profileMenuOpen;renderShell();return;}
-    if(action==='select-chat-contact'){state.chatContactId=btn.dataset.id;state.chatNewConversation=false;renderShell();return;}
-    if(action==='new-chat'){state.chatNewConversation=true;state.chatContactId='';renderShell();return;}
-    if(action==='open-new-chat'){const selected=$('#chat-new-contact')?.value;if(!selected)throw new Error('Choose a linked contact first.');state.chatContactId=selected;state.chatNewConversation=false;renderShell();return;}
-    if(action==='toggle-quick-help'){state.quickHelpOpen=!state.quickHelpOpen;state.chatOpen=false;renderShell();return;}
-    if(action==='toggle-profile-menu'){state.profileMenuOpen=!state.profileMenuOpen;renderShell();return;}
-    if(action==='select-chat-contact'){state.chatContactId=btn.dataset.id;state.chatNewConversation=false;renderShell();return;}
+    if(action==='select-chat-contact'){
+      state.chatContactId=btn.dataset.id;state.chatNewConversation=false;
+      const patient=activePatient(),now=new Date().toISOString();
+      if(state.demo){state.messages=state.messages.map(m=>m.patient_id===patient?.id&&m.sender_user_id===btn.dataset.id&&m.recipient_user_id===state.user?.id&&!m.read_at?{...m,read_at:now}:m);}
+      else if(patient){const {data:readRows,error}=await supabase.from('messages').update({read_at:now}).eq('patient_id',patient.id).eq('sender_user_id',btn.dataset.id).eq('recipient_user_id',state.user.id).is('read_at',null).select('id');if(error)console.warn('Message read receipt:',error.message);else{const ids=new Set((readRows||[]).map(row=>row.id));state.messages=state.messages.map(m=>ids.has(m.id)?{...m,read_at:now}:m);}}
+      renderShell();return;
+    }
     if(action==='new-chat'){state.chatNewConversation=true;state.chatContactId='';renderShell();return;}
     if(action==='open-new-chat'){const selected=$('#chat-new-contact')?.value;if(!selected)throw new Error('Choose a linked contact first.');state.chatContactId=selected;state.chatNewConversation=false;renderShell();return;}
     if(action==='close-chat'||action==='minimize-chat'){state.chatOpen=false;renderShell();return;}
@@ -1274,6 +1275,12 @@ app.addEventListener('click',async e=>{
       const {error}=await supabase.from('prescriptions').delete().eq('id',rx.id);if(error)throw error;
       if(rx.file_path){const {error:storageError}=await supabase.storage.from(MEDIMATE_CONFIG.STORAGE_BUCKET).remove([rx.file_path]);if(storageError)console.warn('Prescription file cleanup:',storageError.message);}
       state.prescriptions=state.prescriptions.filter(row=>row.id!==rx.id);renderShell();toast('Prescription deleted.','success');return;
+    }
+    if(action==='mark-all-read'){
+      const unread=state.notifications.filter(n=>!n.is_read);
+      if(state.demo){state.notifications=state.notifications.map(n=>({...n,is_read:true}));renderShell();return;}
+      if(unread.length){const {data:rows,error}=await supabase.from('notifications').update({is_read:true}).eq('recipient_user_id',state.user.id).eq('is_read',false).select('id');if(error)throw error;const ids=new Set((rows||[]).map(row=>row.id));state.notifications=state.notifications.map(n=>ids.has(n.id)?{...n,is_read:true}:n);}
+      renderShell();toast('All notifications marked as read.','success');return;
     }
     if(action==='mark-read'){
       if(state.demo){state.notifications=state.notifications.map(n=>n.id===btn.dataset.id?{...n,is_read:true}:n);renderShell();return;}
