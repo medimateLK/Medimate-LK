@@ -50,10 +50,11 @@ try{
  const user={id,aud:'authenticated',role:'authenticated',email:'qa@example.invalid',app_metadata:{},user_metadata:{},created_at:'2025-01-01T00:00:00Z'};
  const exp=Math.floor(Date.now()/1000)+3600,enc=x=>Buffer.from(JSON.stringify(x)).toString('base64url'),token=enc({alg:'HS256',typ:'JWT'})+'.'+enc({sub:id,role:'authenticated',exp})+'.cWE';
  await context.addInitScript(({user,token,exp})=>{localStorage.setItem('sb-ydoshqpfdcquryungybs-auth-token',JSON.stringify({access_token:token,refresh_token:'synthetic-test-only',expires_at:exp,expires_in:3600,token_type:'bearer',user}));localStorage.setItem('medimate-theme','dark')},{user,token,exp});
- const tables={profiles:[profile],patient_profiles:[{id:p1,full_name:'QA Patient One',created_by:id,date_of_birth:'1980-01-01',gender:'female'},{id:p2,full_name:'QA Patient Two',created_by:id,date_of_birth:'1990-01-01',gender:'male'}],medicines:[{id:'m1',patient_id:p1,name:'QA Medicine Alpha',strength:'Demo',dose_amount:1,dose_unit:'tablet',is_active:true},{id:'m2',patient_id:p2,name:'QA Medicine Beta',strength:'Demo',dose_amount:2,dose_unit:'tablet',is_active:true}],devices:[{id:did,patient_id:p1,device_name:'QA Dispenser',device_code:'QA-01',status:'offline'}],device_slots:[{id:'slot1',device_id:did,slot_number:1,medicine_id:'m1'}]};
+ const pa='55555555-5555-4555-8555-555555555555',pb='66666666-6666-4666-8666-666666666666',dr='77777777-7777-4777-8777-777777777777';
+ const tables={profiles:[profile,{id:pa,role:'patient',full_name:'QA Patient One',account_status:'active'},{id:pb,role:'patient',full_name:'QA Patient Two',account_status:'active'},{id:dr,role:'doctor',full_name:'QA Doctor',account_status:'active'}],guardian_patient_links:[{patient_id:p1,guardian_user_id:id},{patient_id:p2,guardian_user_id:id}],doctor_patient_links:[{patient_id:p1,doctor_user_id:dr,status:'active'}],patient_profiles:[{id:p1,full_name:'QA Patient One',created_by:id,linked_user_id:pa,date_of_birth:'1980-01-01',gender:'female'},{id:p2,full_name:'QA Patient Two',created_by:id,linked_user_id:pb,date_of_birth:'1990-01-01',gender:'male'}],medicines:[{id:'m1',patient_id:p1,name:'QA Medicine Alpha',strength:'Demo',dose_amount:1,dose_unit:'tablet',is_active:true},{id:'m2',patient_id:p2,name:'QA Medicine Beta',strength:'Demo',dose_amount:2,dose_unit:'tablet',is_active:true}],devices:[{id:did,patient_id:p1,device_name:'QA Dispenser',device_code:'QA-01',status:'offline'}],device_slots:[{id:'slot1',device_id:did,slot_number:1,medicine_id:'m1'}]};
  await context.route('https://*.supabase.co/**',async route=>{
   const u=new URL(route.request().url());const key=u.pathname.split('/').pop();
-  let body=u.pathname.includes('/rest/v1/')?(tables[key]||[]):u.pathname.endsWith('/user')?user:{};
+  let body=u.pathname.includes('/rest/v1/')?(tables[key]||[]):u.pathname.endsWith('/user')?user:{};if(u.pathname.includes('/rest/v1/')&&u.searchParams.get('id')?.startsWith('eq.'))body=body.filter(x=>x.id===u.searchParams.get('id').slice(3));if(route.request().headers()['accept']?.includes('application/vnd.pgrst.object+json')&&Array.isArray(body))body=body[0]||null;
   await route.fulfill({status:200,contentType:'application/json',headers:{'access-control-allow-origin':'*'},body:JSON.stringify(body)});
  });
  const page=await context.newPage();await page.goto(base);
@@ -74,5 +75,27 @@ try{
  await page.getByText('QA Dispenser',{exact:true}).waitFor();
  await page.locator('[aria-label="Compartment 1, assigned"]').waitFor();
  await page.screenshot({path:'ui-qa/dispenser-dark-390.png',fullPage:true});
- await fit(page);await context.close();console.log('PASS synthetic guardian patient isolation, medicine action alignment and dispenser rendering');
+ await fit(page);
+ await page.getByRole('button',{name:'Open messages',exact:true}).click();
+ await page.getByRole('button',{name:/QA Doctor/}).waitFor();
+ await page.getByRole('button',{name:/QA Patient One/}).click();
+ await page.getByRole('heading',{name:'Start your conversation'}).waitFor();
+ await page.getByRole('button',{name:'Back to contacts'}).click();
+ await page.getByLabel('Chat patient').selectOption(p2);
+ await page.getByRole('button',{name:/QA Patient Two/}).waitFor();
+ assert.equal(await page.getByRole('button',{name:/QA Doctor/}).count(),0);
+ assert.equal(await page.getByRole('button',{name:/QA Patient One/}).count(),0);
+ await page.getByRole('button',{name:/QA Patient Two/}).click();
+ await page.getByRole('heading',{name:'Start your conversation'}).waitFor();
+ await page.screenshot({path:'ui-qa/messenger-390.png'});
+ await page.getByRole('button',{name:'Close chat'}).click();
+ await page.getByRole('button',{name:'Help and quick actions'}).click();
+ await page.getByText('Why does my dispenser show offline?',{exact:true}).click();
+ await page.getByText('The app has not received a recent online heartbeat.',{exact:false}).waitFor();
+ await page.getByRole('button',{name:'Full guide'}).click();
+ await page.getByRole('heading',{name:'Welcome to your care guide'}).waitFor();
+ assert.equal(await page.getByRole('button',{name:'Help and quick actions'}).count(),0);
+ await page.getByRole('link',{name:'medimate.lk@gmail.com'}).waitFor();
+ assert.equal(await page.getByRole('button',{name:'Emergency SOS'}).count(),0);
+ await context.close();console.log('PASS synthetic guardian patient isolation, medicine action alignment, dispenser, new chat contacts and page help');
 }finally{await browser.close()}
