@@ -296,3 +296,13 @@ select option{color:var(--ink);background:var(--surface)}
 .avatar-choice-grid button>span:last-child{line-height:1.25}
 .care-avatar-photo img:not(.doctor-face){object-fit:contain;object-position:center bottom}
 @media(max-width:360px){.avatar-choice-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.avatar-choice-grid button{min-height:102px}}
+
+/* Portrait layout: reserve its own column, preserve aspect ratio, avoid scaling thumbnails or overlapping text. */
+.dashboard-welcome{display:grid;grid-template-columns:minmax(0,1fr) minmax(110px,34%);align-items:center;gap:12px;padding:20px 16px 0;min-height:188px}
+.dashboard-welcome-copy{max-width:none;width:100%;min-width:0;padding-bottom:20px}
+.dashboard-welcome .dashboard-character{position:relative;inset:auto;display:block;align-self:end;justify-self:end;width:100%;height:auto;max-width:240px;max-height:225px;object-fit:contain;object-position:center bottom;image-rendering:auto;filter:none;transform:none}
+.dashboard-welcome .dashboard-doctor-character{max-width:260px}
+.dashboard-welcome .primary-btn{max-width:100%;white-space:normal}
+@media(min-width:768px){.dashboard-welcome{grid-template-columns:minmax(0,1fr) minmax(160px,32%);padding:24px 24px 0;min-height:208px}.dashboard-welcome-copy{padding-bottom:24px}}
+@media(max-width:640px){.dashboard-welcome{grid-template-columns:minmax(0,1fr) minmax(90px,36%);padding:16px 12px 0;gap:6px;min-height:170px}.dashboard-welcome-copy{padding-bottom:16px}.dashboard-welcome .dashboard-character{max-height:180px;max-width:150px}.dashboard-welcome h2{font-size:clamp(1.3rem,5vw,1.6rem)}}
+@media(max-width:360px){.dashboard-welcome{grid-template-columns:minmax(0,1fr) minmax(76px,33%);gap:4px;padding:14px 10px 0}.dashboard-welcome-copy{padding-bottom:14px}.dashboard-welcome .dashboard-character{max-height:145px}}

@@ -17,7 +17,7 @@ export function avatarAsset(props={},now){
  const v=avatarVariant(props,now);
  if(v==='doctor_female')return 'doctor-mascot.webp';
  if(v.startsWith('patient_')&&v.endsWith('_male'))return patientMalePortrait(props.date_of_birth,v,now);
- if(v.startsWith('patient_')&&v.endsWith('_female'))return 'characters/'+v+'.webp';
+ if(v.startsWith('patient_')&&v.endsWith('_female'))return 'characters/portraits-v2/'+v+'.webp';
  return 'characters/'+v+'.webp';
 }
 export function avatarChoices(role,selected){if(role==='patient')return avatarOptions.filter(([v])=>v==='auto');const prefix=role==='doctor'?'doctor_':'guardian_';return avatarOptions.filter(([v])=>v==='auto'||v==='neutral'||v.startsWith(prefix)||v===selected)}
