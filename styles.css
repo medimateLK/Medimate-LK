@@ -969,3 +969,32 @@ html[data-theme="dark"] .list-row small{color:#b7cad8}
 html[data-theme="dark"] .metric-icon{background:#234b55;color:#b2e9ed}
 @media(max-width:700px){.content{padding:16px}.card{padding:16px}.page-head{gap:12px;flex-wrap:wrap}.banner{padding:20px}.auth-panel{padding:18px}.auth-card{padding:24px 20px}.btn{white-space:normal;text-align:center}}
 @media(prefers-reduced-motion:reduce){.card,.btn,.nav-item,.role-choice,.btn-icon{transition:none!important;animation:none!important}}
+
+
+/* Unified Medimate design system */
+:root{--navy:#113b57;--navy-2:#145775;--teal:#16a9a7;--teal-dark:#087d84;--bg:#f4f7f9;--ink:#1c3545;--muted:#62788a;--line:#dfe8ed;--shadow:0 12px 36px rgba(20,58,79,.06)}
+html,body{font-family:'Manrope','DM Sans',sans-serif}
+.app-shell{background:var(--bg)}
+.card,.guide-step,.auth-card{border:1px solid var(--line)}
+.card{background:var(--white);border-radius:22px}
+.card-head h3,.section-title h2{letter-spacing:-.02em}
+.btn-primary{background:linear-gradient(135deg,#0b7985,#0c9f9f);color:white;border-color:transparent}
+.btn-primary:hover{background:linear-gradient(135deg,#076b78,#0b898d)}
+.nav-item .nav-ico{font-family:'Apple Color Emoji','Segoe UI Emoji',sans-serif;font-size:17px;line-height:1}
+.chat-contact-avatar{display:grid;place-items:center}
+.chat-contact-avatar.role-doctor{background:#e7f1ff;color:#265c99}
+.chat-contact-avatar.role-guardian{background:#e9f7f0;color:#227854}
+.chat-contact-avatar.role-patient{background:#fff2e6;color:#a76726}
+.chat-role-label{display:inline-block!important;width:max-content;padding:2px 7px;border-radius:99px;background:#edf4f7;color:#426577;text-transform:capitalize;font-size:10px!important;font-weight:700}
+.chat-window-head{background:linear-gradient(120deg,#0b405b,#0d7883)}
+html[data-theme="dark"]{--navy:#c9e8f4;--navy-2:#8dc5dc;--bg:#101b25;--ink:#e4eef5;--muted:#b1c3d0;--line:#344b5b;--white:#182a39}
+html[data-theme="dark"] .card,html[data-theme="dark"] .guide-step{background:#182a39;border-color:#344b5b}
+html[data-theme="dark"] .chat-role-label{background:#304756;color:#d1e9f4}
+html[data-theme="dark"] .chat-contact-avatar.role-doctor{background:#253e58;color:#bddcff}
+html[data-theme="dark"] .chat-contact-avatar.role-guardian{background:#234d45;color:#b8e9ce}
+html[data-theme="dark"] .chat-contact-avatar.role-patient{background:#53412f;color:#ffe0b3}
+html[data-theme="dark"] .card:hover{border-color:#50788b}
+html[data-theme="dark"] .btn-primary{color:#fff}
+html[data-theme="dark"] .btn-outline{color:#d8f2f5}
+html[data-theme="dark"] .status,html[data-theme="dark"] .tag{border-color:#405b69}
+@media(max-width:480px){.grid{gap:12px}.chat-window{max-width:calc(100vw - 24px)}.nav-item{min-height:42px}}
