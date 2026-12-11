@@ -20,3 +20,7 @@ export function avatarAsset(props={},now){
  return 'characters/'+v+'.webp';
 }
 export function avatarChoices(role,selected){const prefix=role==='doctor'?'doctor_':role==='guardian'?'guardian_':'patient_';return avatarOptions.filter(([v])=>v==='auto'||v==='neutral'||v.startsWith(prefix)||v===selected)}
+
+// A linked patient's clinical profile is the single portrait source, not the login account.
+// Never mix gender, DOB or manual style from the two records.
+export function workspaceAvatarProfile(role,account,patient){return role==='patient'&&patient?patient:account||{}}
