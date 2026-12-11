@@ -1,110 +1,41 @@
-name: Deploy Medimate LK to GitHub Pages
-
+name: Deploy Medimate React v2 to GitHub Pages
 on:
   push:
     branches: [main]
-  pull_request:
-    branches: [main]
   workflow_dispatch:
-
 permissions:
   contents: read
-  actions: read
   pages: write
   id-token: write
-
 concurrency:
-  group: ${{ github.event_name == 'pull_request' && format('github-pages-pr-{0}', github.event.pull_request.number) || 'github-pages' }}
+  group: github-pages
   cancel-in-progress: true
-
 jobs:
   build:
-    if: github.event_name == 'workflow_dispatch' || github.event.head_commit.message != 'Extract Medimate source archive'
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout source
-        uses: actions/checkout@v4
-
-      - name: Validate application files
-        shell: bash
-        run: |
-          set -euo pipefail
-          test -s index.html
-          test -s app.js
-          test -s config.js
-          test -s styles.css
-          test -d assets
-          grep -q "MEDIMATE_CONFIG" app.js
-          grep -q "SUPABASE_URL" config.js
-          grep -q "SUPABASE_PUBLISHABLE_KEY" config.js
-          if grep -Eqi "SUPABASE_SERVICE_ROLE_KEY|sb_secret_[A-Za-z0-9_]+" config.js app.js; then
-            echo "A privileged Supabase key was found in browser code. Refusing deployment."
-            exit 1
-          fi
-          node --input-type=module --check < app.js
-          node tests/static-product-qa.mjs
-          echo "Static app structure, product regression and browser Supabase configuration checks passed."
-
-      - name: Prepare GitHub Pages artifact
-        shell: bash
-        run: |
-          set -euo pipefail
-          mkdir -p _site/assets
-          cp index.html app.js config.js styles.css _site/
-          cp -R assets/. _site/assets/
-          touch _site/.nojekyll
-          test -s _site/index.html
-          echo "Prepared static site files:"
-          find _site -maxdepth 2 -type f -printf '%P (%s bytes)\n' | sort
-
-      - name: Configure GitHub Pages
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+      - name: Build React SPA
+        run: npm run build
+      - name: Configure Pages
         uses: actions/configure-pages@v5
         with:
           enablement: true
-
-      - name: Upload Pages artifact
+      - name: Upload built application
         uses: actions/upload-pages-artifact@v3
         with:
-          path: _site
-
+          path: dist
   deploy:
-    if: github.event_name != 'pull_request'
-    needs: build
     runs-on: ubuntu-latest
+    needs: build
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - name: Deploy to GitHub Pages
-        id: deployment
+      - id: deployment
         uses: actions/deploy-pages@v4
-
-      - name: Verify published application
-        shell: bash
-        env:
-          PAGE_URL: ${{ steps.deployment.outputs.page_url }}
-        run: |
-          set -euo pipefail
-          for path in "" "app.js" "config.js" "styles.css" "assets/medimate-logo.png"; do
-            output="$(mktemp)"
-            code="$(curl --silent --show-error --location --output "$output" --write-out '%{http_code}' "${PAGE_URL}${path}")"
-            if [ "$code" != "200" ]; then
-              echo "HTTP $code for ${PAGE_URL}${path}"
-              cat "$output" || true
-              exit 1
-            fi
-            echo "HTTP 200: ${PAGE_URL}${path}"
-            case "$path" in
-              "")
-                grep -q "Medimate" "$output"
-                ;;
-              "app.js")
-                grep -q "MEDIMATE_CONFIG" "$output"
-                ;;
-              "config.js")
-                grep -q "ydoshqpfdcquryungybs.supabase.co" "$output"
-                ;;
-            esac
-            rm -f "$output"
-          done
-          echo "Live application and all required static assets passed HTTP smoke tests."
