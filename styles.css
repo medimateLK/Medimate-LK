@@ -623,3 +623,180 @@ html[data-theme="dark"] .patient-tools-card{background:linear-gradient(150deg,#1
 html[data-theme="dark"] .doctor-linked-summary{background:linear-gradient(115deg,#203b4b,#23354a)}
 html[data-theme="dark"] .doctor-linked-summary strong{color:#d6eff5}
 html[data-theme="dark"] .doctor-onboarding-card{background:linear-gradient(135deg,#1b2b3a,#1b3945 55%,#23364a)}
+
+/* Medimate 2026 UX refinement: app-like viewport, calmer controls and care avatars */
+:root{--font-ui:'Manrope','DM Sans',sans-serif;--surface-soft:#f2f8fb;--border-soft:rgba(20,93,128,.11)}
+html,body{width:100%;height:100%;overflow:hidden;font-family:var(--font-ui)}
+button,.btn,.btn-icon{font-family:var(--font-ui)}
+.app-shell{height:100dvh;min-height:0;overflow:hidden;grid-template-rows:minmax(0,1fr)}
+.sidebar{height:100dvh;min-height:0;position:relative;top:auto;overflow-y:auto;overscroll-behavior:contain}
+.main-column{height:100dvh;min-height:0;overflow:hidden}
+.topbar{position:relative;top:auto;flex:0 0 72px;height:72px}
+.content{flex:1 1 auto;min-height:0;max-height:calc(100dvh - 72px);overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;scrollbar-gutter:stable}
+.mobile-menu-button{display:none}
+.sidebar-close{display:none!important}
+.auth-wrap{height:100dvh;min-height:0;overflow:hidden}
+.auth-brand,.auth-panel{min-height:0;height:100dvh}
+.auth-panel{overflow:auto;overscroll-behavior:contain}
+.auth-card{margin:auto}
+.auth-brand{padding:clamp(22px,4vw,54px)}
+.brand-logo{width:min(100%,275px);padding:7px 11px;box-shadow:0 12px 28px rgba(0,20,42,.18)}
+.auth-role-art{position:relative;z-index:1;display:flex;align-items:center;justify-content:space-between;gap:20px;min-height:160px;margin-top:16px;padding:12px 18px;border:1px solid rgba(255,255,255,.15);border-radius:24px;background:linear-gradient(120deg,rgba(255,255,255,.12),rgba(255,255,255,.035));backdrop-filter:blur(8px);overflow:hidden}
+.auth-role-caption{display:flex;flex-direction:column;gap:7px;max-width:190px}
+.auth-role-caption span{font-size:9px;font-weight:900;letter-spacing:.17em;color:#9de9ed}
+.auth-role-caption strong{font-family:'Nunito Sans',sans-serif;font-size:clamp(18px,2vw,25px);line-height:1.15;color:#fff}
+.auth-role-figure{width:48%;max-width:230px;display:flex;align-items:center;justify-content:center;animation:roleFloat 4s ease-in-out infinite}
+.auth-role-figure svg{width:100%;max-height:170px;filter:drop-shadow(0 12px 15px rgba(0,20,42,.15))}
+@keyframes roleFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-7px)}}
+.role-choice{border-radius:16px;border:1px solid rgba(25,102,139,.12);background:linear-gradient(145deg,#fff,#f4f9fc);box-shadow:0 5px 14px rgba(15,64,95,.04);transition:transform .2s,border-color .2s,box-shadow .2s}
+.role-choice:hover{transform:translateY(-2px);border-color:rgba(12,153,167,.4)}
+.role-choice.active{background:linear-gradient(145deg,#eaf9fa,#f4f8ff);border-color:#5bc5cb;box-shadow:0 7px 20px rgba(9,139,155,.12)}
+.role-emoji{display:grid;place-items:center;width:38px;height:38px;margin:0 auto 6px;border-radius:13px;background:linear-gradient(145deg,#e5f7f7,#eaf1fb);font-size:19px}
+.btn{border-radius:13px;font-weight:750;letter-spacing:-.01em;transition:transform .18s ease,box-shadow .18s ease,background .18s ease,border-color .18s ease}
+.btn-primary{background:linear-gradient(118deg,#0b477a 0%,#087f99 58%,#14a7a9 100%);box-shadow:0 7px 17px rgba(8,94,129,.15)}
+.btn-primary:hover{box-shadow:0 12px 24px rgba(8,94,129,.2);transform:translateY(-1px)}
+.btn-outline{border:1px solid rgba(17,100,135,.16);background:linear-gradient(145deg,#fff,#f6fafc);color:#174d72;box-shadow:0 2px 7px rgba(14,66,98,.035)}
+.btn-outline:hover{border-color:rgba(13,152,165,.4);background:#eef9fa}
+.btn-secondary{background:linear-gradient(130deg,#e7f7f7,#eaf3fb);color:#08788b}
+.btn-danger{background:linear-gradient(130deg,#fff1f1,#fff7f7);color:#b83c4a;border:1px solid rgba(214,76,89,.12)}
+.btn-icon{display:inline-grid;place-items:center;border:1px solid rgba(17,100,135,.12);border-radius:13px;background:linear-gradient(145deg,#fff,#f4f9fb);box-shadow:0 3px 9px rgba(10,61,94,.05);color:#174f75;position:relative}
+.btn-icon svg{width:20px;height:20px}
+.btn-icon:hover{background:#eaf8fa;border-color:rgba(12,152,165,.3)}
+.topbar-right{gap:9px}
+.notification-trigger{width:40px;height:40px}
+.notification-count{position:absolute;right:-5px;top:-6px;min-width:18px;height:18px;padding:0 5px;display:grid;place-items:center;border:2px solid #fff;border-radius:99px;background:#e34c5b;color:#fff;font-size:9px;font-weight:900;line-height:1}
+.profile-menu-wrap{position:relative}
+.profile-trigger{cursor:pointer;text-align:left;box-shadow:none}
+.profile-trigger:hover{border-color:rgba(10,146,161,.25);background:#f7fcfd}
+.profile-chevron{font-size:16px;color:var(--muted);margin-left:3px}
+.profile-popover{position:absolute;right:0;top:calc(100% + 11px);z-index:90;width:min(300px,calc(100vw - 28px));padding:14px;border:1px solid rgba(19,105,137,.13);border-radius:18px;background:#fff;box-shadow:0 20px 50px rgba(6,43,68,.18);animation:cardIn .18s ease}
+.profile-popover-head{display:flex;align-items:center;gap:10px;padding-bottom:12px;border-bottom:1px solid var(--line)}
+.profile-popover-head strong,.profile-popover-head small{display:block;max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.profile-popover-head strong{font-size:12px;color:var(--navy)}
+.profile-popover-head small{font-size:10px;color:var(--muted);margin-top:3px}
+.profile-popover-meta{display:grid;grid-template-columns:1fr auto;gap:7px;padding:12px 2px;font-size:10px}
+.profile-popover-meta span{color:var(--muted)}
+.profile-popover-meta strong{color:var(--ink);font-weight:800;text-align:right}
+.profile-popover>button{width:100%;display:flex;justify-content:space-between;padding:11px;border:0;border-radius:11px;background:#edf8fa;color:#0b7186;font-size:11px;font-weight:800}
+.chat-widget-root{z-index:160;touch-action:none}
+.chat-launcher{width:58px;height:58px;border-radius:19px;background:linear-gradient(145deg,#0b4778,#087e9a 65%,#15adb0);box-shadow:0 13px 31px rgba(7,76,112,.23);touch-action:none}
+.chat-launcher svg{width:27px;height:27px;pointer-events:none}
+.chat-drag-hint{position:absolute;bottom:-16px;font-size:8px;color:var(--muted);opacity:0;transition:opacity .2s;pointer-events:none}
+.chat-launcher:hover .chat-drag-hint{opacity:.85}
+.chat-unread{display:grid;place-items:center;min-width:18px;height:18px;width:auto;padding:0 4px;right:-3px;top:-3px;border:2px solid #fff;border-radius:99px;background:#e34c5b;color:#fff;font-style:normal;font-size:9px;font-weight:900}
+.chat-window{width:390px;max-width:calc(100vw - 24px);height:min(650px,calc(100dvh - 110px));border-radius:22px;box-shadow:0 22px 64px rgba(6,35,58,.22)}
+.chat-window-head{background:linear-gradient(115deg,#0a3f70,#087f99 65%,#14a8aa)}
+.chat-bot-avatar svg{width:23px;height:23px}
+.chat-window-body{min-height:0;overflow:hidden}
+.chat-inbox-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:12px 14px 8px}
+.chat-inbox-head strong{font-size:11px;color:#244d68}
+.chat-inbox-list{display:grid;gap:5px;padding:0 10px 10px;max-height:190px;overflow:auto;border-bottom:1px solid #edf2f6}
+.chat-inbox-contact{display:flex;align-items:center;gap:9px;width:100%;padding:9px;border:1px solid transparent;border-radius:13px;background:#f7fafc;text-align:left}
+.chat-inbox-contact:hover,.chat-inbox-contact.active{border-color:#bce7e8;background:#effafb}
+.chat-contact-avatar{width:36px;height:36px;flex:0 0 36px;display:grid;place-items:center;border-radius:13px;background:linear-gradient(145deg,#d8f2ef,#e7effa);color:#0b6683;font-size:10px;font-weight:900}
+.chat-inbox-copy{min-width:0;flex:1}
+.chat-inbox-copy strong,.chat-inbox-copy small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chat-inbox-copy strong{font-size:10px;color:#234a64}
+.chat-inbox-copy small{font-size:9px;color:#7b8d9c;margin-top:3px}
+.chat-inbox-meta{display:flex;align-items:flex-end;flex-direction:column;gap:4px;color:#8a9baa}
+.chat-inbox-meta small{font-size:8px}
+.chat-inbox-meta i{display:grid;place-items:center;min-width:17px;height:17px;padding:0 4px;border-radius:99px;background:#e24d5c;color:#fff;font-size:8px;font-style:normal}
+.chat-new-thread{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:12px;border-bottom:1px solid #edf2f6}
+.chat-new-thread label{flex-basis:100%;font-size:10px;color:#668094}
+.chat-new-thread select{flex:1;min-width:130px}
+.chat-active-title{display:flex;align-items:center;gap:9px;padding:9px 13px;border-bottom:1px solid #edf2f6}
+.chat-active-title strong,.chat-active-title small{display:block}
+.chat-active-title strong{font-size:10px;color:#214b68}
+.chat-active-title small{font-size:9px;color:#8293a1;margin-top:2px;text-transform:capitalize}
+.chat-thread{flex:1;min-height:100px;max-height:none;overflow:auto;padding:12px;background:linear-gradient(180deg,#f7fbfd,#f0f8fa)}
+.chat-quick-actions{padding:8px 11px;max-height:90px;overflow:auto}
+.chat-quick-actions button{border-radius:99px;background:#f0f9fa;border:1px solid #dceff0;color:#147789}
+.chat-compose{padding:9px 11px}
+.quick-help-root{position:fixed;right:100px;bottom:29px;z-index:159;pointer-events:none}
+.quick-help-launcher{pointer-events:auto;width:49px;height:49px;display:grid;place-items:center;border:1px solid rgba(15,112,143,.13);border-radius:17px;background:linear-gradient(145deg,#fff,#eef9fb);color:#0b6d87;box-shadow:0 10px 26px rgba(8,68,95,.14)}
+.quick-help-launcher svg{width:22px;height:22px}
+.quick-help-panel{pointer-events:auto;position:absolute;right:-2px;bottom:62px;width:330px;max-width:calc(100vw - 22px);max-height:min(500px,calc(100dvh - 110px));display:flex;flex-direction:column;overflow:hidden;border:1px solid rgba(15,112,143,.14);border-radius:20px;background:#fff;box-shadow:0 22px 60px rgba(6,40,62,.2);animation:chat-pop .18s ease-out}
+.quick-help-panel header{display:flex;align-items:center;gap:10px;padding:14px;background:linear-gradient(115deg,#0b4778,#087f99);color:#fff}
+.quick-help-mark{width:34px;height:34px;display:grid;place-items:center;border-radius:12px;background:rgba(255,255,255,.18);font-size:17px;font-weight:900}
+.quick-help-panel header strong,.quick-help-panel header small{display:block}
+.quick-help-panel header strong{font-size:12px}
+.quick-help-panel header small{font-size:9px;color:#c8edf1;margin-top:3px}
+.quick-help-close{margin-left:auto;border:0;background:rgba(255,255,255,.14);border-radius:10px;width:29px;height:29px;color:#fff;font-size:18px}
+.quick-help-intro{margin:12px 14px 6px;font-size:10px;color:#6d8494}
+.quick-help-questions{padding:0 12px 10px;overflow:auto}
+.quick-help-questions details{margin:6px 0;border:1px solid #e7eff3;border-radius:12px;background:#f9fcfd}
+.quick-help-questions summary{padding:10px 11px;font-size:10px;font-weight:800;color:#234e6a;cursor:pointer}
+.quick-help-questions details p{padding:0 11px 11px;margin:0;font-size:10px;line-height:1.55;color:#698294}
+.quick-help-guide{margin:0 12px 12px;justify-content:space-between}
+.dose-medicine-list{display:grid;gap:8px;padding:10px;border:1px solid #e3edf2;border-radius:16px;background:linear-gradient(145deg,#fbfdfe,#f3f9fb);max-height:260px;overflow:auto}
+.dose-medicine-row{display:flex;align-items:center;gap:9px;padding:9px;border:1px solid rgba(17,100,135,.08);border-radius:12px;background:#fff}
+.dose-medicine-row>input[type=checkbox]{width:17px;height:17px;accent-color:#0b9da8;flex:0 0 auto}
+.dose-medicine-info{flex:1;min-width:90px}
+.dose-medicine-info strong,.dose-medicine-info small{display:block}
+.dose-medicine-info strong{font-size:10px;color:#234c68}
+.dose-medicine-info small{font-size:9px;color:#8a9ba8;margin-top:2px}
+.dose-item-amount{display:flex;gap:5px;align-items:center}
+.dose-item-amount input{width:58px;min-width:0;padding:7px}
+.dose-item-amount select{width:83px;min-width:0;padding:7px}
+.dose-summary-list{display:flex;flex-wrap:wrap;gap:5px}
+.dose-summary-chip{display:inline-flex;align-items:center;gap:5px;padding:5px 8px;border-radius:9px;background:#edf8fa;color:#155a72;font-size:9px;font-weight:800}
+.dose-summary-chip small{font-size:8px;color:#588092;font-weight:700}
+.settings-grid .card{background:linear-gradient(150deg,#fff,#f8fbfd);border-color:rgba(18,100,134,.1)}
+.settings-card-icon{width:38px;height:38px;display:grid;place-items:center;border-radius:13px;background:#eaf8f8;color:#0a8492;font-size:19px}
+.settings-avatar{width:40px;height:40px;border-radius:14px}
+.settings-check{display:flex;align-items:center;gap:9px;margin:12px 0;color:var(--muted);font-size:11px}
+.settings-check input{accent-color:#0b9da8}
+.account-action-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0;border-top:1px solid var(--line)}
+.account-action-row span strong,.account-action-row span small{display:block}
+.account-action-row span strong{font-size:11px;color:var(--ink)}
+.account-action-row span small{font-size:9px;color:var(--muted);margin-top:3px}
+@media(max-width:980px){
+ .app-shell{grid-template-columns:1fr}
+ .sidebar{position:fixed;left:0;top:0;width:260px;height:100dvh;transform:translateX(-105%);transition:transform .22s ease;z-index:70}
+ .app-shell.menu-open .sidebar{transform:translateX(0)}
+ .nav-scrim{display:none;position:fixed;inset:0;z-index:60;background:rgba(5,27,46,.36);border:0}
+ .app-shell.menu-open .nav-scrim{display:block}
+ .mobile-menu-button{display:grid}
+ .main-column{width:100%}
+ .auth-wrap{grid-template-columns:minmax(260px,40%) 1fr}
+ .auth-brand{padding:24px}
+ .brand-copy h1{font-size:34px}
+}
+@media(max-width:680px){
+ .auth-wrap{grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr)}
+ .auth-brand{height:auto;min-height:190px;padding:18px 20px;display:grid;grid-template-columns:1fr 110px;grid-template-rows:auto 1fr;gap:6px 10px}
+ .auth-brand>.brand-logo{width:150px;grid-column:1;grid-row:1}
+ .auth-brand>.brand-copy{grid-column:1;grid-row:2;margin:4px 0 0}
+ .auth-brand .brand-copy h1{font-size:20px;margin:0 0 4px}
+ .auth-brand .brand-copy p,.auth-brand .brand-points,.auth-brand .brand-foot{display:none}
+ .auth-role-art{grid-column:2;grid-row:1/3;min-height:130px;margin:0;padding:6px;border:0;background:transparent;flex-direction:column;justify-content:center;gap:0}
+ .auth-role-caption{display:none}
+ .auth-role-figure{width:100%}
+ .auth-panel{height:auto;min-height:0;overflow:auto;padding:12px}
+ .auth-card{width:100%;max-width:520px;padding:18px;border-radius:19px}
+ .auth-heading{margin-bottom:12px}
+ .auth-heading h2{font-size:23px}
+ .role-grid{gap:7px;margin:12px 0}
+ .role-choice{padding:9px 5px}
+ .role-emoji{width:31px;height:31px;font-size:16px}
+ .topbar{height:64px;flex-basis:64px;padding:0 12px;gap:7px}
+ .topbar-right{gap:6px}
+ .mobile-brand{display:block;width:100px;height:36px}
+ .page-context{display:none}
+ .profile-pill{padding:4px}
+ .profile-pill .user-copy{display:none}
+ .profile-chevron{display:none}
+ .content{max-height:calc(100dvh - 64px);padding:15px 12px 85px}
+ .page-head{gap:9px;margin-bottom:15px}
+ .page-head h1{font-size:21px}
+ .page-head p{font-size:10px}
+ .grid-4{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .grid-2{grid-template-columns:1fr}
+ .chat-widget-root{right:14px;bottom:14px}
+ .chat-window{right:0;bottom:70px;width:calc(100vw - 24px);height:min(620px,calc(100dvh - 92px))}
+ .quick-help-root{right:84px;bottom:19px}
+ .quick-help-panel{right:-70px;width:min(330px,calc(100vw - 22px))}
+ .dose-medicine-row{flex-wrap:wrap}
+ .dose-item-amount{margin-left:26px}
+}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
