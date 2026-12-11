@@ -535,7 +535,6 @@ function renderPatientDashboard(){
 }
 
 function renderDoctorDashboard(){
-  const recent=[];
   const doctorCode=state.doctorProfile?.invite_code||'';
   const accessPanel=doctorCode
     ? `<div class="doctor-code-panel"><span>YOUR DOCTOR INVITE CODE</span><strong>${esc(doctorCode)}</strong><button class="btn btn-outline btn-small" data-action="copy-code" data-code="${esc(doctorCode)}">Copy code</button><p>Share this with a Guardian. Their code entry links you only to the selected patient.</p></div>`
@@ -544,7 +543,8 @@ function renderDoctorDashboard(){
   <div class="banner"><div><div class="eyebrow">MEDIMATE DOCTOR WORKSPACE</div><h2>Connected care, clearly organised.</h2><p>Review the patients who have shared access with you, manage medicine records and communicate through private one-to-one conversations.</p><button class="btn btn-primary btn-small" data-action="navigate" data-page="patients">View connected patients →</button></div><div class="banner-art">${guardianIllustrationMarkup()}</div></div>
   ${accessPanel}
   <div class="grid grid-3"><div class="card"><div class="metric"><div><div class="metric-label">Connected patients</div><div class="metric-value">${state.patients.length}</div><div class="metric-note">Guardian-authorised access</div></div><div class="metric-icon blue">♙</div></div></div><div class="card"><div class="metric"><div><div class="metric-label">Prescription records</div><div class="metric-value">${state.prescriptions.length}</div><div class="metric-note">Across linked patients</div></div><div class="metric-icon">▤</div></div></div><div class="card"><div class="metric"><div><div class="metric-label">Messages</div><div class="metric-value">${state.messages.length}</div><div class="metric-note">Private conversations</div></div><div class="metric-icon green">✉</div></div></div></div>
-  <div class="section-title"><h2>Connected patients</h2><button class="btn btn-outline btn-small" data-action="navigate" data-page="patients">View all →</button></div>${state.patients.length?`<div class="grid grid-2">${state.patients.slice(0,4).map(p=>patientCard(p,true)).join('')}</div>`:noData('No patients connected','Share your Doctor invite code with the patient’s Guardian. The Guardian connects your account to each patient individually.','🩺')}
+  <div class="section-title"><h2>Connected patients</h2><button class="btn btn-outline btn-small" data-action="navigate" data-page="patients">View all →</button></div>${state.patients.length?`<div class="grid grid-2">${state.patients.slice(0,4).map(p=>patientCard(p,true)).join('')}</div>`:noData('No patients connected','Share your Doctor invite code with the patient’s Guardian. The Guardian connects your account to each patient individually.','🩺')}`;
+
 
 }
 function renderDoctorPatients(){
