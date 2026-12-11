@@ -98,4 +98,44 @@ try{
  await page.getByRole('link',{name:'medimate.lk@gmail.com'}).waitFor();
  assert.equal(await page.getByRole('button',{name:'Emergency SOS'}).count(),0);
  await context.close();console.log('PASS synthetic guardian patient isolation, medicine action alignment, dispenser, new chat contacts and page help');
+// Exercise patient and doctor workspaces with isolated synthetic care teams.
+ for(const testRole of ['patient','doctor']){
+  const ctx=await browser.newContext({viewport:{width:1440,height:900}});
+  const uid=testRole==='patient'?pa:dr;
+  const u={...user,id:uid},tk=enc({alg:'HS256',typ:'JWT'})+'.'+enc({sub:uid,role:'authenticated',exp})+'.cWE';
+  await ctx.addInitScript(({u,tk,exp})=>{localStorage.setItem('sb-ydoshqpfdcquryungybs-auth-token',JSON.stringify({access_token:tk,refresh_token:'synthetic-test-only',expires_at:exp,expires_in:3600,token_type:'bearer',user:u}));localStorage.setItem('medimate-theme','light')},{u,tk,exp});
+  let sosCalls=0;
+  await ctx.route('https://*.supabase.co/**',async route=>{
+   const url=new URL(route.request().url()),key=url.pathname.split('/').pop();
+   let body;
+   if(key==='send_patient_sos'){sosCalls++;assert.equal(testRole,'patient');assert.equal(route.request().postDataJSON().p_patient_id,p1);body=2;}
+   else if(url.pathname.includes('/rest/v1/')){
+    body=(tables[key]||[]).filter(x=>key!=='patient_profiles'||x.id===p1);
+    for(const [k,v] of url.searchParams){if(v.startsWith('eq.'))body=body.filter(x=>String(x[k])===v.slice(3));}
+    if(route.request().headers()['accept']?.includes('application/vnd.pgrst.object+json'))body=body[0]||null;
+   }else body=url.pathname.endsWith('/user')?u:{};
+   await route.fulfill({status:200,contentType:'application/json',headers:{'access-control-allow-origin':'*'},body:JSON.stringify(body)});
+  });
+  const tab=await ctx.newPage();await tab.goto(base);
+  await tab.locator('.dashboard-character').waitFor({timeout:20000});
+  await tab.locator('.dashboard-character').evaluate(img=>img.decode());
+  await tab.screenshot({path:'ui-qa/dashboard-'+testRole+'-1440.png'});
+  await tab.getByRole('button',{name:'Open messages',exact:true}).click();
+  await tab.getByRole('button',{name:/Demo Guardian/}).waitFor();
+  if(testRole==='patient')await tab.getByRole('button',{name:/QA Doctor/}).waitFor();
+  else await tab.getByRole('button',{name:/QA Patient One/}).waitFor();
+  await tab.getByRole('button',{name:'Close chat'}).click();
+  if(testRole==='patient'){
+   await tab.getByRole('button',{name:'Emergency SOS',exact:true}).click();
+   await tab.getByRole('button',{name:'Hold for three seconds to send SOS'}).click();
+   assert.equal(sosCalls,0,'Short press must not send an SOS');
+   await tab.getByRole('button',{name:'Use confirmation instead'}).click();
+   await tab.getByRole('button',{name:'Confirm SOS',exact:true}).click();
+   await tab.getByText('SOS recorded for 2 care contacts.',{exact:false}).waitFor();
+   assert.equal(sosCalls,1);
+   await tab.screenshot({path:'ui-qa/sos-patient-1440.png'});
+   await tab.getByRole('button',{name:'Close SOS'}).click();
+  }else assert.equal(await tab.getByRole('button',{name:'Emergency SOS'}).count(),0);
+  await fit(tab);await ctx.close();console.log('PASS '+testRole+' role dashboard, linked contacts and SOS access');
+ }
 }finally{await browser.close()}
