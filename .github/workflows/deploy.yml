@@ -28,7 +28,7 @@ jobs:
           test -d dist/assets
           grep -q '/Medimate-LK/assets/' dist/index.html
           grep -q 'id="root"' dist/index.html
-          if grep -Eq '(app\\.js|styles\\.css|id="app"|/src/main\\.jsx)' dist/index.html; then
+          if grep -Eq '(app\.js|styles\.css|id="app"|/src/main\.jsx)' dist/index.html; then
             echo 'ERROR: legacy or uncompiled HTML detected in Vite dist/index.html'
             exit 1
           fi
@@ -36,7 +36,7 @@ jobs:
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: dist
+          path: './dist'
   deploy:
     needs: build
     runs-on: ubuntu-latest
@@ -53,9 +53,9 @@ jobs:
           url="https://medimatelk.github.io/Medimate-LK/index.html?verify=${GITHUB_SHA}"
           for attempt in $(seq 1 12); do
             if curl -fsSL --max-time 20 -H 'Cache-Control: no-cache' "$url" -o /tmp/medimate-live.html; then
-              if grep -q 'id="root"' /tmp/medimate-live.html && grep -Eq '/Medimate-LK/assets/index-[^"]+\\.js' /tmp/medimate-live.html && ! grep -Eq '(app\\.js|styles\\.css|id="app")' /tmp/medimate-live.html; then
+              if grep -q 'id="root"' /tmp/medimate-live.html && grep -Eq '/Medimate-LK/assets/index-[^"]+\.js' /tmp/medimate-live.html && ! grep -Eq '(app\.js|styles\.css|id="app")' /tmp/medimate-live.html; then
                 echo "LIVE VERIFIED: React root and compiled Vite asset found; legacy scripts absent."
-                grep -oE '/Medimate-LK/assets/index-[^"]+\\.js' /tmp/medimate-live.html | head -1
+                grep -oE '/Medimate-LK/assets/index-[^"]+\.js' /tmp/medimate-live.html | head -1
                 exit 0
               fi
             fi
