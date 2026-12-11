@@ -103,9 +103,9 @@ AS $function$
   );
 $function$;
 REVOKE ALL ON FUNCTION app_private.save_medication_schedule_bundle(uuid,uuid,uuid,uuid,integer,smallint[],time,numeric,text,integer[],date,date,boolean,jsonb) FROM PUBLIC,anon;
-GRANT EXECUTE ON FUNCTION app_private.save_medication_schedule_bundle(uuid,uuid,uuid,uuid,uuid,integer,smallint[],time,numeric,text,integer[],date,date,boolean,jsonb) TO authenticated;
-REVOKE ALL ON FUNCTION public.save_medication_schedule_bundle(uuid,uuid,uuid,uuid,uuid,integer,smallint[],time,numeric,text,integer[],date,date,boolean,jsonb) FROM PUBLIC,anon;
-GRANT EXECUTE ON FUNCTION public.save_medication_schedule_bundle(uuid,uuid,uuid,uuid,uuid,integer,smallint[],time,numeric,text,integer[],date,date,boolean,jsonb) TO authenticated;
+GRANT EXECUTE ON FUNCTION app_private.save_medication_schedule_bundle(uuid,uuid,uuid,uuid,integer,smallint[],time,numeric,text,integer[],date,date,boolean,jsonb) TO authenticated;
+REVOKE ALL ON FUNCTION public.save_medication_schedule_bundle(uuid,uuid,uuid,uuid,integer,smallint[],time,numeric,text,integer[],date,date,boolean,jsonb) FROM PUBLIC,anon;
+GRANT EXECUTE ON FUNCTION public.save_medication_schedule_bundle(uuid,uuid,uuid,uuid,integer,smallint[],time,numeric,text,integer[],date,date,boolean,jsonb) TO authenticated;
 
 DROP POLICY IF EXISTS prescriptions_insert ON public.prescriptions;
 CREATE POLICY prescriptions_insert ON public.prescriptions
