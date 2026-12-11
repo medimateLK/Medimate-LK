@@ -130,6 +130,19 @@ async function refreshDeviceStatus(silent=false){
   if(!silent)toast('Device status refreshed.','success');
   return true;
 }
+async function refreshNotifications(){
+ if(!state.user||state.demo)return;
+ const {data,error}=await supabase.from('notifications').select('*').order('created_at',{ascending:false}).limit(50);
+ if(error){console.warn('Notification refresh:',error.message);return;}
+ const oldUnread=state.notifications.filter(n=>!n.is_read).length;
+ state.notifications=data||[];
+ const newUnread=state.notifications.filter(n=>!n.is_read).length;
+ if(newUnread!==oldUnread&&document.visibilityState==='visible'&&!$('#modal-backdrop'))renderShell();
+}
+function syncNotificationPolling(){
+ if(window.medimateNotificationPoll)clearInterval(window.medimateNotificationPoll);
+ if(state.user&&!state.demo)window.medimateNotificationPoll=setInterval(()=>{if(document.visibilityState==='visible')refreshNotifications();},25000);
+}
 function syncDevicePolling(){
   if(window.medimateDevicePoll)clearInterval(window.medimateDevicePoll);
   if(state.user&&!state.demo&&state.role==='guardian'&&['device','dashboard'].includes(state.page)){
@@ -445,7 +458,7 @@ function renderShell() {
     ${renderChatWidget()}
     ${renderQuickHelpWidget()}
   </div>`;
-  syncDevicePolling();
+  syncDevicePolling();syncNotificationPolling();
   const chatThread=$('#chat-thread');if(chatThread)chatThread.scrollTop=chatThread.scrollHeight;
 }
 
@@ -638,8 +651,12 @@ function renderMessages(){
   <form data-form="send-message" class="message-form"><input type="hidden" name="patient_id" value="${esc(patient.id)}"><input name="message_text" maxlength="5000" placeholder="Write a message…" required><select name="recipient_user_id" data-action="chat-contact-change" style="max-width:190px;border:1px solid var(--line);border-radius:10px;padding:8px;font-size:10px" required>${contacts.map(p=>`<option value="${esc(p.id)}" ${p.id===contact?.id?'selected':''}>${esc(p.full_name||p.role)} · ${esc(p.role)}</option>`).join('')}</select><button class="btn btn-primary btn-small" ${contacts.length?'':'disabled'}>Send</button></form>${!contacts.length?'<div class="alert alert-warning">No linked contacts are available. Connect a Doctor or link the Patient account first.</div>':''}</div>`}`;
 }
 
-function renderNotifications(){return `${head('Notifications','Medication reminders, patient updates and dispenser alerts.')}${state.notifications.length?`<div class="card">${state.notifications.map(n=>`<div class="notice-item"><div class="notice-icon">${n.category==='device'?'▣':n.category==='medication'?'💊':'♢'}</div><div class="notice-copy"><strong>${esc(n.title)}</strong><p>${esc(n.body)}</p><small>${dateTime(n.created_at)}</small></div>${n.is_read?'':`<button class="btn btn-outline btn-small" data-action="mark-read" data-id="${esc(n.id)}">Mark read</button>`}</div>`).join('')}</div>`:noData('You are all caught up','New reminders and device updates will appear here.','♢')}`;}
-
+function renderNotifications(){
+ const unread=state.notifications.filter(n=>!n.is_read).length;
+ const action=unread?'<button class="btn btn-outline btn-small" data-action="mark-all-read">Mark all as read</button>':'';
+ return `${head('Notifications','Medication reminders, patient updates and dispenser alerts.',action)}
+ ${state.notifications.length?`<div class="card notification-list">${state.notifications.map(n=>`<div class="notice-item ${n.is_read?'is-read':'is-unread'}"><div class="notice-icon">${n.category==='device'?'▣':n.category==='medication'?'💊':'♢'}</div><div class="notice-copy"><strong>${esc(n.title)}</strong><p>${esc(n.body)}</p><small>${dateTime(n.created_at)}</small></div>${n.is_read?'<span class="read-state">Read</span>':`<button class="btn btn-outline btn-small" data-action="mark-read" data-id="${esc(n.id)}">Mark read</button>`}</div>`).join('')}</div>`:noData('You are all caught up','New reminders and device updates will appear here.','♢')}`;
+}
 
 function authRoleArtworkMarkup(role){
  const title=role==='doctor'?'Your care team':role==='patient'?'Your medicine companion':'Your family care team';
