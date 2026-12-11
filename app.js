@@ -212,8 +212,7 @@ function renderAuth(error='',notice='') {
         </form>
         ${state.mode==='recovery'?'':`<div class="auth-separator">OR CONTINUE WITH</div><button class="btn btn-outline" style="width:100%" type="button" data-action="google-signin"><span class="google-mark">G</span> Continue with Google</button>`}
         <p class="auth-switch">${state.mode==='signup'?'Already have an account?':state.mode==='recovery'?'Remembered your password?':'New to Medimate?'} <button class="text-link" data-action="${state.mode==='recovery'?'back-to-signin':'toggle-auth'}" type="button">${state.mode==='signup'?'Sign in':state.mode==='recovery'?'Back to sign in':'Create account'}</button></p>
-        <div style="display:flex;justify-content:center;margin-top:13px"><button type="button" class="btn btn-ghost btn-small" data-action="demo">Explore interactive demo</button></div>
-        <p style="font-size:10px;color:#9aabb8;text-align:center;margin:15px 0 0">Demo data is fictional. Real accounts require email confirmation when enabled in Supabase.</p>
+        
       </div>
     </section>
   </main>`;
@@ -434,7 +433,7 @@ function renderShell() {
       <div class="sidebar-brand"><img src="assets/medimate-logo.png" alt="Medimate"></div>
       <div class="side-caption">${esc(roleMeta[role]?.label||role)} workspace</div>
       <nav class="nav-list" id="app-nav">${nav.map(([id,icon,label])=>`<button class="nav-item ${state.page===id?'active':''}" data-action="navigate" data-page="${id}" aria-current="${state.page===id?'page':'false'}"><span class="nav-ico">${icon}</span><span>${label}</span></button>`).join('')}</nav>
-      <div class="sidebar-bottom"><div class="sidebar-note"><strong>♡ Your smart Medi Care Assistant</strong>Small reminders. Better routines. More connected care.</div></div>
+      <div class="sidebar-bottom"><div class="sidebar-note"><strong>♡ Your smart Medi Care Assistant</strong>Small reminders. Better routines. More connected care.</div><button class="nav-item sidebar-signout" type="button" data-action="sign-out"><span class="nav-ico">↪</span><span>Sign out</span></button></div>
     </aside>
     <section class="main-column">
       <header class="topbar">
@@ -449,7 +448,7 @@ function renderShell() {
             <button class="profile-pill profile-trigger" type="button" data-action="toggle-profile-menu" aria-expanded="${state.profileMenuOpen?'true':'false'}">
               <div class="avatar">${esc(initial)}</div><div class="user-copy"><strong>${esc(state.profile?.full_name||roleMeta[role].label)}</strong><span>${esc(roleMeta[role].label)}</span></div><span class="profile-chevron">⌄</span>
             </button>
-            ${state.profileMenuOpen?'<div class="profile-popover"><div class="profile-popover-head"><div class="avatar">'+esc(initial)+'</div><div><strong>'+esc(state.profile?.full_name||roleMeta[role].label)+'</strong><small>'+esc(state.user?.email||'Demo account')+'</small></div></div><div class="profile-popover-meta"><span>Account type</span><strong>'+esc(roleMeta[role].label)+'</strong><span>Member since</span><strong>'+esc(joined)+'</strong></div><button type="button" data-action="navigate" data-page="settings">Account settings <span>→</span></button></div>':''}
+            ${state.profileMenuOpen?'<div class="profile-popover"><div class="profile-popover-head"><div class="avatar">'+esc(initial)+'</div><div><strong>'+esc(state.profile?.full_name||roleMeta[role].label)+'</strong></div></div><div class="profile-popover-meta"><span>Account type</span><strong>'+esc(roleMeta[role].label)+'</strong><span>Member since</span><strong>'+esc(joined)+'</strong></div><button type="button" data-action="navigate" data-page="settings">Account settings <span>→</span></button></div>':''}
           </div>
         </div>
       </header>
@@ -536,7 +535,7 @@ function renderPatientDashboard(){
 }
 
 function renderDoctorDashboard(){
-  const recent=state.prescriptions.slice().sort((a,b)=>String(b.prescription_date||'').localeCompare(String(a.prescription_date||''))).slice(0,4);
+  const recent=[];
   const doctorCode=state.doctorProfile?.invite_code||'';
   const accessPanel=doctorCode
     ? `<div class="doctor-code-panel"><span>YOUR DOCTOR INVITE CODE</span><strong>${esc(doctorCode)}</strong><button class="btn btn-outline btn-small" data-action="copy-code" data-code="${esc(doctorCode)}">Copy code</button><p>Share this with a Guardian. Their code entry links you only to the selected patient.</p></div>`
@@ -553,7 +552,7 @@ function renderDoctorPatients(){
   ${state.patients.length?`<div class="grid grid-2">${state.patients.map(p=>{
     const meds=state.medicines.filter(m=>m.patient_id===p.id&&m.is_active);
     const rxs=state.prescriptions.filter(r=>r.patient_id===p.id).sort((a,b)=>String(b.prescription_date||'').localeCompare(String(a.prescription_date||'')));
-    return `<div class="card"><div class="patient-card"><div class="patient-avatar patient-avatar-premium">${patientAvatarEmoji(p)}</div><div class="patient-card-copy"><h3>${esc(p.full_name)}</h3><p>${p.date_of_birth?fmtDate(p.date_of_birth)+' · ':''}${esc(p.gender||'Patient')} · ${esc(p.phone||'No phone')}</p><div class="patient-meta"><span class="tag">${meds.length} active medicines</span></div></div></div><div class="section-title"><h2>Current medicines</h2><span>${meds.length} records</span></div>${meds.length?`<div class="list-stack">${meds.slice(0,4).map(m=>`<div class="list-row"><div class="row-icon">💊</div><div class="row-copy"><strong>${esc(m.name)} · ${esc(m.strength||'')}</strong><small>${esc(m.dose_amount)} ${esc(m.dose_unit)} · ${esc(m.route||'Oral')}</small></div><div><button class="btn btn-outline btn-small" data-action="edit-medicine" data-id="${esc(m.id)}">Update</button></div></div>`).join('')}</div>`:noData('No medicines recorded','No active medicine records have been shared.','💊')}<div class="section-title"><h2>Latest prescription</h2><span>${rxs.length?fmtDate(rxs[0].prescription_date):'No records'}</span></div>${rxs[0]?`<p class="metric-note">${esc(rxs[0].doctor_name||'Doctor not specified')} · ${esc(rxs[0].clinic_name||'')}</p><p class="metric-note">${esc(rxs[0].notes||rxs[0].file_name||'Prescription recorded')}</p>`:noData('No prescription history','Add a prescription record when required.','▤')}<div class="form-actions" style="justify-content:flex-start"><button class="btn btn-outline btn-small" data-action="select-patient" data-id="${esc(p.id)}" data-page="prescriptions">View prescriptions</button><button class="btn btn-secondary btn-small" data-action="open-modal" data-modal="medicine" data-patient="${esc(p.id)}">＋ Add medicine record</button><button class="btn btn-primary btn-small" data-action="open-modal" data-modal="prescription" data-patient="${esc(p.id)}">＋ Add update</button></div></div>`;
+    return `<div class="card"><div class="patient-card"><div class="patient-avatar patient-avatar-premium">${patientAvatarEmoji(p)}</div><div class="patient-card-copy"><h3>${esc(p.full_name)}</h3><p>${p.date_of_birth?fmtDate(p.date_of_birth)+' · ':''}${esc(p.gender||'Patient')} · ${esc(p.phone||'No phone')}</p><div class="patient-meta"><span class="tag">${meds.length} active medicines</span></div></div></div><div class="section-title"><h2>Current medicines</h2><span>${meds.length} records</span></div>${meds.length?`<div class="list-stack">${meds.slice(0,4).map(m=>`<div class="list-row"><div class="row-icon">💊</div><div class="row-copy"><strong>${esc(m.name)} · ${esc(m.strength||'')}</strong><small>${esc(m.dose_amount)} ${esc(m.dose_unit)} · ${esc(m.route||'Oral')}</small></div><div><button class="btn btn-outline btn-small" data-action="edit-medicine" data-id="${esc(m.id)}">Update</button></div></div>`).join('')}</div>`:noData('No medicines recorded','No active medicine records have been shared.','💊')}<div class="section-title"><h2>Latest prescription</h2><span>${rxs.length?fmtDate(rxs[0].prescription_date):'No records'}</span></div>${rxs[0]?`<p class="metric-note">${esc(rxs[0].doctor_name||'Doctor not specified')} · ${esc(rxs[0].clinic_name||'')}</p><p class="metric-note">${esc(rxs[0].notes||rxs[0].file_name||'Prescription recorded')}</p>`:noData('No prescription history','Add a prescription record when required.','▤')}<div class="form-actions" style="justify-content:flex-start"><button class="btn btn-outline btn-small" data-action="select-patient" data-id="${esc(p.id)}" data-page="prescriptions">View prescriptions</button><button class="btn btn-secondary btn-small" data-action="open-modal" data-modal="medicine" data-patient="${esc(p.id)}">＋ Add medicine record</button></div></div>`;
   }).join('')}</div>`:noData('No patients connected','Ask the patient’s Guardian to connect your Doctor account with the invite code shown on your dashboard.','🩺')}
   <div class="alert alert-info">Doctor access is limited to patients individually authorised by their Guardian. Prescription updates must reflect the responsible clinician’s instructions; Medimate does not independently prescribe or calculate doses.</div>`;
 }
@@ -1098,6 +1097,7 @@ async function submitForm(form){
     return;
   }
   if(kind==='change-password'){
+    if(!state.user)throw new Error('Please sign in again before changing your password.');
     if(state.demo){toast('Password changes are unavailable in demo mode.','');return;}
     const current=String(v.current_password||''),next=String(v.new_password||''),confirm=String(v.confirm_password||'');
     if(!current||next.length<8)throw new Error('Enter your current password and a new password of at least 8 characters.');
