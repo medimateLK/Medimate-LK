@@ -16,14 +16,34 @@ const state = {
   chatOpen: false, chatContactId: '', chatNewConversation:false, quickHelpOpen:false, profileMenuOpen:false, messengerPosition:null, dragMoved:false, scheduleDraft: null, scheduleItems:[], demoData: null, passwordRecovery: false, allowExit: false
 };
 
+const ICON_PATHS={
+dashboard:'<rect x="3" y="3" width="7" height="7" rx="1.3"/><rect x="14" y="3" width="7" height="7" rx="1.3"/><rect x="3" y="14" width="7" height="7" rx="1.3"/><rect x="14" y="14" width="7" height="7" rx="1.3"/>',
+patients:'<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/>',
+medicines:'<path d="m10.5 20.5 10-10a5.66 5.66 0 0 0-8-8l-10 10a5.66 5.66 0 0 0 8 8ZM8.5 8.5l7 7"/>',
+schedule:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 11h18M8 16h3"/>',
+prescriptions:'<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h4"/>',
+device:'<rect x="5" y="2" width="14" height="20" rx="3"/><path d="M9 6h6M9 17h6"/><circle cx="12" cy="12" r="2"/>',
+history:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+notifications:'<path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/>',
+info:'<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>',
+settings:'<path d="M12 3v2m0 14v2M3 12h2m14 0h2M5.6 5.6 7 7m10 10 1.4 1.4M18.4 5.6 17 7M7 17l-1.4 1.4"/><circle cx="12" cy="12" r="4"/>',
+logout:'<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/>',
+guardian:'<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/><path d="m9 12 2 2 4-4"/>',
+patient:'<circle cx="12" cy="7" r="4"/><path d="M4 21v-2a8 8 0 0 1 16 0v2"/>',
+doctor:'<path d="M6 3v5a6 6 0 0 0 12 0V3M4 3h4m8 0h4M12 14v3a4 4 0 0 0 8 0v-2"/><circle cx="20" cy="13" r="2"/>',
+sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42M17.65 6.35l1.42-1.42"/>',
+moon:'<path d="M20.9 13A9 9 0 0 1 11 3.1 9 9 0 1 0 20.9 13Z"/>'
+};
+function uiIcon(name,size=20){return '<svg class="ui-icon" width="'+size+'" height="'+size+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+(ICON_PATHS[name]||ICON_PATHS.info)+'</svg>';}
+
 const THEME_KEY='medimate-theme';
 function themeButtonMarkup(){
   const dark=document.documentElement.dataset.theme==='dark';
   const label=dark?'Switch to light mode':'Switch to dark mode';
-  return '<button class="btn-icon theme-toggle" type="button" data-action="toggle-theme" aria-label="'+label+'" title="'+label+'"><span aria-hidden="true">'+(dark?'☀':'☾')+'</span></button>';
+  return '<button class="btn-icon theme-toggle" type="button" data-action="toggle-theme" aria-label="'+label+'" title="'+label+'"><span aria-hidden="true">'+uiIcon(dark?'sun':'moon',19)+'</span></button>';
 }
 function applySavedTheme(){let theme='light';try{theme=localStorage.getItem(THEME_KEY)==='dark'?'dark':'light';}catch{}document.documentElement.dataset.theme=theme;document.querySelector('meta[name="theme-color"]')?.setAttribute('content',theme==='dark'?'#111d29':'#073b70');}
-function toggleTheme(){const theme=document.documentElement.dataset.theme==='dark'?'light':'dark';document.documentElement.dataset.theme=theme;try{localStorage.setItem(THEME_KEY,theme);}catch{}document.querySelector('meta[name="theme-color"]')?.setAttribute('content',theme==='dark'?'#111d29':'#073b70');document.querySelectorAll('.theme-toggle').forEach(button=>{const label=theme==='dark'?'Switch to light mode':'Switch to dark mode';button.innerHTML='<span aria-hidden="true">'+(theme==='dark'?'☀':'☾')+'</span>';button.setAttribute('aria-label',label);button.title=label;});}
+function toggleTheme(){const theme=document.documentElement.dataset.theme==='dark'?'light':'dark';document.documentElement.dataset.theme=theme;try{localStorage.setItem(THEME_KEY,theme);}catch{}document.querySelector('meta[name="theme-color"]')?.setAttribute('content',theme==='dark'?'#111d29':'#073b70');document.querySelectorAll('.theme-toggle').forEach(button=>{const label=theme==='dark'?'Switch to light mode':'Switch to dark mode';button.innerHTML='<span aria-hidden="true">'+uiIcon(theme==='dark'?'sun':'moon',19)+'</span>';button.setAttribute('aria-label',label);button.title=label;});}
 applySavedTheme();
 let lastMedimateUrl=location.href;
 function updateRoute(page,replace=false){
@@ -46,23 +66,23 @@ function navigateToPage(page){
   return true;
 }
 const roleMeta = {
-  guardian: { label: 'Guardian', emoji: '🧑‍🍼', description: 'Manage care, medicines and reminders' },
-  patient: { label: 'Patient', emoji: '🧓', description: 'View your daily medicine plan' },
-  doctor: { label: 'Doctor', emoji: '🩺', description: 'Review connected patients and prescriptions' }
+  guardian: { label: 'Guardian', emoji: 'guardian', description: 'Manage care, medicines and reminders' },
+  patient: { label: 'Patient', emoji: 'patient', description: 'View your daily medicine plan' },
+  doctor: { label: 'Doctor', emoji: 'doctor', description: 'Review connected patients and prescriptions' }
 };
 const navMap = {
   guardian: [
-    ['dashboard','🏠','Dashboard'],['patients','👥','My Patients'],['medicines','💊','Medicines'],
-    ['schedule','📅','Medicine Schedule'],['prescriptions','📋','Prescriptions'],['device','📟','Device'],
-    ['history','🕘','Medicine History'],['notifications','🔔','Notifications'],['info','📖','Info & Guide'],['settings','⚙️','Settings']
+    ['dashboard','dashboard','Dashboard'],['patients','patients','My Patients'],['medicines','medicines','Medicines'],
+    ['schedule','schedule','Medicine Schedule'],['prescriptions','prescriptions','Prescriptions'],['device','device','Device'],
+    ['history','history','Medicine History'],['notifications','notifications','Notifications'],['info','info','Info & Guide'],['settings','settings','Settings']
   ],
   patient: [
-    ['dashboard','🏠','My Dashboard'],['schedule','📅','My Schedule'],['prescriptions','📋','Prescriptions'],['history','🕘','Medicine History'],
-    ['notifications','🔔','Notifications'],['info','📖','Info & Guide'],['settings','⚙️','Profile']
+    ['dashboard','dashboard','My Dashboard'],['schedule','schedule','My Schedule'],['prescriptions','prescriptions','Prescriptions'],['history','history','Medicine History'],
+    ['notifications','notifications','Notifications'],['info','info','Info & Guide'],['settings','settings','Profile']
   ],
   doctor: [
-    ['dashboard','🏠','Dashboard'],['patients','👥','Connected Patients'],['medicines','💊','Medicine Records'],['schedule','📅','Patient Schedule'],['prescriptions','📋','Prescriptions'],
-    ['notifications','🔔','Notifications'],['info','📖','Info & Guide'],['settings','⚙️','Profile']
+    ['dashboard','dashboard','Dashboard'],['patients','patients','Connected Patients'],['medicines','medicines','Medicine Records'],['schedule','schedule','Patient Schedule'],['prescriptions','prescriptions','Prescriptions'],
+    ['notifications','notifications','Notifications'],['info','info','Info & Guide'],['settings','settings','Profile']
   ]
 };
 
@@ -201,7 +221,7 @@ function renderAuth(error='',notice='') {
     <section class="auth-panel">
       <div class="auth-card"><div class="auth-theme-row">${themeButtonMarkup()}</div>
         <div class="auth-heading"><div class="eyebrow">YOUR SECURE CARE WORKSPACE</div><h2>${state.mode==='signup'?'Create your account':state.mode==='recovery'?'Reset your password':'Sign in to continue'}</h2><p>${state.mode==='recovery'?'Enter your account email address and we will send a secure password-reset link.':'Choose how you use Medimate. The same secure sign-in works across all account types.'}</p></div>
-        ${state.mode==='recovery'?'':`<div class="role-grid">${Object.entries(roleMeta).map(([key,r])=>`<button type="button" class="role-choice ${selected===key?'active':''}" data-action="select-role" data-role="${key}"><span class="role-emoji">${r.emoji}</span><strong>${r.label}</strong></button>`).join('')}</div>`}
+        ${state.mode==='recovery'?'':`<div class="role-grid">${Object.entries(roleMeta).map(([key,r])=>`<button type="button" class="role-choice ${selected===key?'active':''}" data-action="select-role" data-role="${key}"><span class="role-emoji">${uiIcon(r.emoji,29)}</span><strong>${r.label}</strong></button>`).join('')}</div>`}
         ${notice?`<div class="alert alert-info">${esc(notice)}</div>`:''}
         ${error?`<div class="alert alert-danger">${esc(error)}</div>`:''}
         <form id="auth-form">
@@ -356,7 +376,7 @@ async function loadUserData() {
 
     const ids=state.patients.map(p=>p.id);
     const byPatient=q=>ids.length?q.in('patient_id',ids):q.eq('patient_id','00000000-0000-0000-0000-000000000000');
-    const keys=['medicines','schedules','devices','prescriptions','logs','messages','notifications','profiles','doctorPatientLinks'];
+    const keys=['medicines','medicines','devices','prescriptions','logs','messages','notifications','profiles','doctorPatientLinks'];
     const loaded=await Promise.all([
       queryTable('medicines','*',byPatient),
       queryTable('medication_schedules','*',q=>byPatient(q).order('scheduled_time')),
@@ -433,8 +453,8 @@ function renderShell() {
     <aside class="sidebar">
       <div class="sidebar-brand"><img src="assets/medimate-logo.png" alt="Medimate"></div>
       <div class="side-caption">${esc(roleMeta[role]?.label||role)} workspace</div>
-      <nav class="nav-list" id="app-nav">${nav.map(([id,icon,label])=>`<button class="nav-item ${state.page===id?'active':''}" data-action="navigate" data-page="${id}" aria-current="${state.page===id?'page':'false'}"><span class="nav-ico">${icon}</span><span>${label}</span></button>`).join('')}</nav>
-      <div class="sidebar-bottom"><div class="sidebar-note"><strong>Medimate Care</strong>Medication plans, communication and device information in one place.</div><button class="nav-item sidebar-signout" type="button" data-action="sign-out"><span class="nav-ico">🚪</span><span>Sign out</span></button></div>
+      <nav class="nav-list" id="app-nav">${nav.map(([id,icon,label])=>`<button class="nav-item ${state.page===id?'active':''}" data-action="navigate" data-page="${id}" aria-current="${state.page===id?'page':'false'}"><span class="nav-ico">${uiIcon(id,19)}</span><span>${label}</span></button>`).join('')}</nav>
+      <div class="sidebar-bottom"><div class="sidebar-note"><strong>Medimate Care</strong>Medication plans, communication and device information in one place.</div><button class="nav-item sidebar-signout" type="button" data-action="sign-out"><span class="nav-ico">${uiIcon("logout",19)}</span><span>Sign out</span></button></div>
     </aside>
     <section class="main-column">
       <header class="topbar">
