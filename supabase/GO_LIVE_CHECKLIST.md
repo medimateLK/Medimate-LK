@@ -97,7 +97,7 @@ This prototype self-registration does **not** independently verify professional 
 - [ ] Test prescription PDF/image upload, replacement and download in a real browser.
 - [ ] Test Guardian–Doctor and Guardian–Patient private conversations using separate accounts.
 
-## E. ESP32 commissioning
+## F. ESP32 commissioning
 
 Before real medication is loaded:
 
@@ -119,7 +119,7 @@ Before real medication is loaded:
 
 The remaining-runtime value is an estimate, not a guaranteed runtime. It must be calibrated after the final battery, regulator, servo and firmware duty cycle are selected.
 
-## F. Notification scope
+## G. Notification scope
 
 - [x] In-app notifications: active through Supabase tables and scheduled reminder processing.
 - [x] Guardian pre-reminder default: 15 minutes.
@@ -131,7 +131,7 @@ The remaining-runtime value is an estimate, not a guaranteed runtime. It must be
 
 The current deployed Cron job creates in-app records only. It does not send WhatsApp, SMS or external email messages.
 
-## G. Demo and safety validation
+## H. Demo and safety validation
 
 - [x] Existing test Guardian, Patient and Doctor accounts used for transaction-only role smoke tests; Doctor status was restored to pending after each test.
 - [x] Database transaction smoke test: Guardian medicine/device registration, all 21 slots, schedule create/edit/pause/reactivate, slot release/reservation and occupied-slot conflict rejection.
