@@ -1052,6 +1052,19 @@ async function submitForm(form){
     toast('Professional details saved. Your account is self-registered; credentials have not been independently verified.','success');
     return;
   }
+  if(kind==='change-password'){
+    if(state.demo){toast('Password changes are unavailable in demo mode.','');return;}
+    const current=String(v.current_password||''),next=String(v.new_password||''),confirm=String(v.confirm_password||'');
+    if(!current||next.length<8)throw new Error('Enter your current password and a new password of at least 8 characters.');
+    if(next!==confirm)throw new Error('The new passwords do not match.');
+    if(next===current)throw new Error('Choose a password different from your current password.');
+    const email=state.user?.email;if(!email)throw new Error('This account has no email address for password verification.');
+    const {error:reauthError}=await supabase.auth.signInWithPassword({email,password:current});
+    if(reauthError)throw new Error('Current password is incorrect. Please check it and try again.');
+    const {error:updateError}=await supabase.auth.updateUser({password:next});
+    if(updateError)throw updateError;
+    form.reset();toast('Password updated successfully.','success');return;
+  }
   if(kind==='save-profile'){
     const payload={full_name:v.full_name,phone:v.phone};if(state.demo){state.profile={...state.profile,...payload};renderShell();toast('Demo profile updated.','success');return;}
     const {data:savedProfile,error}=await supabase.from('profiles').update(payload).eq('id',state.user.id).select().single();if(error)throw error;if(!savedProfile)throw new Error('Profile changes were not saved.');state.profile={...state.profile,...savedProfile};renderShell();toast('Profile updated.','success');return;
