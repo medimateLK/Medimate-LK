@@ -1032,6 +1032,7 @@ async function submitForm(form){
     closeModal();await finishSavedMutation('Patient details saved.');return;
   }
   if(kind==='save-medicine'){
+    if(state.role!=='guardian')throw new Error('Medicine changes require Guardian approval. Doctor proposals are not yet available; no active record was changed.');
     
     const current=form.dataset.id?state.medicines.find(m=>m.id===form.dataset.id):null;
     const image=fd.get('image');
