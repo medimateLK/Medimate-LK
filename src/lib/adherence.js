@@ -11,7 +11,7 @@ export function eligibleOccurrences({schedules=[],items=[],medicines=[],logs=[],
  const selected=items.filter(i=>i.schedule_id===s.id);
  const doseItems=selected.length?selected:[{medicine_id:s.medicine_id,dose_amount:s.dose_amount,dose_unit:s.dose_unit}];
  const related=logs.filter(l=>l.schedule_id===s.id&&l.scheduled_for&&Math.abs(new Date(l.scheduled_for)-scheduledFor)<60000);
- const confirmed=related.filter(l=>['taken','delayed'].includes(l.status)&&!['device','dispenser','slot_open','device_button','device_sensor'].includes(l.confirmation_source)).sort((a,b)=>new Date(b.confirmed_at||b.created_at)-new Date(a.confirmed_at||a.created_at));
+ const confirmed=related.filter(l=>['taken','delayed'].includes(l.status)&&['manual','guardian','patient'].includes(l.confirmation_source)).sort((a,b)=>new Date(b.confirmed_at||b.created_at)-new Date(a.confirmed_at||a.created_at));
  const verifiedIds=new Set(confirmed.map(l=>l.medicine_id));
  const allConfirmed=doseItems.every(i=>verifiedIds.has(i.medicine_id));
  const elapsed=(now-scheduledFor)/60000;
