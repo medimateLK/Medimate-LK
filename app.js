@@ -440,6 +440,7 @@ function renderShell() {
       ${state.dataLoadErrors.length?`<div class="data-load-warning" role="status"><strong>Some saved information could not be loaded.</strong><span>Unavailable sections: ${state.dataLoadErrors.map(esc).join(", ")}. Your saved records are not deleted. Retry after checking your connection.</span><button class="btn btn-outline btn-small" type="button" data-action="retry-data-load">↻ Retry loading</button></div>`:""}<main class="content" id="page-content">${renderCurrentPage()}</main>
     </section>
     ${renderChatWidget()}
+    ${renderQuickHelpWidget()}
   </div>`;
   syncDevicePolling();
   const chatThread=$('#chat-thread');if(chatThread)chatThread.scrollTop=chatThread.scrollHeight;
