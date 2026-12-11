@@ -152,7 +152,7 @@ function setDemo(role) {
   state.demoData=demoSeed();state.deviceEvents=[];
   const patient={...state.demoData.patients[0],created_by:role==='guardian'?'demo-user':'demo-guardian',linked_user_id:role==='patient'?'demo-user':'demo-patient-user'};
   state.patients=[patient];
-  state.medicines=state.demoData.medicines;state.schedules=state.demoData.schedules;state.devices=state.demoData.devices;
+  state.medicines=state.demoData.medicines;state.schedules=state.demoData.schedules;state.scheduleItems=state.schedules.map((row,index)=>({id:'demo-dose-item-'+index,schedule_id:row.id,medicine_id:row.medicine_id,dose_amount:row.dose_amount||1,dose_unit:row.dose_unit||'tablet',position:1}));state.devices=state.demoData.devices;
   state.prescriptions=state.demoData.prescriptions;state.logs=state.demoData.logs;
   state.doctorPatientLinks=[{doctor_user_id:role==='doctor'?'demo-user':'demo-doctor',patient_id:patient.id,status:'active'}];
   const directory=[{id:'demo-guardian',role:'guardian',full_name:'Shavindya Perera',email:'guardian.demo@example.com'},{id:'demo-patient-user',role:'patient',full_name:'Nimal Perera',email:'patient.demo@example.com'},{id:'demo-doctor',role:'doctor',full_name:'Dr. Senuri Perera',email:'doctor.demo@example.com'}];
@@ -1080,16 +1080,20 @@ function closeModal(){ $('#modal-backdrop')?.remove(); }
 function resumeScheduleDraft(draft,medicineId=''){
   if(!draft)return;
   state.selectedPatient=draft.patient_id||state.selectedPatient;
+  const selectedIds=[...(Array.isArray(draft.medicine_ids)?draft.medicine_ids:[])];
+  if(draft.medicine_id&&!selectedIds.includes(draft.medicine_id))selectedIds.push(draft.medicine_id);
+  if(medicineId&&!selectedIds.includes(medicineId))selectedIds.push(medicineId);
   renderModal('schedule');
   const form=$('#modal-backdrop form[data-form="save-schedule"]');
   if(!form)return;
-  Object.entries(draft).forEach(([name,value])=>{
+  Object.entries(draft).filter(([name])=>name!=='medicine_ids'&&name!=='medicine_id').forEach(([name,value])=>{
     const control=form.elements.namedItem(name);
     if(control&&typeof value!=='undefined')control.value=value;
   });
+  form.querySelectorAll('input[name="medicine_ids"]').forEach(control=>{control.checked=selectedIds.includes(control.value);});
+  const primary=form.elements.namedItem('medicine_id');if(primary)primary.value=selectedIds[0]||'';
   const device=form.elements.namedItem('device_id');
   if(device)device.dispatchEvent(new Event('change',{bubbles:true}));
-  if(medicineId&&form.elements.namedItem('medicine_id'))form.elements.namedItem('medicine_id').value=medicineId;
   if(draft.slot_number&&form.elements.namedItem('slot_number'))form.elements.namedItem('slot_number').value=draft.slot_number;
 }
 function closeModalAndRestoreSchedule(){
@@ -1232,7 +1236,7 @@ app.addEventListener('click',async e=>{
     if(action==='edit-medicine'){renderModal('medicine',btn.dataset.id);}
     if(action==='add-medicine-from-schedule'){
       const form=$('#modal-backdrop form[data-form="save-schedule"]');if(!form)throw new Error('The schedule form is no longer open.');
-      state.scheduleDraft=Object.fromEntries(new FormData(form).entries());state.selectedPatient=state.scheduleDraft.patient_id||state.selectedPatient;
+      state.scheduleDraft=Object.fromEntries(new FormData(form).entries());state.scheduleDraft.medicine_ids=new FormData(form).getAll('medicine_ids');state.selectedPatient=state.scheduleDraft.patient_id||state.selectedPatient;
       closeModal();renderModal('medicine');return;
     }
     if(action==='delete-medicine'){
