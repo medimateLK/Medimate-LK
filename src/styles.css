@@ -55,3 +55,11 @@ body{background:radial-gradient(ellipse at 82% 4%,#c9f5fa 0,transparent 36%),rad
 .field{background:rgba(255,255,255,.94);border-color:#b8dce6}
 .dark .field{background:#0c1d32;border-color:#426175}
 @media(prefers-reduced-motion:reduce){.panel,.primary-btn,.secondary-btn{transition:none!important}}
+
+/* Authentication controls: icons must never collide with browser autofill text. */
+.mm-auth input.field{box-sizing:border-box;min-height:56px;padding-left:3.1rem!important;padding-right:1rem!important;line-height:1.4;font-size:1rem}
+.mm-auth input[name="password"].field{padding-right:5.25rem!important}
+.mm-auth input.field:focus{outline:3px solid rgba(20,184,166,.18);outline-offset:1px;border-color:#0d9488}
+.mm-auth input.field:-webkit-autofill,.mm-auth input.field:-webkit-autofill:hover,.mm-auth input.field:-webkit-autofill:focus{-webkit-text-fill-color:#102f51;box-shadow:0 0 0 100px #effcff inset!important;transition:background-color 9999s ease-out}
+.dark .mm-auth input.field:-webkit-autofill{-webkit-text-fill-color:#f8fafc;box-shadow:0 0 0 100px #10263c inset!important}
+@media(max-width:1023px){.mm-auth{background:radial-gradient(circle at 80% 0%,#bff5ed,transparent 38%),#effaff}.dark .mm-auth{background:#020b1d}}
