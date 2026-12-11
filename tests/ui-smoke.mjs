@@ -54,7 +54,12 @@ try{
  const tables={profiles:[profile,{id:pa,role:'patient',full_name:'QA Patient One',account_status:'active'},{id:pb,role:'patient',full_name:'QA Patient Two',account_status:'active'},{id:dr,role:'doctor',full_name:'QA Doctor',account_status:'active'}],guardian_patient_links:[{patient_id:p1,guardian_user_id:id},{patient_id:p2,guardian_user_id:id}],doctor_patient_links:[{patient_id:p1,doctor_user_id:dr,status:'active'}],patient_profiles:[{id:p1,full_name:'QA Patient One',created_by:id,linked_user_id:pa,date_of_birth:'1980-01-01',gender:'female'},{id:p2,full_name:'QA Patient Two',created_by:id,linked_user_id:pb,date_of_birth:'1990-01-01',gender:'male'}],medicines:[{id:'m1',patient_id:p1,name:'QA Medicine Alpha',strength:'Demo',dose_amount:1,dose_unit:'tablet',is_active:true},{id:'m2',patient_id:p2,name:'QA Medicine Beta',strength:'Demo',dose_amount:2,dose_unit:'tablet',is_active:true}],devices:[{id:did,patient_id:p1,device_name:'QA Dispenser',device_code:'QA-01',status:'offline'}],device_slots:[{id:'slot1',device_id:did,slot_number:1,medicine_id:'m1'}]};
  await context.route('https://*.supabase.co/**',async route=>{
   const u=new URL(route.request().url());const key=u.pathname.split('/').pop();
-  let body=u.pathname.includes('/rest/v1/')?(tables[key]||[]):u.pathname.endsWith('/user')?user:{};if(u.pathname.includes('/rest/v1/')&&u.searchParams.get('id')?.startsWith('eq.'))body=body.filter(x=>x.id===u.searchParams.get('id').slice(3));if(route.request().headers()['accept']?.includes('application/vnd.pgrst.object+json')&&Array.isArray(body))body=body[0]||null;
+  if(key==='create_patient_with_guardian'){
+ const payload=route.request().postDataJSON();assert.equal(payload.p_email,'new-patient@example.invalid');assert.equal(payload.p_full_name,'QA New Patient');assert.equal(payload.p_date_of_birth,'2010-04-10');
+ const newPatient={id:'88888888-8888-4888-8888-888888888888',created_by:id,linked_user_id:null,full_name:payload.p_full_name,email:payload.p_email,date_of_birth:payload.p_date_of_birth,gender:payload.p_gender,link_code:'A123456789012345678901234567890B'};
+ tables.patient_profiles.push(newPatient);tables.guardian_patient_links.push({patient_id:newPatient.id,guardian_user_id:id});
+ await route.fulfill({status:200,contentType:'application/json',headers:{'access-control-allow-origin':'*'},body:JSON.stringify(newPatient)});return;
+ }let body=u.pathname.includes('/rest/v1/')?(tables[key]||[]):u.pathname.endsWith('/user')?user:{};if(u.pathname.includes('/rest/v1/')&&u.searchParams.get('id')?.startsWith('eq.'))body=body.filter(x=>x.id===u.searchParams.get('id').slice(3));if(route.request().headers()['accept']?.includes('application/vnd.pgrst.object+json')&&Array.isArray(body))body=body[0]||null;
   await route.fulfill({status:200,contentType:'application/json',headers:{'access-control-allow-origin':'*'},body:JSON.stringify(body)});
  });
  const page=await context.newPage();await page.goto(base);
@@ -69,6 +74,15 @@ try{
  await fit(page);await page.screenshot({path:'ui-qa/medicines-dark-390.png',fullPage:true});
  await page.getByLabel('Select active patient').selectOption(p2);
  await page.getByText('QA Medicine Beta',{exact:true}).waitFor();assert.equal(await page.getByText('QA Medicine Alpha',{exact:true}).count(),0);
+ assert.equal(new URL(page.url()).searchParams.get('page'),'medicines');
+ await page.reload();await page.getByText('QA Medicine Beta',{exact:true}).waitFor();assert.equal(await page.getByLabel('Select active patient').inputValue(),p2);
+ await page.goBack();await page.getByRole('heading',{name:'Dashboard',exact:true}).waitFor();
+ assert.equal(new URL(page.url()).searchParams.get('page'),null);
+ await page.goForward();await page.getByText('QA Medicine Beta',{exact:true}).waitFor();
+ await page.getByRole('button',{name:'Back to previous page'}).click();await page.getByRole('heading',{name:'Dashboard',exact:true}).waitFor();
+ assert.equal(await page.getByRole('button',{name:'Back to previous page'}).count(),0);
+ console.log('PASS browser back, forward, reload and selected patient persistence');
+
  await page.getByLabel('Select active patient').selectOption(p1);
  await page.getByRole('button',{name:'Open navigation'}).click();
  await page.getByRole('button',{name:'Smart Dispenser',exact:true}).click();
@@ -96,7 +110,15 @@ try{
  await page.getByRole('heading',{name:'Welcome to your care guide'}).waitFor();
  assert.equal(await page.getByRole('button',{name:'Help and quick actions'}).count(),0);
  await page.getByRole('link',{name:'medimate.lk@gmail.com'}).waitFor();
+ await page.getByRole('button',{name:'Open navigation'}).click();await page.getByRole('button',{name:'Go to dashboard'}).click();
+ await page.getByRole('heading',{name:'Dashboard',exact:true}).waitFor();assert.equal(new URL(page.url()).searchParams.get('page'),null);assert.equal(await page.getByRole('button',{name:'Back to previous page'}).count(),0);
+ console.log('PASS logo home returns to history root');
+
  assert.equal(await page.getByRole('button',{name:'Emergency SOS'}).count(),0);
+ await page.getByRole('button',{name:'Open navigation'}).click();await page.getByRole('button',{name:'My Patients',exact:true}).click();await page.getByRole('button',{name:'Add Patient',exact:true}).click();
+ const modal=page.getByRole('dialog',{name:'Add Patient'});await modal.locator('[name=full_name]').fill('QA New Patient');await modal.locator('[name=date_of_birth]').fill('2010-04-10');await modal.locator('[name=email]').fill('new-patient@example.invalid');await modal.locator('[name=gender]').selectOption('male');await modal.getByRole('button',{name:'Save',exact:true}).click();
+ await page.getByText('Awaiting patient account',{exact:true}).waitFor();assert.equal(await page.getByLabel('Select active patient').inputValue(),'88888888-8888-4888-8888-888888888888');
+ await page.screenshot({path:'ui-qa/patient-created-390.png',fullPage:true});console.log('PASS guardian creates unlinked patient with DOB, email and invitation');
  await context.close();console.log('PASS synthetic guardian patient isolation, medicine action alignment, dispenser, new chat contacts and page help');
 // Exercise patient and doctor workspaces with isolated synthetic care teams.
  for(const testRole of ['patient','doctor']){
