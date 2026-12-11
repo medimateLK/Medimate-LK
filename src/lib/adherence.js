@@ -11,13 +11,13 @@ export function eligibleOccurrences({schedules=[],items=[],medicines=[],logs=[],
  const selected=items.filter(i=>i.schedule_id===s.id);
  const doseItems=selected.length?selected:[{medicine_id:s.medicine_id,dose_amount:s.dose_amount,dose_unit:s.dose_unit}];
  const related=logs.filter(l=>l.schedule_id===s.id&&l.scheduled_for&&Math.abs(new Date(l.scheduled_for)-scheduledFor)<60000);
- const confirmed=related.filter(l=>['taken','delayed'].includes(l.status)&&l.confirmation_source!=='device'&&l.confirmation_source!=='dispenser'&&l.confirmation_source!=='slot_open').sort((a,b)=>new Date(b.confirmed_at||b.created_at)-new Date(a.confirmed_at||a.created_at));
+ const confirmed=related.filter(l=>['taken','delayed'].includes(l.status)&&!['device','dispenser','slot_open','device_button','device_sensor'].includes(l.confirmation_source)).sort((a,b)=>new Date(b.confirmed_at||b.created_at)-new Date(a.confirmed_at||a.created_at));
  const verifiedIds=new Set(confirmed.map(l=>l.medicine_id));
  const allConfirmed=doseItems.every(i=>verifiedIds.has(i.medicine_id));
  const elapsed=(now-scheduledFor)/60000;
  const explicitMissed=related.some(l=>l.status==='missed');
  const status=allConfirmed?(confirmed.some(l=>l.status==='delayed'||new Date(l.confirmed_at||l.created_at)>new Date(scheduledFor.getTime()+graceMinutes*60000))?'Delayed':'Taken'):explicitMissed||elapsed>missedMinutes?'Missed':elapsed>graceMinutes?'Overdue':elapsed>=0?'Due':'Upcoming';
- return {id:s.id+'|'+day,scheduleId:s.id,patientId:s.patient_id,scheduledFor:scheduledFor.toISOString(),time:String(s.scheduled_time||'').slice(0,5),items:doseItems.map(i=>({...i,medicine:medicines.find(m=>m.id===i.medicine_id)})),logs:related,status,confirmed:allConfirmed,eligible:elapsed>=0,deviceEvents:related.filter(l=>['device','dispenser','slot_open'].includes(l.confirmation_source))};
+ return {id:s.id+'|'+day,scheduleId:s.id,patientId:s.patient_id,scheduledFor:scheduledFor.toISOString(),time:String(s.scheduled_time||'').slice(0,5),items:doseItems.map(i=>({...i,medicine:medicines.find(m=>m.id===i.medicine_id)})),logs:related,status,confirmed:allConfirmed,eligible:elapsed>=0,deviceEvents:related.filter(l=>['device','dispenser','slot_open','device_button','device_sensor'].includes(l.confirmation_source))};
  }).sort((a,b)=>a.scheduledFor.localeCompare(b.scheduledFor));
 }
 export function adherenceSummary(occurrences){const eligible=occurrences.filter(o=>o.eligible);const confirmed=eligible.filter(o=>o.confirmed).length;return {scheduled:occurrences.length,eligible:eligible.length,confirmed,missed:eligible.filter(o=>o.status==='Missed').length,overdue:eligible.filter(o=>o.status==='Overdue').length,percent:eligible.length?Math.round(100*confirmed/eligible.length):null}}
