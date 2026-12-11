@@ -41,3 +41,17 @@ select option{color:#0f172a;background:#fff}
 .modal-scroll .modal-submit{position:sticky;bottom:0;z-index:2;display:flex;width:100%;justify-content:center;margin-top:1rem;padding-top:.85rem;padding-bottom:calc(.85rem + env(safe-area-inset-bottom));border-top:1px solid rgba(148,163,184,.45);box-shadow:0 -6px 16px rgba(15,23,42,.07);}
 .dark .modal-scroll .modal-submit{border-top-color:rgba(148,163,184,.3);}
 @media(max-width:400px){.modal-scroll{max-height:calc(100dvh - 1rem)}.panel{min-width:0}.modal-scroll form{overflow-wrap:anywhere}}
+
+/* MediMate exhibition design system: layered sea-glass surfaces and readable ink. */
+:root{--mm-ink:#102f51;--mm-sea:#0d9488;--mm-sky:#e8f9ff}
+body{background:radial-gradient(ellipse at 82% 4%,#c9f5fa 0,transparent 36%),radial-gradient(ellipse at 18% 84%,#d8f9ed 0,transparent 36%),#effaff}
+.dark body{background:#020b1d}
+.panel{border:1px solid rgba(126,207,222,.37);background:linear-gradient(140deg,rgba(255,255,255,.96),rgba(235,250,255,.9));border-radius:22px;box-shadow:0 9px 30px rgba(10,68,102,.065),0 1px 3px rgba(10,68,102,.04);transition:box-shadow .2s ease,border-color .2s ease}
+.panel:hover{box-shadow:0 12px 34px rgba(10,68,102,.09)}
+.dark .panel{background:linear-gradient(145deg,rgba(23,42,66,.96),rgba(13,37,53,.94));border-color:rgba(94,234,212,.17);box-shadow:0 10px 30px rgba(0,0,0,.12)}
+.page-stack>.panel:nth-of-type(n){background:linear-gradient(140deg,rgba(255,255,255,.96),rgba(235,250,255,.9))}
+.dark .page-stack>.panel:nth-of-type(n){background:linear-gradient(145deg,rgba(23,42,66,.96),rgba(13,37,53,.94))}
+.primary-btn{box-shadow:0 6px 16px rgba(13,115,119,.18)}
+.field{background:rgba(255,255,255,.94);border-color:#b8dce6}
+.dark .field{background:#0c1d32;border-color:#426175}
+@media(prefers-reduced-motion:reduce){.panel,.primary-btn,.secondary-btn{transition:none!important}}
