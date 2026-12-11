@@ -800,3 +800,19 @@ button,.btn,.btn-icon{font-family:var(--font-ui)}
  .dose-item-amount{margin-left:26px}
 }
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
+
+/* Brand area and sidebar palette: the supplied white-backed logo now blends into the sidebar surface */
+.sidebar{background:linear-gradient(180deg,#ffffff 0%,#f6fbfd 58%,#eef6fa 100%);color:#254c67;border-right:1px solid #e5eef3}
+.sidebar-brand{border-bottom:1px solid #e8f0f4}
+.sidebar-brand img{width:188px;height:78px;object-fit:contain;background:transparent;border-radius:0;padding:0;box-shadow:none}
+.side-caption{color:#8ba2b1}
+.nav-item{color:#5d788d}
+.nav-item:hover{background:#e9f5f7;color:#0b7186}
+.nav-item.active{background:linear-gradient(105deg,#0b648b,#10a5a9);color:#fff;box-shadow:0 7px 17px rgba(10,105,137,.15)}
+.sidebar-note{border-color:#dce9ef;background:linear-gradient(145deg,#fff,#eff7fa);color:#6a8394}
+.sidebar-note strong{color:#174e70}
+html[data-theme="dark"] .sidebar{background:linear-gradient(180deg,#f8fcfd,#eef6fa);color:#254c67}
+html[data-theme="dark"] .sidebar-brand{border-bottom-color:#e8f0f4}
+html[data-theme="dark"] .nav-item{color:#5d788d}
+html[data-theme="dark"] .nav-item:hover{background:#e9f5f7;color:#0b7186}
+html[data-theme="dark"] .sidebar-note{border-color:#dce9ef;background:linear-gradient(145deg,#fff,#eff7fa);color:#6a8394}
