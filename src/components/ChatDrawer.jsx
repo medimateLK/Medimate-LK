@@ -9,19 +9,21 @@ import CareAvatar from './CareAvatar';
 
 export function ChatDrawer({open,onClose,fullPage=false,target=null}){
  const {patientId,patient,data,role,setPatientId,refresh,busy}=useCare();
+ // A deep link opens one thread once; switching patients must return to their list.
+ const handledTarget=useRef(null);
  if(!open&&!fullPage)return null;
- return <Conversation key={patientId||'no-patient'} {...{patientId,patient,data,role,setPatientId,refresh,busy,onClose,fullPage,target}}/>;
+ return <Conversation key={patientId||'no-patient'} {...{patientId,patient,data,role,setPatientId,refresh,busy,onClose,fullPage,target,handledTarget}}/>;
 }
-function Conversation({patientId,patient,data,role,setPatientId,refresh,busy,onClose,fullPage,target}){
+function Conversation({patientId,patient,data,role,setPatientId,refresh,busy,onClose,fullPage,target,handledTarget}){
  const {user}=useAuth(),uid=user?.id;
  useEffect(()=>{if(patientId)refresh()},[patientId,refresh]);
  const contacts=useMemo(()=>contactsForPatient(data,patientId,uid),[data,patientId,uid]);
  const [selected,setSelected]=useState('');
  const [search,setSearch]=useState(''),[message,setMessage]=useState(''),[error,setError]=useState(''),[sending,setSending]=useState(false);
- const feed=useRef(null),request=useRef(false),handledTarget=useRef(null);
+ const feed=useRef(null),request=useRef(false);
  const active=contacts.find(c=>c.id===selected)||null;
  const messages=useMemo(()=>threadMessages(data.messages,patientId,uid,active?.id),[data.messages,patientId,uid,active?.id]);
- useEffect(()=>{if(target&&target!==handledTarget.current&&target.patientId===patientId&&contacts.some(c=>c.id===target.contactId)){handledTarget.current=target;setSelected(target.contactId)}},[target,patientId,contacts]);
+ useEffect(()=>{if(target&&target!==handledTarget.current&&target.patientId===patientId&&contacts.some(c=>c.id===target.contactId)){handledTarget.current=target;setSelected(target.contactId)}},[target,patientId,contacts,handledTarget]);
  useEffect(()=>{setMessage('');setError('');if(feed.current)feed.current.scrollTop=feed.current.scrollHeight},[active?.id]);
  useEffect(()=>{if(feed.current)feed.current.scrollTop=feed.current.scrollHeight},[messages.length]);
  const unreadIds=messages.filter(m=>m.recipient_user_id===uid&&!m.read_at).map(m=>m.id);
