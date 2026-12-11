@@ -13,7 +13,7 @@ export async function loadCareData(user,role){
  const byPatient=async(name,table)=>{out[name]=unwrap(await supabase.from(table).select('*').in('patient_id',ids),'load '+name)};
  await Promise.all([byPatient('approvals','care_change_requests'),byPatient('medicines','medicines'),byPatient('schedules','medication_schedules'),...(role==='guardian'?[byPatient('devices','devices')]:[]),byPatient('prescriptions','prescriptions'),byPatient('logs','medication_logs'),byPatient('messages','messages'),byPatient('links','doctor_patient_links')]);
  const userIds=new Set([user.id]);patients.forEach(p=>{if(p.created_by)userIds.add(p.created_by);if(p.linked_user_id)userIds.add(p.linked_user_id)});out.links.filter(l=>l.status==='active').forEach(l=>userIds.add(l.doctor_user_id));const guardianLinks=unwrap(await supabase.from('guardian_patient_links').select('guardian_user_id,patient_id').in('patient_id',ids),'guardian links');guardianLinks.forEach(l=>userIds.add(l.guardian_user_id));out.guardianLinks=guardianLinks;
- out.profiles=unwrap(await supabase.from('profiles').select('id,role,full_name,avatar_url').in('id',[...userIds]),'care contacts');
+ out.profiles=unwrap(await supabase.from('profiles').select('id,role,full_name,avatar_url,gender,avatar_variant').in('id',[...userIds]),'care contacts');
  const deviceIds=out.devices.map(d=>d.id);if(role==='guardian'&&deviceIds.length){const [events,slots]=await Promise.all([supabase.from('device_events').select('*').in('device_id',deviceIds).order('occurred_at',{ascending:false}).limit(100),supabase.from('device_slots').select('*').in('device_id',deviceIds)]);out.events=unwrap(events,'device events');out.slots=unwrap(slots,'device slots')}
  return out;
 }
