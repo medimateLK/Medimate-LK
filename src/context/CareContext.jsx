@@ -1,0 +1,9 @@
+import React,{createContext,useContext,useEffect,useState,useCallback} from 'react';
+import {useAuth} from './AuthContext';import {loadCareData} from '../lib/data';import {supabase} from '../lib/supabase';
+const CareContext=createContext(null);const initial={patients:[],medicines:[],schedules:[],devices:[],prescriptions:[],logs:[],messages:[],notifications:[],profiles:[],links:[],events:[],slots:[]};
+export function CareProvider({children}){const {user}=useAuth();const [role,setRole]=useState('guardian'),[data,setData]=useState(initial),[patientId,setPatientId]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState('');
+ const refresh=useCallback(async()=>{if(!user)return;setBusy(true);setError('');try{const {data:profile,error:profileError}=await supabase.from('profiles').select('*').eq('id',user.id).maybeSingle();if(profileError)throw profileError;const nextRole=['guardian','patient','doctor'].includes(profile?.role)?profile.role:'guardian';setRole(nextRole);const result=await loadCareData(user,nextRole);setData(result);setPatientId(old=>result.patients.some(p=>p.id===old)?old:result.patients[0]?.id||'')}catch(e){setError(e.message)}finally{setBusy(false)}},[user]);
+ useEffect(()=>{if(user)refresh();else{setData(initial);setPatientId('')}},[user,refresh]);
+ useEffect(()=>{if(!user)return;const channel=supabase.channel('medimate-v2-'+user.id).on('postgres_changes',{event:'*',schema:'public',table:'messages'},()=>refresh()).on('postgres_changes',{event:'*',schema:'public',table:'notifications',filter:'recipient_user_id=eq.'+user.id},()=>refresh()).subscribe();return()=>{supabase.removeChannel(channel)}},[user,refresh]);
+ return <CareContext.Provider value={{role,data,patientId,setPatientId,patient:data.patients.find(p=>p.id===patientId)||null,refresh,busy,error}}>{children}</CareContext.Provider>}
+export const useCare=()=>useContext(CareContext);
