@@ -229,3 +229,25 @@ select option{color:var(--ink);background:var(--surface)}
 .patient-details-form{display:flex;flex-direction:column;gap:18px}.patient-details-form fieldset{min-width:0}.patient-details-form legend{font-size:1rem;font-weight:750;margin-bottom:10px}.patient-details-form label{display:flex;flex-direction:column;gap:5px;font-size:.86rem;font-weight:600}.patient-form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.patient-form-grid .wide{grid-column:1/-1}.patient-details-form textarea{resize:vertical;min-height:65px;font-weight:400}.patient-history{border-top:1px solid var(--line);margin-top:12px;padding-top:10px}.patient-history summary{cursor:pointer;color:var(--accent);font-weight:650;font-size:.9rem}.patient-history>div{margin-top:10px;font-size:.83rem}.patient-history>div p{color:var(--muted);white-space:pre-wrap;overflow-wrap:anywhere}.workspace-scroll{min-height:0;scroll-padding-top:12px}.workspace-scroll>.clinical-page{padding-top:2px}.clinical-page>.page-stack>.section-heading{flex-shrink:0;align-items:center;padding-top:2px}.app-content{min-height:0}.app-header{position:relative;z-index:5}.app-content .workspace-scroll{padding-top:4px}.section-heading>div{min-width:0;flex-wrap:wrap}.patient-details-form .modal-action-row{padding-bottom:calc(8px + env(safe-area-inset-bottom))}@media(max-width:640px){.patient-form-grid{grid-template-columns:1fr}.patient-form-grid .wide{grid-column:auto}.clinical-page>.page-stack>.section-heading{align-items:flex-start;gap:10px}.clinical-page>.page-stack>.section-heading>div{width:100%;gap:6px}.clinical-page>.page-stack>.section-heading>div button{font-size:.8rem;min-height:40px;padding:8px 10px}.app-header{z-index:5}.workspace-scroll{scroll-padding-top:8px}}
 
 .patient-signup-choice{border:1px solid var(--line);padding:10px;border-radius:10px;display:flex;flex-direction:column;gap:8px}.auth-form .patient-signup-choice label{display:flex;flex-direction:row;align-items:center;gap:8px;font-weight:500}.patient-signup-choice input{accent-color:var(--accent)}
+
+/* Branding, role portraits and a calmer patient picker. */
+.auth-role-illustration{width:100%;height:88px;object-fit:contain;object-position:bottom center;display:block}
+.auth-roles button{min-height:145px;padding:8px 6px}
+.auth-roles button>span[role="img"]{margin-bottom:0}
+.app-patient-select{background:transparent;border:0;border-radius:8px;box-shadow:none;padding:6px 9px;gap:9px;width:220px}
+.app-patient-select:hover,.app-patient-select:focus-within{background:var(--canvas)}
+.app-patient-select label{gap:3px;min-width:0;flex:1;display:flex;flex-direction:column}
+.app-patient-select .patient-select-label{color:var(--muted);font-size:.72rem;font-weight:500}
+.app-patient-select select{appearance:none;-webkit-appearance:none;border:0;background:transparent;color:var(--ink);padding:2px 0;min-height:24px;line-height:1.3;font-size:.93rem;font-weight:650;outline-offset:2px}
+.patient-select-chevron{color:var(--muted);flex-shrink:0;pointer-events:none}
+.brand-loading-logo{overflow:visible;animation:none!important}
+.animated-brand{width:100%;position:relative;isolation:isolate}
+.animated-brand .brand-complete{opacity:0;animation:brand-finish .25s .70s ease-out forwards}
+.animated-brand .brand-complete>span,.animated-brand .brand-piece>span{width:100%!important;display:block}
+.brand-pieces{position:absolute;inset:0;animation:brand-pieces-out .22s .73s ease-out forwards}
+.brand-piece{position:absolute;inset:0;opacity:0;animation:brand-letter .28s var(--delay) cubic-bezier(.2,.8,.4,1) both}
+@keyframes brand-letter{0%{opacity:0;transform:translateY(6px) scale(.97)}70%{opacity:1;transform:translateY(-3px) scale(1.025)}100%{opacity:1;transform:none}}
+@keyframes brand-finish{to{opacity:1}}
+@keyframes brand-pieces-out{to{opacity:0}}
+@media(max-width:640px){.app-patient-select{order:9;width:100%;padding:5px 6px 7px;border-top:1px solid var(--line);border-radius:0}.app-patient-select label{flex-direction:column;align-items:flex-start;gap:2px}.app-patient-select label select{width:100%}.app-patient-select>span{width:36px!important;height:36px!important}.auth-role-illustration{height:78px}.auth-roles button{min-height:136px}}
+@media(prefers-reduced-motion:reduce){.animated-brand .brand-complete{opacity:1;animation:none!important}.brand-pieces{display:none}}
