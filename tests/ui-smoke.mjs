@@ -123,6 +123,10 @@ try{
  await page.getByRole('heading',{name:'Welcome to your care guide'}).waitFor();
  assert.equal(await page.getByRole('button',{name:'Help and quick actions'}).count(),0);
  await page.getByRole('link',{name:'medimate.lk@gmail.com'}).waitFor();
+ assert.equal(await page.getByLabel('Select active patient').count(),0,'guide has no patient selector');
+ await page.locator('.guide-support').getByText('Desmen Solutions (PVT) LTD',{exact:true}).waitFor();
+ await page.getByRole('searchbox',{name:'Find an answer'}).fill('zzzz-no-answer');await page.getByRole('button',{name:'Clear search'}).click();await page.getByRole('heading',{name:'Dashboard',exact:true}).waitFor();
+ await fit(page);
  await page.getByRole('button',{name:'Open navigation'}).click();await page.getByRole('button',{name:'Go to dashboard'}).click();
  await page.getByRole('heading',{name:'Dashboard',exact:true}).waitFor();assert.equal(new URL(page.url()).searchParams.get('page'),null);assert.equal(await page.getByRole('button',{name:'Back to previous page'}).count(),0);
  console.log('PASS logo home returns to history root');
@@ -155,6 +159,7 @@ try{
   const tab=await ctx.newPage();await tab.goto(base);
   await tab.locator('.dashboard-character').waitFor({timeout:20000});
   await tab.locator('.dashboard-character').evaluate(img=>img.decode());
+  if(testRole==='doctor'){assert.ok((await tab.locator('.dashboard-character').getAttribute('src')).endsWith('/doctor-mascot.webp'),'Doctor dashboard uses lady doctor artwork');for(const width of [320,390,768,1440]){await tab.setViewportSize({width,height:900});await fit(tab);}await tab.setViewportSize({width:1440,height:900});}
   await tab.screenshot({path:'ui-qa/dashboard-'+testRole+'-1440.png'});
   await tab.getByRole('button',{name:'Open messages',exact:true}).click();
   await tab.getByRole('button',{name:/Demo Guardian/}).waitFor();

@@ -272,3 +272,18 @@ select option{color:var(--ink);background:var(--surface)}
 @media(max-width:900px){.app-header{flex-wrap:wrap}.app-header-actions{display:contents}.app-patient-select.patient-switcher{order:9;width:100%;flex-basis:100%;border-top:1px solid var(--line);border-radius:0;padding:5px 6px}.app-patient-select .patient-switcher-main{width:100%}}
 @media(max-width:640px){.dashboard-patient-card{padding:12px!important;gap:8px}.dashboard-patient-card .patient-switcher-main{flex-basis:100%}.dashboard-manage-patients{margin-left:54px}.dashboard-welcome-copy{max-width:66%}.dashboard-character{width:35%}.dashboard-welcome h2{overflow-wrap:anywhere}.dashboard-stats>.panel{min-width:0;overflow-wrap:anywhere}}
 @media(max-width:360px){.dashboard-welcome-copy{max-width:69%}.dashboard-character{width:31%}.dashboard-welcome .primary-btn{white-space:normal}.dashboard-patient-card .patient-age{font-size:.72rem}.dashboard-manage-patients{margin-left:0}}
+
+/* Workspace polish: account pages have no clinical selector; keep controls readable. */
+.dashboard-doctor-character{width:43%;max-height:none;object-position:bottom right}
+.account-header-button{min-width:0;max-width:190px;flex-shrink:1}
+.account-header-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.notification-popover{width:min(288px,calc(100vw - 24px));max-height:min(450px,calc(100dvh - 110px));overflow:auto;overflow-wrap:anywhere}
+.company-credit strong{display:block;margin-top:3px;overflow-wrap:anywhere}
+.guide-support>div{min-width:0;flex:1 1 250px}
+.guide-support>a{max-width:100%;min-height:44px;white-space:normal}
+.guide-section summary:focus-visible,.help-popover summary:focus-visible{outline:2px solid var(--accent);outline-offset:3px;border-radius:4px}
+.guide-section details p,.help-popover details p{overflow-wrap:anywhere}
+@media(max-width:767px){.dashboard-doctor-character{width:37%}.notification-popover{position:fixed;top:64px;right:12px}.guide-support>a{width:100%;justify-content:center}}
+@media(min-width:641px) and (max-width:900px){.app-header-actions>.account-header-button{width:auto;height:auto;max-width:135px}.account-header-name{max-width:85px}}
+@media(min-width:1024px){.workspace-scroll{padding-bottom:84px!important;scroll-padding-bottom:84px}}
+@media(max-width:640px){.app-header{min-height:56px}.app-patient-select.patient-switcher .patient-select-control select{min-height:40px}.guide-intro,.guide-section,.guide-support{min-width:0}.guide-intro input[type=search]{font-size:16px}.dashboard-doctor-character{width:36%}}
