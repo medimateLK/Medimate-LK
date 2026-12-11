@@ -97,6 +97,20 @@ This prototype self-registration does **not** independently verify professional 
 - [ ] Test prescription PDF/image upload, replacement and download in a real browser.
 - [ ] Test Guardian–Doctor and Guardian–Patient private conversations using separate accounts.
 
+## E. Interface, navigation and support QA
+
+- [x] Reworked buttons, cards, typography, spacing and blended teal/blue surfaces for a cleaner responsive app appearance.
+- [x] Role-specific Guardian/family, Patient and Doctor illustrations on sign-in.
+- [x] Fixed viewport application shell; only the inner content panel scrolls when a section exceeds the available height.
+- [x] Removed the redundant sidebar close icon and hide the hamburger control on desktop.
+- [x] Added a draggable floating private Messenger launcher with remembered position.
+- [x] Added conversation history, New chat flow, one-to-one recipient selection and recipient-only read receipts.
+- [x] Added separate page-aware Quick Help panel and expanded role-specific Info & Guide instructions.
+- [x] Added unread notification badge/count, periodic refresh and mark-all-read action.
+- [x] Added profile popover with account details; sign-out is in Account settings.
+- [x] Added current-password verification and new-password confirmation before password changes.
+- [ ] Perform real-browser interaction checks on desktop, tablet and phone for every role, including keyboard, touch and screen-reader flows.
+
 ## F. ESP32 commissioning
 
 Before real medication is loaded:
@@ -109,7 +123,7 @@ Before real medication is loaded:
 - [ ] Confirm battery chemistry, series/parallel arrangement, rated capacity and protection circuit.
 - [ ] Confirm voltage sensing or fuel-gauge IC, ADC divider/calibration and safe low-voltage cutoff.
 - [ ] Measure average current over a representative operating cycle (ESP32 idle/Wi-Fi, buzzer, servo operations and display).
-- [ ] Set `battery_capacity_mah` and measured `average_current_ma` on the device record before showing remaining-runtime estimates.
+- [ ] Engineering team must calibrate battery capacity and measured average current internally before showing remaining-runtime estimates. These are not patient/Guardian-facing inputs.
 - [ ] Provision each device from the Guardian Device page and store its one-time device token only in private ESP32 firmware configuration.
 - [ ] Keep a local schedule and RTC so buzzer/servo operation does not depend on continuous Wi-Fi.
 - [ ] Send a heartbeat at least once per minute while online.
@@ -145,6 +159,7 @@ The current deployed Cron job creates in-app records only. It does not send What
 - [ ] Upload/download real sample prescription files and medicine images through Supabase Storage.
 - [ ] Verify Guardian sees the correct patient's live device battery and physical activity with an actual ESP32.
 - [ ] Test schedule changes and slot assignments before syncing to the physical device.
-- [ ] Confirm one physical slot represents exactly one medicine intake in the current MVP. If a single dose/compartment must contain several different medicines, the schedule/slot model needs a dose-group extension before use.
+- [x] Schedule data model supports multiple medicine items, each with its own dose amount and unit, inside one dose schedule/physical compartment.
+- [ ] Physically verify that the actual compartment can safely hold the intended combination of tablets/capsules/liquid packaging. Database support does not prove mechanical compatibility.
 - [ ] Confirm `button_pressed` represents a request only; only sensor-confirmed `compartment_opened` creates a medication log, and neither event proves swallowing.
 - [ ] Do not use the demo as a certified medical device or for clinical decision-making until appropriate testing, risk controls and regulatory review are completed.
