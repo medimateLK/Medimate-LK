@@ -877,3 +877,55 @@ html[data-theme="dark"] .btn-secondary{background:linear-gradient(120deg,#173f48
 html[data-theme="dark"] .role-choice{background:linear-gradient(150deg,#1b2c3b,#192b3a)}
 html[data-theme="dark"] .role-choice.active{background:linear-gradient(145deg,#173f49,#1d3850)}
 html[data-theme="dark"] .sidebar-brand img,html[data-theme="dark"] .brand-logo{filter:drop-shadow(0 2px 8px rgba(0,0,0,.2))}
+
+
+/* Medimate December UX refinement */
+:root{--font-ui:'Manrope','DM Sans',Inter,system-ui,-apple-system,'Segoe UI',sans-serif}
+body,button,input,select,textarea{font-family:var(--font-ui)}
+body{font-feature-settings:"ss01" on,"cv11" on}
+.sidebar{background:linear-gradient(180deg,#fff 0%,#f7fbfd 55%,#eef6fa 100%)}
+.sidebar-bottom{margin-top:auto;padding-top:18px}
+.sidebar-note{border-radius:18px;line-height:1.55}
+.sidebar-signout{margin-top:12px!important;border:1px solid #f0dfe1!important;background:#fff7f7!important;color:#a63f50!important;border-radius:13px!important}
+.sidebar-signout:hover{background:#fff0f1!important;border-color:#efc7cc!important}
+.nav-item{min-height:43px;font-size:12px;font-weight:700;gap:11px}
+.nav-item .nav-ico{width:22px;min-width:22px;text-align:center;font-size:17px}
+.card{border-radius:20px}
+.card-head h3,.section-title h2{letter-spacing:-.02em}
+.metric-label{font-size:10px;letter-spacing:.06em;text-transform:uppercase}
+.metric-value{letter-spacing:-.04em}
+.patient-card-copy h3{font-size:15px;letter-spacing:-.02em}
+.patient-avatar-premium{border-radius:18px}
+.quick-help-root{z-index:180}
+.quick-help-launcher{border-radius:16px;background:linear-gradient(145deg,#fff,#eaf7fa);border-color:#d8e9ef;box-shadow:0 10px 28px rgba(12,62,91,.16)}
+.quick-help-panel{width:360px;border-radius:22px;border-color:#d9e9ef}
+.quick-help-panel header{background:linear-gradient(115deg,#0a4778,#078c9a);color:#fff}
+.quick-help-panel header small{color:#d2f1f2}
+.quick-help-mark{background:rgba(255,255,255,.18);color:#fff}
+.quick-help-intro{font-size:11px;font-weight:700;color:#57768b}
+.quick-help-questions{padding:0 13px 12px}
+.quick-help-questions details{border-radius:14px;background:#f8fbfd;border-color:#e5eef3}
+.quick-help-questions summary{font-size:11px;line-height:1.45;padding:12px}
+.quick-help-questions details p{font-size:11px;line-height:1.65;padding:0 12px 13px}
+.quick-help-guide{border-radius:13px;margin:0 13px 13px}
+.chat-window{border-radius:24px}
+.chat-window-head{padding:15px 16px}
+.chat-inbox-head{padding:13px 14px 10px}
+.chat-inbox-head .btn{border-radius:12px}
+.chat-new-thread{background:#fbfdfe}
+.chat-new-thread select{min-height:40px;border-radius:12px}
+.chat-active-title{padding:12px 14px}
+.chat-compose input{min-height:42px;border-radius:14px}
+.chat-send-button{border-radius:13px}
+.guide-grid{gap:14px}
+.guide-step{border-radius:18px;padding:17px}
+.guide-step-icon{border-radius:14px}
+.guide-step span{display:inline-flex;padding:5px 9px;border-radius:999px;background:#eaf6f8;color:#087c91;font-size:9px;font-weight:900;letter-spacing:.08em}
+.doctor-code-panel{border-radius:20px}
+.patient-tools-card{border-radius:20px}
+@media(max-width:680px){
+ .quick-help-panel{width:min(360px,calc(100vw - 22px));right:-70px}
+ .quick-help-questions summary{font-size:10px}
+ .chat-new-thread{align-items:stretch}
+ .chat-new-thread select{flex-basis:100%}
+}
