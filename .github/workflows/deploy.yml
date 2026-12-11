@@ -2,16 +2,19 @@ name: Build and Deploy Medimate React v2 to GitHub Pages
 on:
   push:
     branches: [main]
+  pull_request:
+    branches: [main]
   workflow_dispatch:
 permissions:
   contents: read
-  pages: write
-  id-token: write
 concurrency:
-  group: medimate-react-pages
+  group: medimate-react-${{ github.event_name == 'pull_request' && github.ref || 'pages' }}
   cancel-in-progress: true
 jobs:
   build:
+    permissions:
+      contents: read
+      pages: read
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -54,11 +57,17 @@ jobs:
       - name: Stamp tested release
         run: printf '%s' "$GITHUB_SHA" > dist/release.txt
       - uses: actions/configure-pages@v5
+        if: github.event_name != 'pull_request'
       - uses: actions/upload-pages-artifact@v3
+        if: github.event_name != 'pull_request'
         with:
           path: './dist'
   deploy:
+    if: github.event_name != 'pull_request'
     needs: build
+    permissions:
+      pages: write
+      id-token: write
     runs-on: ubuntu-latest
     environment:
       name: github-pages
