@@ -1,0 +1,22 @@
+import {supabase} from './supabase';
+export const tables={patients:'patients',medicines:'medicines',schedules:'medication_schedules',devices:'devices',slots:'dispenser_slots',events:'device_events',prescriptions:'prescriptions',logs:'medication_logs',messages:'messages',notifications:'notifications',profiles:'profiles',links:'doctor_patient_links'};
+const unwrap=(result,name)=>{if(result.error)throw new Error(name+': '+result.error.message);return result.data||[]};
+export async function loadCareData(user,role){
+ const profile=unwrap(await supabase.from('profiles').select('*').eq('id',user.id),'profile')[0]||{id:user.id,role};
+ let patients=[];
+ if(role==='guardian')patients=unwrap(await supabase.from('patients').select('*').eq('created_by',user.id),'patients');
+ else if(role==='patient')patients=unwrap(await supabase.from('patients').select('*').eq('linked_user_id',user.id),'patients');
+ else {const links=unwrap(await supabase.from('doctor_patient_links').select('*').eq('doctor_user_id',user.id).eq('status','active'),'doctor links');if(links.length)patients=unwrap(await supabase.from('patients').select('*').in('id',links.map(l=>l.patient_id)),'patients');}
+ const ids=patients.map(p=>p.id),out={profile,patients,medicines:[],schedules:[],devices:[],prescriptions:[],logs:[],messages:[],notifications:[],links:[],profiles:[],events:[],slots:[]};
+ out.notifications=unwrap(await supabase.from('notifications').select('*').eq('recipient_user_id',user.id).order('created_at',{ascending:false}).limit(100),'notifications');
+ if(!ids.length)return out;
+ const byPatient=async(name,table)=>{out[name]=unwrap(await supabase.from(table).select('*').in('patient_id',ids),'load '+name)};
+ await Promise.all([byPatient('medicines','medicines'),byPatient('schedules','medication_schedules'),byPatient('devices','devices'),byPatient('prescriptions','prescriptions'),byPatient('logs','medication_logs'),byPatient('messages','messages'),byPatient('links','doctor_patient_links')]);
+ const userIds=new Set([user.id]);patients.forEach(p=>{if(p.created_by)userIds.add(p.created_by);if(p.linked_user_id)userIds.add(p.linked_user_id)});out.links.filter(l=>l.status==='active').forEach(l=>userIds.add(l.doctor_user_id));
+ out.profiles=unwrap(await supabase.from('profiles').select('id,role,full_name,avatar_url').in('id',[...userIds]),'care contacts');
+ const deviceIds=out.devices.map(d=>d.id);if(deviceIds.length){const [events,slots]=await Promise.all([supabase.from('device_events').select('*').in('device_id',deviceIds).order('occurred_at',{ascending:false}).limit(100),supabase.from('dispenser_slots').select('*').in('device_id',deviceIds)]);out.events=unwrap(events,'device events');out.slots=unwrap(slots,'device slots')}
+ return out;
+}
+export function contactsFor(data,patient,userId){if(!patient)return [];const ids=new Set([patient.created_by,patient.linked_user_id,...data.links.filter(l=>l.patient_id===patient.id&&l.status==='active').map(l=>l.doctor_user_id)]);return data.profiles.filter(p=>p.id!==userId&&ids.has(p.id));}
+export const formatTime=value=>value?new Date(value).toLocaleString('en-LK',{dateStyle:'medium',timeStyle:'short'}):'Not recorded';
+export function relativeTime(value){if(!value)return 'Not recorded';const sec=Math.max(0,(Date.now()-new Date(value).getTime())/1000);if(sec<60)return 'Just now';if(sec<3600)return Math.floor(sec/60)+' min ago';if(sec<86400)return Math.floor(sec/3600)+' hours ago';if(sec<604800)return Math.floor(sec/86400)+' days ago';return new Date(value).toLocaleDateString('en-LK')}
