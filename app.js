@@ -425,9 +425,16 @@ function renderShell() {
         <div class="topbar-left"><button class="mobile-menu-button btn-icon" type="button" data-action="toggle-nav" aria-label="Toggle navigation" aria-expanded="${state.menuOpen?'true':'false'}" aria-controls="app-nav">☰</button><img class="mobile-brand" src="assets/medimate-logo.png" alt="Medimate"><div class="page-context"><strong>${esc(current[2])}</strong><span>${role==='guardian'?'Care management workspace':role==='doctor'?'Clinical care workspace':'Your personal medicine space'}</span></div></div>
         <div class="topbar-right">${themeButtonMarkup()}
           ${state.demo?'<span class="demo-label">DEMO MODE</span>':''}
-          <button class="btn-icon" type="button" title="Notifications" data-action="navigate" data-page="notifications">♢${state.notifications.some(n=>!n.is_read)?'<i style="display:block;width:6px;height:6px;background:#e34e5b;border-radius:50%;margin:-25px 0 0 20px"></i>':''}</button>
-          <div class="profile-pill"><div class="avatar">${esc(initial)}</div><div class="user-copy"><strong>${esc(state.profile?.full_name||roleMeta[role].label)}</strong><span>${esc(roleMeta[role].label)}</span></div></div>
-          <button class="btn-icon" type="button" title="Sign out" data-action="logout">↪</button>
+          <button class="btn-icon notification-trigger" type="button" title="Notifications" data-action="navigate" data-page="notifications" aria-label="Notifications, ${unreadCount} unread">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            ${unreadCount?'<span class="notification-count">'+(unreadCount>99?'99+':unreadCount)+'</span>':''}
+          </button>
+          <div class="profile-menu-wrap">
+            <button class="profile-pill profile-trigger" type="button" data-action="toggle-profile-menu" aria-expanded="${state.profileMenuOpen?'true':'false'}">
+              <div class="avatar">${esc(initial)}</div><div class="user-copy"><strong>${esc(state.profile?.full_name||roleMeta[role].label)}</strong><span>${esc(roleMeta[role].label)}</span></div><span class="profile-chevron">⌄</span>
+            </button>
+            ${state.profileMenuOpen?'<div class="profile-popover"><div class="profile-popover-head"><div class="avatar">'+esc(initial)+'</div><div><strong>'+esc(state.profile?.full_name||roleMeta[role].label)+'</strong><small>'+esc(state.user?.email||'Demo account')+'</small></div></div><div class="profile-popover-meta"><span>Account type</span><strong>'+esc(roleMeta[role].label)+'</strong><span>Member since</span><strong>'+esc(joined)+'</strong></div><button type="button" data-action="navigate" data-page="settings">Account settings <span>→</span></button></div>':''}
+          </div>
         </div>
       </header>
       ${state.dataLoadErrors.length?`<div class="data-load-warning" role="status"><strong>Some saved information could not be loaded.</strong><span>Unavailable sections: ${state.dataLoadErrors.map(esc).join(", ")}. Your saved records are not deleted. Retry after checking your connection.</span><button class="btn btn-outline btn-small" type="button" data-action="retry-data-load">↻ Retry loading</button></div>`:""}<main class="content" id="page-content">${renderCurrentPage()}</main>
