@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 
-const [app, config, firmware, guide, protocol, edge, rlsMigration, deviceRls, hardeningMigration, leastPrivilegeMigration, deviceRegistrationMigration, privateWorkflowMigration, doctorInviteMigration, rejectedDoctorMigration, workflow] = await Promise.all([
+const [app, config, firmware, guide, protocol, edge, rlsMigration, deviceRls, hardeningMigration, leastPrivilegeMigration, deviceRegistrationMigration, privateWorkflowMigration, doctorInviteMigration, rejectedDoctorMigration, doseBundleMigration, messageReadMigration, scheduleIndexMigration, styles, index, workflow] = await Promise.all([
   readFile(new URL('../app.js', import.meta.url), 'utf8'),
   readFile(new URL('../config.js', import.meta.url), 'utf8'),
   readFile(new URL('../firmware/ESP32_Connection_Test.ino', import.meta.url), 'utf8'),
@@ -16,6 +16,11 @@ const [app, config, firmware, guide, protocol, edge, rlsMigration, deviceRls, ha
   readFile(new URL('../supabase/migrations/202612090007_private_workflow_rpcs.sql', import.meta.url), 'utf8'),
   readFile(new URL('../supabase/migrations/202612100001_doctor_invite_code_linking.sql', import.meta.url), 'utf8'),
   readFile(new URL('../supabase/migrations/202612100002_preserve_rejected_doctor_registration.sql', import.meta.url), 'utf8'),
+  readFile(new URL('../supabase/migrations/202612110001_guardian_prescriptions_multi_medicine_doses.sql', import.meta.url), 'utf8'),
+  readFile(new URL('../supabase/migrations/202612110002_message_read_receipts.sql', import.meta.url), 'utf8'),
+  readFile(new URL('../supabase/migrations/202612110003_index_schedule_item_medicine_fk.sql', import.meta.url), 'utf8'),
+  readFile(new URL('../styles.css', import.meta.url), 'utf8'),
+  readFile(new URL('../index.html', import.meta.url), 'utf8'),
   readFile(new URL('../.github/workflows/deploy.yml', import.meta.url), 'utf8')
 ]);
 
@@ -48,6 +53,20 @@ assert.ok(!app.includes('name="battery_capacity_mah"') && app.includes('p_batter
 assert.ok(app.includes('const ids=new Set();') && app.includes('m.recipient_user_id===contact.id') && app.includes('m.sender_user_id===contact.id'), 'Messenger filters contacts and message threads to the selected one-to-one recipient');
 assert.ok(doctorInviteMigration.includes('CREATE UNIQUE INDEX IF NOT EXISTS doctor_profiles_invite_code_uidx') && doctorInviteMigration.includes('CREATE OR REPLACE FUNCTION app_private.register_doctor_profile'), 'Doctor invite codes are generated and stored uniquely in the database');
 assert.ok(rejectedDoctorMigration.includes("verification_status = 'rejected'") && rejectedDoctorMigration.includes('This Doctor registration was rejected'), 'Rejected Doctor registrations cannot self-reactivate by resubmitting the profile form');
+assert.ok(app.includes("state.role==='guardian'?\`<button class=\"btn btn-primary btn-small\" data-action=\"open-modal\" data-modal=\"prescription\"") && app.includes("data-action=\"edit-prescription\"") && app.includes("data-action=\"delete-prescription\""), 'Only Guardians can add, edit and delete prescription records');
+assert.ok(doseBundleMigration.includes('CREATE TABLE IF NOT EXISTS public.medication_schedule_items') && doseBundleMigration.includes('save_medication_schedule_bundle') && doseBundleMigration.includes('Only the linked active Guardian can manage this schedule'), 'One dose slot supports a Guardian-managed bundle of multiple medicines');
+assert.ok(app.includes("supabase.rpc('save_medication_schedule_bundle'") && app.includes("fd.getAll('medicine_ids')") && app.includes('scheduleMedicineLabel(item)'), 'Schedule UI saves and displays multiple medicines per dose slot');
+assert.ok(doseBundleMigration.includes('prescriptions_update') && doseBundleMigration.includes('prescriptions_delete') && doseBundleMigration.includes('can_manage_patient'), 'Prescription write access is Guardian-only at database RLS level');
+assert.ok(messageReadMigration.includes('messages_update_read') && messageReadMigration.includes('GRANT UPDATE(read_at)'), 'Private message read receipts only permit updating the read_at column');
+assert.ok(app.includes("data-action=\"select-chat-contact\"") && app.includes('Recent conversations') && app.includes('New chat') && app.includes('medimate-chat-position'), 'Messenger shows chat history, supports new one-to-one chats and remembers its draggable position');
+assert.ok(app.includes('function renderQuickHelpWidget()') && app.includes('Quick Help') && app.includes('const bank='), 'Quick Help displays page-aware questions and answers');
+assert.ok(app.includes('notification-count') && app.includes('syncNotificationPolling') && app.includes('mark-all-read') && app.includes("update({read_at:now})"), 'Unread notifications and message read receipts are tracked and refreshed');
+assert.ok(app.includes("kind==='change-password'") && app.includes("signInWithPassword({email,password:current})") && app.includes('updateUser({password:next})'), 'Password change verifies the current password and validates the new password');
+assert.ok(app.includes('authRoleArtworkMarkup(selected)') && app.includes('guardianIllustrationMarkup()') && app.includes('patientIllustrationMarkup()'), 'Sign-in screen presents role-specific family, patient and Doctor artwork');
+assert.ok(styles.includes('height:100dvh') && styles.includes('overflow:hidden') && styles.includes('.content{flex:1 1 auto;min-height:0;max-height:calc(100dvh - 72px);overflow-y:auto'), 'App shell remains fixed to the viewport while only its content panel scrolls');
+assert.ok(styles.includes('.quick-help-panel') && styles.includes('.chat-inbox-contact') && styles.includes('.notification-count') && styles.includes('.dose-medicine-row'), 'Modern Messenger, Quick Help, notification and multi-dose components are styled');
+assert.ok(index.includes('Manrope:wght@400;500;600;700;800'), 'Manrope UI typography is loaded');
+
 
 assert.ok(app.includes("if(kind==='save-schedule')"), 'Schedule save handler exists');
 assert.ok(app.includes("data-action=\"edit-schedule\""), 'Guardian can edit schedules');
@@ -94,7 +113,7 @@ assert.ok(app.includes('restoreRouteForRole(state.role)'), 'A successful email/p
 assert.ok(app.includes('data-action="retry-data-load"') && app.includes("if(action==='retry-data-load')"), 'A recoverable data-load warning has an explicit retry action');
 assert.ok(app.includes('return null;') && app.includes('if(rows!==null)state[keys[index]]=rows;'), 'Failed table reads preserve previously loaded records instead of replacing them with empty arrays');
 assert.ok(app.includes('async function finishSavedMutation(message)') && app.includes('saved change is still stored'), 'Successful writes remain visible when a follow-up refresh fails');
-assert.ok(app.includes('state.medicines=current?state.medicines.map') && app.includes('state.prescriptions=[savedPrescription,...state.prescriptions]'), 'Saved form records are applied optimistically before refreshing');
+assert.ok(app.includes('state.medicines=current?state.medicines.map') && app.includes('state.prescriptions=existing?state.prescriptions.map'), 'Medicine and prescription edits are applied optimistically before refreshing');
 assert.ok(app.includes('colomboDateISO(l.scheduled_for||l.confirmed_at)') && app.includes('todayWeekday()'), 'Dose status and schedule weekdays use the Asia/Colombo calendar date');
 assert.ok(!app.includes("verification_status:'pending'"), 'Doctor verification status is database-owned and cannot be reset by a client upsert');
 assert.ok(!app.includes("device_code:v.device_code.trim(),status:'offline'"), 'Device online/offline status is database/service-owned');
