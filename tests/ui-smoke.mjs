@@ -56,6 +56,9 @@ try{
  await context.route('https://*.supabase.co/**',async route=>{
   const u=new URL(route.request().url());const key=u.pathname.split('/').pop();
   let body=u.pathname.includes('/rest/v1/')?(tables[key]||[]):u.pathname.endsWith('/user')?user:{};
+  // Mirror the single-profile lookup; other queries need all synthetic care contacts.
+  const idFilter=u.searchParams.get('id');
+  if(key==='profiles'&&idFilter?.startsWith('eq.'))body=body.filter(row=>row.id===idFilter.slice(3));
   await route.fulfill({status:200,contentType:'application/json',headers:{'access-control-allow-origin':'*'},body:JSON.stringify(body)});
  });
  const page=await context.newPage();await page.goto(base);
