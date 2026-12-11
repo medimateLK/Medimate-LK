@@ -438,7 +438,7 @@ function renderShell() {
     </aside>
     <section class="main-column">
       <header class="topbar">
-        <div class="topbar-left"><button class="mobile-menu-button btn-icon" type="button" data-action="toggle-nav" aria-label="Toggle navigation" aria-expanded="${state.menuOpen?'true':'false'}" aria-controls="app-nav">☰</button><img class="mobile-brand" src="assets/medimate-logo.png" alt="Medimate"><div class="page-context"><strong>${esc(current[2])}</strong><span>${role==='guardian'?'Care management workspace':role==='doctor'?'Clinical care workspace':'Your personal medicine space'}</span></div></div>
+        <div class="topbar-left"><button class="mobile-menu-button btn-icon" type="button" data-action="toggle-nav" aria-label="Toggle navigation" aria-expanded="${state.menuOpen?'true':'false'}" aria-controls="app-nav"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button><img class="mobile-brand" src="assets/medimate-logo.png" alt="Medimate"><div class="page-context"><strong>${esc(current[2])}</strong><span>${role==='guardian'?'Care management workspace':role==='doctor'?'Clinical care workspace':'Your personal medicine space'}</span></div></div>
         <div class="topbar-right">${themeButtonMarkup()}
           ${state.demo?'<span class="demo-label">DEMO MODE</span>':''}
           <button class="btn-icon notification-trigger" type="button" title="Notifications" data-action="navigate" data-page="notifications" aria-label="Notifications, ${unreadCount} unread">
