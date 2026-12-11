@@ -206,8 +206,8 @@ function renderAuth(error='',notice='') {
         ${error?`<div class="alert alert-danger">${esc(error)}</div>`:''}
         <form id="auth-form">
           ${state.mode==='signup'?`<div class="field"><label>Full name</label><input name="full_name" autocomplete="name" placeholder="Enter your full name" required></div>`:''}
-          <div class="field"><label>Email address</label><input name="email" type="email" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Enter your email address" required></div>
-          ${state.mode==='recovery'?'':`<div class="field"><label>Password</label><input name="password" type="password" autocomplete="${state.mode==='signup'?'new-password':'current-password'}" placeholder="Enter your password" minlength="8" required></div>`}
+          <div class="field"><label>Email address</label><input name="email" type="email" autocomplete="off" autocapitalize="none" spellcheck="false" readonly onfocus="this.removeAttribute('readonly')" placeholder="Enter your email address" required></div>
+          ${state.mode==='recovery'?'':`<div class="field"><label>Password</label><input name="password" type="password" autocomplete="off" readonly onfocus="this.removeAttribute('readonly')" placeholder="Enter your password" minlength="8" required></div>`}
           ${state.mode==='signup'?`<div class="field"><small>By creating an account, you agree to use Medimate for medication organisation and communication. It is not an emergency or diagnostic service.</small></div>`:state.mode==='signin'?`<div style="display:flex;justify-content:flex-end;margin:-3px 0 12px"><button class="text-link" type="button" data-action="forgot-password">Forgot password?</button></div>`:`<div class="field"><small>The reset link expires for security. Check your spam folder too.</small></div>`}
           <div class="auth-actions"><button class="btn btn-primary" type="submit">${state.mode==='signup'?'Create account':state.mode==='recovery'?'Send reset link':'Sign in'} <span>→</span></button></div>
         </form>
@@ -1302,7 +1302,7 @@ app.addEventListener('click',async e=>{
       state.schedules=state.schedules.map(s=>s.id===saved.id?saved:s);
       await finishSavedMutation(next?'Schedule activated.':'Schedule paused.');return;
     }
-    if(action==='logout'){if(!state.demo)await supabase.auth.signOut();Object.assign(state,{mode:'signin',role:'guardian',demo:false,user:null,profile:null,menuOpen:false,chatOpen:false,chatContactId:'',scheduleDraft:null,page:'dashboard',dataLoadErrors:[],patients:[],medicines:[],schedules:[],devices:[],deviceEvents:[],prescriptions:[],logs:[],messages:[],notifications:[],profiles:[],doctorPatientLinks:[],doctorProfile:null,notificationPreferences:null,selectedPatient:'',demoData:null,passwordRecovery:false});updateRoute('dashboard',true);renderAuth();}
+    if(action==='logout'||action==='sign-out'){if(!state.demo)await supabase.auth.signOut();Object.assign(state,{mode:'signin',role:'guardian',demo:false,user:null,profile:null,menuOpen:false,chatOpen:false,chatContactId:'',scheduleDraft:null,page:'dashboard',dataLoadErrors:[],patients:[],medicines:[],schedules:[],devices:[],deviceEvents:[],prescriptions:[],logs:[],messages:[],notifications:[],profiles:[],doctorPatientLinks:[],doctorProfile:null,notificationPreferences:null,selectedPatient:'',demoData:null,passwordRecovery:false});updateRoute('dashboard',true);renderAuth();}
     if(action==='open-modal'){if(btn.dataset.modal==='patient'&&state.role!=='guardian')throw new Error('Only a guardian can create or manage patient profiles.');if(btn.dataset.patient)state.selectedPatient=btn.dataset.patient;renderModal(btn.dataset.modal);}
     if(action==='close-modal'){closeModalAndRestoreSchedule();return;}
     if(action==='edit-patient'){renderModal('patient',btn.dataset.id);}
