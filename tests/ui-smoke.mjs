@@ -129,10 +129,10 @@ try{
    await tab.getByRole('button',{name:'Emergency SOS',exact:true}).click();
    await tab.getByRole('button',{name:'Hold for three seconds to send SOS'}).click();
    assert.equal(sosCalls,0,'Short press must not send an SOS');
-   await tab.getByRole('button',{name:'Use confirmation instead'}).click();
+   const hold=tab.getByRole('button',{name:'Hold for three seconds to send SOS'});const box=await hold.boundingBox();await tab.mouse.move(box.x+box.width/2,box.y+box.height/2);await tab.mouse.down();await tab.waitForTimeout(3200);await tab.mouse.up();await tab.getByText('SOS recorded for 2 care contacts.',{exact:false}).waitFor();assert.equal(sosCalls,1);await tab.getByRole('button',{name:'Use confirmation instead'}).click();
    await tab.getByRole('button',{name:'Confirm SOS',exact:true}).click();
    await tab.getByText('SOS recorded for 2 care contacts.',{exact:false}).waitFor();
-   assert.equal(sosCalls,1);
+   assert.equal(sosCalls,2);
    await tab.screenshot({path:'ui-qa/sos-patient-1440.png'});
    await tab.getByRole('button',{name:'Close SOS'}).click();
   }else assert.equal(await tab.getByRole('button',{name:'Emergency SOS'}).count(),0);
