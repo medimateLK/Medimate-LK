@@ -1136,3 +1136,23 @@ html[data-theme="dark"] .chat-inbox-contact.active{background:#234b4c;border-col
 html[data-theme="dark"] .role-emoji{color:#7be0d5}
 html[data-theme="dark"] .banner,html[data-theme="dark"] .guide-hero{background:linear-gradient(115deg,#1c3941,#203741);border-color:#35505a}
 @media(max-width:760px){.auth-brand .brand-copy{margin:0}.auth-brand .brand-foot{display:none}.banner{padding:22px}.auth-brand .brand-points{display:none}}
+
+
+/* Accessible, clinical FAQ and account surfaces */
+.dashboard-faq{margin-top:18px;max-width:100%}
+.dashboard-faq details{border:1px solid var(--line);border-radius:13px;margin:9px 0;background:var(--white);overflow:hidden}
+.dashboard-faq summary{cursor:pointer;list-style:none;padding:15px 17px;font-size:12px;font-weight:750;display:flex;align-items:center;justify-content:space-between;gap:10px}
+.dashboard-faq summary::-webkit-details-marker{display:none}
+.dashboard-faq summary:after{content:"+";font-size:19px;font-weight:500;color:var(--teal)}
+.dashboard-faq details[open] summary:after{content:"−"}
+.dashboard-faq details p{font-size:12px;line-height:1.75;color:var(--muted);padding:0 17px 16px;margin:0}
+.dashboard-faq .btn{margin-top:12px}
+.settings-card-icon{display:grid;place-items:center;color:var(--teal)}
+.auth-brand .brand-point .point-icon{display:inline-grid;vertical-align:middle;place-items:center;color:#b9f7e7}
+html[data-theme="dark"] .dashboard-faq details{background:#1d3440;border-color:#35505c}
+html[data-theme="dark"] .dashboard-faq details summary{color:#e3f1f5}
+html[data-theme="dark"] .settings-grid .card,html[data-theme="dark"] .settings-grid input,html[data-theme="dark"] .settings-grid select{background:#1b303d;color:#e6f3f7;border-color:#3c5663}
+html[data-theme="dark"] .settings-grid input::placeholder{color:#9eb6c3}
+html[data-theme="dark"] .settings-grid .account-action-row{border-color:#3b5360}
+html[data-theme="dark"] .settings-grid .account-action-row strong{color:#e4f2f7}
+@media(max-width:760px){.dashboard-faq{margin-top:13px}}
