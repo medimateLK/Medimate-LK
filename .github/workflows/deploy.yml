@@ -27,6 +27,12 @@ jobs:
           test -s dist/index.html
           test -d dist/assets
           grep -q '/Medimate-LK/assets/' dist/index.html
+          grep -q 'id="root"' dist/index.html
+          if grep -Eq '(app\\.js|styles\\.css|id="app"|/src/main\\.jsx)' dist/index.html; then
+            echo 'ERROR: legacy or uncompiled HTML detected in Vite dist/index.html'
+            exit 1
+          fi
+          test -n "$(find dist/assets -maxdepth 1 -name 'index-*.js' -print -quit)"
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
