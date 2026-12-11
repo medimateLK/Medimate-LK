@@ -1,0 +1,5 @@
+// DOB is the source of age. The last visual band includes everyone aged 90 and over.
+export function exactAge(dob,now=new Date()){if(!dob)return null;const match=/^(\d{4})-(\d{2})-(\d{2})/.exec(String(dob));if(!match)return null;const [y,m,d]=match.slice(1).map(Number);const check=new Date(Date.UTC(y,m-1,d));if(check.getUTCFullYear()!==y||check.getUTCMonth()+1!==m||check.getUTCDate()!==d)return null;const age=now.getFullYear()-y-(now.getMonth()+1<m||(now.getMonth()+1===m&&now.getDate()<d)?1:0);return age>=0&&age<150?age:null}
+export function ageDecade(dob,now){const age=exactAge(dob,now);return age===null?null:Math.min(90,Math.floor(age/10)*10)}
+export function ageRange(dob,now){const band=ageDecade(dob,now);return band===null?'Age not recorded':band===90?'90+ years':band+' to '+(band+9)+' years'}
+export function patientMalePortrait(dob,variant){const manual={patient_child_male:0,patient_young_male:10,patient_adult_male:30,patient_senior_male:70};const band=manual[variant]??ageDecade(dob)??30;return 'characters/age/age-patient-male-'+String(band).padStart(2,'0')+'.webp'}
