@@ -704,7 +704,7 @@ function renderChatWidget(){
  const messages=rows.length?rows.map(message=>{const mine=message.sender_user_id===state.user?.id;const sender=state.profiles.find(profile=>profile.id===message.sender_user_id);return '<div class="chat-bubble '+(mine?'mine':'')+'">'+esc(message.message_text)+'<small>'+(mine?'You':esc(sender?.full_name||'Care team'))+' · '+dateTime(message.created_at)+'</small></div>';}).join(''):'<div class="chat-empty"><div class="chat-empty-icon">♡</div><strong>Start a private conversation</strong><p>Only you and the selected linked contact can see this conversation.</p></div>';
  const quick=[['Request appointment',"I would like to request an appointment. Please let me know the available times."],['Next doctor visit',"Could you confirm the date and time of the next doctor visit?"],['Share care update',"I would like to share an update about the patient’s care."]];
  const latestFor=person=>state.messages.filter(m=>m.patient_id===patient?.id&&((m.sender_user_id===state.user?.id&&m.recipient_user_id===person.id)||(m.sender_user_id===person.id&&m.recipient_user_id===state.user?.id))).sort((a,b)=>new Date(b.created_at)-new Date(a.created_at))[0];
- const pos=state.messengerPosition;
+ let pos=state.messengerPosition;try{if(!pos)pos=JSON.parse(localStorage.getItem('medimate-chat-position')||'null');}catch{}
  const posStyle=pos?'left:'+Math.max(8,Math.min(innerWidth-78,pos.x))+'px;top:'+Math.max(8,Math.min(innerHeight-78,pos.y))+'px;right:auto;bottom:auto;':'';
  let html='<div class="chat-widget-root" style="'+posStyle+'"><button class="chat-launcher" type="button" data-action="toggle-chat" aria-label="Open private messages" aria-expanded="'+(state.chatOpen?'true':'false')+'" title="Messages"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11.5a7.5 7.5 0 0 1-7.5 7.5H6l-3 2v-6.5A7.5 7.5 0 1 1 20 11.5Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M7.5 10.5h9M7.5 14h6" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg><span class="chat-drag-hint">Drag</span>'+(unread?'<i class="chat-unread">'+(unread>9?'9+':unread)+'</i>':'')+'</button>';
  if(state.chatOpen){
@@ -1167,6 +1167,11 @@ app.addEventListener('click',async e=>{
     if(action==='leave-app'){$('#exit-confirm-modal')?.remove();state.allowExit=true;history.go(-2);return;}
     if(action==='toggle-nav'){state.menuOpen=!state.menuOpen;renderShell();return;}
     if(action==='toggle-chat'){if(state.dragMoved){state.dragMoved=false;return;}state.chatOpen=!state.chatOpen;state.quickHelpOpen=false;renderShell();return;}
+    if(action==='toggle-quick-help'){state.quickHelpOpen=!state.quickHelpOpen;state.chatOpen=false;renderShell();return;}
+    if(action==='toggle-profile-menu'){state.profileMenuOpen=!state.profileMenuOpen;renderShell();return;}
+    if(action==='select-chat-contact'){state.chatContactId=btn.dataset.id;state.chatNewConversation=false;renderShell();return;}
+    if(action==='new-chat'){state.chatNewConversation=true;state.chatContactId='';renderShell();return;}
+    if(action==='open-new-chat'){const selected=$('#chat-new-contact')?.value;if(!selected)throw new Error('Choose a linked contact first.');state.chatContactId=selected;state.chatNewConversation=false;renderShell();return;}
     if(action==='toggle-quick-help'){state.quickHelpOpen=!state.quickHelpOpen;state.chatOpen=false;renderShell();return;}
     if(action==='toggle-profile-menu'){state.profileMenuOpen=!state.profileMenuOpen;renderShell();return;}
     if(action==='select-chat-contact'){state.chatContactId=btn.dataset.id;state.chatNewConversation=false;renderShell();return;}
