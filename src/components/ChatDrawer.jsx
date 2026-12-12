@@ -9,18 +9,20 @@ import CareAvatar from './CareAvatar';
 
 export function ChatDrawer({open,onClose,fullPage=false,target=null}){
  const {patientId,patient,data,role,setPatientId,refresh,busy}=useCare();
+ // Consume a card-link once, across patient-context remounts.
+ const lastOpenedTarget=useRef(null);
  if(!open&&!fullPage)return null;
- return <Conversation key={patientId||'no-patient'} {...{patientId,patient,data,role,setPatientId,refresh,busy,onClose,fullPage,target}}/>;
+ return <Conversation key={patientId||'no-patient'} {...{patientId,patient,data,role,setPatientId,refresh,busy,onClose,fullPage,target,lastOpenedTarget}}/>;
 }
-function Conversation({patientId,patient,data,role,setPatientId,refresh,busy,onClose,fullPage,target}){
+function Conversation({patientId,patient,data,role,setPatientId,refresh,busy,onClose,fullPage,target,lastOpenedTarget}){
  const {user}=useAuth(),uid=user?.id;
  const contacts=useMemo(()=>contactsForPatient(data,patientId,uid),[data,patientId,uid]);
- const [selected,setSelected]=useState(()=>target?.patientId===patientId?target.contactId||'':'');
+ const [selected,setSelected]=useState('');
  const [search,setSearch]=useState(''),[message,setMessage]=useState(''),[error,setError]=useState(''),[sending,setSending]=useState(false);
  const feed=useRef(null),request=useRef(false);useEffect(()=>{if(!uid)return;refresh();const interval=setInterval(()=>{if(!document.hidden&&!request.current)refresh()},25000);return()=>clearInterval(interval)},[uid,refresh]);
  const active=contacts.find(c=>c.id===selected)||null;
  const messages=useMemo(()=>threadMessages(data.messages,patientId,uid,active?.id),[data.messages,patientId,uid,active?.id]);
- useEffect(()=>{if(target?.patientId===patientId&&target.contactId&&contacts.some(c=>c.id===target.contactId))setSelected(target.contactId)},[target?.nonce,patientId,contacts.length]);
+ useEffect(()=>{if(target&&target!==lastOpenedTarget.current&&target.patientId===patientId&&contacts.some(c=>c.id===target.contactId)){lastOpenedTarget.current=target;setSelected(target.contactId)}},[target,patientId,contacts,lastOpenedTarget]);
  useEffect(()=>{setMessage('');setError('');if(feed.current)feed.current.scrollTop=feed.current.scrollHeight},[active?.id]);
  useEffect(()=>{if(feed.current)feed.current.scrollTop=feed.current.scrollHeight},[messages.length]);
  const unreadIds=messages.filter(m=>m.recipient_user_id===uid&&!m.read_at).map(m=>m.id);
