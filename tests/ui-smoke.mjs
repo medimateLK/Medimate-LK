@@ -136,6 +136,21 @@ try{
  const modal=page.getByRole('dialog',{name:'Add Patient'});await modal.locator('[name=full_name]').fill('QA New Patient');await modal.locator('[name=date_of_birth]').fill('2010-04-10');await modal.locator('[name=email]').fill('new-patient@example.invalid');await modal.locator('[name=gender]').selectOption('male');await modal.getByRole('textbox',{name:'Long-term conditions'}).fill('QA chronic condition');await modal.getByRole('button',{name:'Create patient',exact:true}).click();
  await page.getByText('Awaiting patient account',{exact:true}).waitFor();assert.equal(await page.getByLabel('Select active patient').inputValue(),'88888888-8888-4888-8888-888888888888');
  const card=page.locator('.panel').filter({has:page.getByRole('heading',{name:'QA New Patient',exact:true})});await card.getByRole('button',{name:'Edit details'}).click();const edit=page.getByRole('dialog',{name:'Edit patient details'});await edit.getByRole('textbox',{name:'Previous operations'}).fill('QA operation 2020');await edit.getByRole('button',{name:'Save changes'}).click();await page.getByText('Patient details saved.',{exact:true}).waitFor();await card.locator('summary').click();await card.getByText('QA operation 2020',{exact:true}).waitFor();await card.getByText('QA chronic condition',{exact:true}).waitFor();console.log('PASS patient medical history creation and edit');await page.screenshot({path:'ui-qa/patient-created-390.png',fullPage:true});console.log('PASS guardian creates unlinked patient with DOB, email and invitation');
+ const patientCardWithContacts=page.locator('.panel').filter({has:page.getByRole('heading',{name:'QA Patient One',exact:true})});
+ await patientCardWithContacts.getByRole('button',{name:'Message',exact:true}).click();
+ const drawer=page.getByRole('dialog',{name:'Care messages'});
+ const chatPatient=drawer.getByRole('combobox',{name:'Chat patient'});
+ await drawer.getByRole('heading',{name:'Start your conversation'}).waitFor();
+ await chatPatient.selectOption('88888888-8888-4888-8888-888888888888');
+ await drawer.getByText('0 connected contacts',{exact:true}).waitFor({state:'attached'});
+ assert.equal(await drawer.getByRole('button',{name:/QA Doctor/}).count(),0);
+ assert.equal(await drawer.getByRole('textbox',{name:'Write a message'}).count(),0);
+ await chatPatient.selectOption(p1);
+ await drawer.getByRole('button',{name:/QA Doctor/}).waitFor();
+ await drawer.getByRole('button',{name:/QA Patient One/}).waitFor();
+ assert.equal(await drawer.getByRole('textbox',{name:'Write a message'}).count(),0);
+ await drawer.getByRole('button',{name:'Close chat'}).click();
+ console.log('PASS direct Message, unlinked patient, and return without opening a stale thread');
  await context.close();console.log('PASS synthetic guardian patient isolation, medicine action alignment, dispenser, new chat contacts and page help');
 // Exercise patient and doctor workspaces with isolated synthetic care teams.
  for(const testRole of ['patient','doctor']){
@@ -166,7 +181,7 @@ try{
    const hero=tab.locator('.dashboard-character'),small=tab.locator('.dashboard-patient-card img'),account=tab.locator('.account-header-button img');
    const samePortrait=async(suffix,variant)=>{await hero.waitFor();const src=await hero.getAttribute('src');assert.ok(src.endsWith(suffix),src);assert.equal(await small.getAttribute('src'),src);assert.equal(await account.getAttribute('src'),src);assert.equal(await hero.getAttribute('data-avatar-variant'),variant);await hero.evaluate(i=>i.decode());const q=await hero.evaluate(i=>{const b=i.getBoundingClientRect(),c=i.closest('.dashboard-welcome').querySelector('.dashboard-welcome-copy').getBoundingClientRect();return {naturalWidth:i.naturalWidth,naturalHeight:i.naturalHeight,width:b.width,height:b.height,overlap:Math.min(b.right,c.right)-Math.max(b.left,c.left),fit:getComputedStyle(i).objectFit,ratio:i.naturalWidth/i.naturalHeight}});assert.ok(q.naturalHeight>=300&&q.naturalWidth>=240,'Portrait source too small: '+JSON.stringify(q));assert.ok(q.overlap<=1&&q.fit==='contain','Portrait overlaps dashboard text: '+JSON.stringify(q));assert.ok(q.width<=q.naturalWidth&&q.height<=q.naturalHeight,'CSS enlarges source: '+JSON.stringify(q));};
    await samePortrait('patient_adult_female.webp','patient_adult_female');
-   await tab.setViewportSize({width:390,height:844});await fit(tab);await samePortrait('patient_adult_female.webp','patient_adult_female');await tab.screenshot({path:'ui-qa/patient-age-53-dashboard-390.png'});
+   await tab.setViewportSize({width:390,height:844});await fit(tab);await samePortrait('patient_adult_female.webp','patient_adult_female');await tab.screenshot({path:'ui-qa/patient-age-53-dashboard-390.png',animations:'disabled'}); assert.ok(await tab.locator('.app-sidebar').evaluate(x=>x.getBoundingClientRect().right<=1),'Sidebar covers mobile dashboard after transitions');
    await tab.setViewportSize({width:1440,height:900});await tab.getByRole('button',{name:'My account settings'}).click();
    const own=tab.locator('section.panel').filter({has:tab.getByRole('heading',{name:'My Profile',exact:true})});
    const shared=tab.locator('section.panel').filter({has:tab.getByRole('heading',{name:'Patient Profile',exact:true})});
@@ -177,7 +192,7 @@ try{
     await shared.getByRole('button',{name:'Edit personal and medical details'}).click();
     const edit=tab.getByRole('dialog',{name:'Edit patient details'});await edit.locator('[name=date_of_birth]').fill((year-age)+'-01-01');await edit.locator('[name=gender]').selectOption(gender);await edit.getByRole('button',{name:'Save changes'}).click();await tab.getByText('Patient details saved.',{exact:true}).waitFor();
     assert.ok((await shared.locator('.avatar-selected-preview img').getAttribute('src')).endsWith(suffix));
-    await tab.getByRole('button',{name:'Back to previous page'}).click();for(const width of [390,768,1440]){await tab.setViewportSize({width,height:900});await fit(tab);await samePortrait(suffix,variant);await tab.locator('.dashboard-welcome').screenshot({path:'ui-qa/avatar-'+variant+'-'+width+'-2x.png'});}await tab.getByRole('button',{name:'My account settings'}).click();
+    await tab.getByRole('button',{name:'Back to previous page'}).click();for(const width of [390,768,1440]){await tab.setViewportSize({width,height:900});await fit(tab);await samePortrait(suffix,variant);await tab.locator('.dashboard-welcome').screenshot({path:'ui-qa/avatar-'+variant+'-'+width+'-2x.png',animations:'disabled'});}await tab.getByRole('button',{name:'My account settings'}).click();
    }
    await tab.getByRole('button',{name:'Back to previous page'}).click();await tab.reload();await samePortrait('patient_adult_female.webp','patient_adult_female');
    console.log('PASS eight age-and-gender categories, legacy senior override ignored, identical large and small dashboard images, reload');
