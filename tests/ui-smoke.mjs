@@ -4,6 +4,30 @@ import {mkdir} from 'node:fs/promises';
 const base='http://127.0.0.1:4173/Medimate-LK/';
 const browser=await chromium.launch({headless:true});
 await mkdir('ui-qa',{recursive:true});
+async function checkBrand(logo,theme){
+  await logo.evaluate(img=>img.decode());
+  const src=await logo.getAttribute('src');
+  assert.ok(src.endsWith('medimate-logo-v4-'+theme+'.png'),src);
+  const result=await logo.evaluate(img=>{
+    const canvas=document.createElement('canvas');canvas.width=img.naturalWidth;canvas.height=img.naturalHeight;
+    const ctx=canvas.getContext('2d');ctx.drawImage(img,0,0);const px=ctx.getImageData(0,0,canvas.width,canvas.height).data;
+    let transparent=0,white=0,navy=0,teal=0;
+    for(let i=0;i<px.length;i+=4){const [r,g,b,a]=[px[i],px[i+1],px[i+2],px[i+3]];
+      if(a===0)transparent++;
+      if(a>220&&r>210&&g>210&&b>210)white++;
+      if(a>220&&r<75&&g<115&&b>g+15)navy++;
+      if(a>220&&g>r+35&&b>r+35)teal++;
+    }
+    const rect=img.getBoundingClientRect();
+    return {w:canvas.width,h:canvas.height,transparent:transparent/(canvas.width*canvas.height),white,navy,teal,corner:[px[3],px[(canvas.width-1)*4+3],px[(canvas.width*(canvas.height-1))*4+3],px[px.length-1]],displayWidth:rect.width,displayHeight:rect.height};
+  });
+  assert.equal(result.w,944);assert.equal(result.h,409);
+  assert.ok(result.transparent>.20&&result.corner.every(a=>a===0),'Opaque backdrop: '+JSON.stringify(result));
+  assert.ok(result.teal>2500,'Missing logo accent: '+JSON.stringify(result));
+  assert.ok(theme==='dark'?result.white>18000:result.navy>18000,'Low contrast wordmark: '+JSON.stringify(result));
+  assert.ok(result.displayWidth>=130&&result.displayHeight>=50,'Logo too small: '+JSON.stringify(result));
+  return result;
+}
 async function fit(page){
   const problems=await page.evaluate(()=>({width:window.innerWidth,documentWidth:document.documentElement.scrollWidth,bodyWidth:document.body.scrollWidth}));
   assert.ok(problems.documentWidth<=problems.width+1 && problems.bodyWidth<=problems.width+1,JSON.stringify(problems));
@@ -15,7 +39,7 @@ try{
   await context.route('https://*.supabase.co/**',route=>route.abort());
   const page=await context.newPage(),errors=[];
   page.on('pageerror',e=>errors.push(e.message));
-  await page.goto(base);await page.getByRole('heading',{name:'Welcome back'}).waitFor();const logo=page.locator(width>=1024?'.auth-brand img:visible':'.auth-mobile-brand img[alt*="Medimate"]:visible').first();await logo.evaluate(img=>img.decode());assert.equal(await logo.evaluate(img=>img.naturalWidth),952);assert.ok((await logo.getAttribute('src')).includes('medimate-logo-v3-'));for(const alt of ['Young adult caregivers','Older adult couple']){const art=page.getByRole('img',{name:alt});await art.evaluate(img=>img.decode());assert.ok(await art.evaluate(img=>img.naturalWidth>=400));}
+  await page.goto(base);await page.getByRole('heading',{name:'Welcome back'}).waitFor();const logo=page.locator(width>=1024?'.auth-brand img:visible':'.auth-mobile-brand .medimate-brand-logo img:visible').first();await checkBrand(logo,width>=1024?'dark':theme);await logo.screenshot({path:'ui-qa/logo-login-'+width+'-'+theme+'.png'});for(const alt of ['Young adult caregivers','Older adult couple']){const art=page.getByRole('img',{name:alt});await art.evaluate(img=>img.decode());assert.ok(await art.evaluate(img=>img.naturalWidth>=400));}
   assert.equal(await page.locator('input[name=email]').inputValue(),'');
   assert.equal(await page.locator('input[name=password]').inputValue(),'');
   assert.equal(await page.locator('.auth-roles button').count(),3);
@@ -78,6 +102,9 @@ try{
  for(const width of [320,390,768,1440]){await page.setViewportSize({width,height:844});await fit(page);const h=await page.locator('.dashboard-welcome').boundingBox(),p=await page.locator('.dashboard-patient-card').boundingBox();assert.ok(h.y+h.height<=p.y+1);}
  await page.setViewportSize({width:390,height:844});await page.screenshot({path:'ui-qa/dashboard-guardian-dark-390.png'});
  await page.getByRole('button',{name:'Open navigation'}).click();
+ const sidebarLogo=page.locator('.logo-home img:visible');await checkBrand(sidebarLogo,'dark');await page.locator('.logo-home').screenshot({path:'ui-qa/logo-sidebar-dark-390.png'});
+ await page.getByRole('button',{name:'Close navigation'}).last().click();await page.getByRole('button',{name:'Toggle color theme'}).click();await page.getByRole('button',{name:'Open navigation'}).click();await checkBrand(sidebarLogo,'dark');await page.locator('.logo-home').screenshot({path:'ui-qa/logo-sidebar-light-390.png'});
+ await page.getByRole('button',{name:'Close navigation'}).last().click();await page.getByRole('button',{name:'Toggle color theme'}).click();await page.getByRole('button',{name:'Open navigation'}).click();
  await page.getByRole('button',{name:'Medicines',exact:true}).click();
  await page.getByText('QA Medicine Alpha',{exact:true}).waitFor();
  assert.equal(await page.getByLabel('Select active patient').count(),1);assert.equal(await page.locator('.app-header .patient-age').textContent(),'Age '+ageFor(1973));

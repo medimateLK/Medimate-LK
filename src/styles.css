@@ -306,3 +306,13 @@ select option{color:var(--ink);background:var(--surface)}
 @media(min-width:768px){.dashboard-welcome{grid-template-columns:minmax(0,1fr) minmax(160px,32%);padding:24px 24px 0;min-height:208px}.dashboard-welcome-copy{padding-bottom:24px}}
 @media(max-width:640px){.dashboard-welcome{grid-template-columns:minmax(0,1fr) minmax(90px,36%);padding:16px 12px 0;gap:6px;min-height:170px}.dashboard-welcome-copy{padding-bottom:16px}.dashboard-welcome .dashboard-character{max-height:180px;max-width:150px}.dashboard-welcome h2{font-size:clamp(1.3rem,5vw,1.6rem)}}
 @media(max-width:360px){.dashboard-welcome{grid-template-columns:minmax(0,1fr) minmax(76px,33%);gap:4px;padding:14px 10px 0}.dashboard-welcome-copy{padding-bottom:14px}.dashboard-welcome .dashboard-character{max-height:145px}}
+
+/* Theme-aware transparent client wordmark. Inverse marks always match dark navy surfaces. */
+.medimate-brand-full{width:300px}
+.medimate-brand-compact{width:212px}
+.medimate-brand-logo img{object-fit:contain;image-rendering:auto;filter:none;background:transparent}
+.app-sidebar .logo-home .medimate-brand-compact{width:212px;max-width:100%}
+.app-sidebar .logo-home img{max-height:92px}
+.auth-brand .medimate-brand-full{width:clamp(250px,28vw,330px)}
+@media(max-width:1023px){.auth-mobile-brand{gap:10px}.auth-mobile-brand .medimate-brand-full{width:245px;max-width:72%;flex:0 1 245px}.auth-mobile-brand .mobile-mascot{flex:0 1 88px;width:88px;min-width:54px}}
+@media(max-width:360px){.auth-mobile-brand .medimate-brand-full{max-width:76%}.auth-mobile-brand .mobile-mascot{width:64px}}
