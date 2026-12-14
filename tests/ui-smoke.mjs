@@ -103,8 +103,8 @@ try{
  await page.setViewportSize({width:390,height:844});await page.screenshot({path:'ui-qa/dashboard-guardian-dark-390.png'});
  await page.getByRole('button',{name:'Open navigation'}).click();
  const sidebarLogo=page.locator('.logo-home img:visible');await checkBrand(sidebarLogo,'dark');await page.locator('.logo-home').screenshot({path:'ui-qa/logo-sidebar-dark-390.png'});
- await page.getByRole('button',{name:'Close navigation'}).last().click();await page.getByRole('button',{name:'Toggle color theme'}).click();await page.getByRole('button',{name:'Open navigation'}).click();await checkBrand(sidebarLogo,'dark');await page.locator('.logo-home').screenshot({path:'ui-qa/logo-sidebar-light-390.png'});
- await page.getByRole('button',{name:'Close navigation'}).last().click();await page.getByRole('button',{name:'Toggle color theme'}).click();await page.getByRole('button',{name:'Open navigation'}).click();
+ await page.locator('.app-sidebar').getByRole('button',{name:'Close navigation'}).click();await page.getByRole('button',{name:'Toggle color theme'}).click();await page.getByRole('button',{name:'Open navigation'}).click();await checkBrand(sidebarLogo,'dark');await page.locator('.logo-home').screenshot({path:'ui-qa/logo-sidebar-light-390.png'});
+ await page.locator('.app-sidebar').getByRole('button',{name:'Close navigation'}).click();await page.getByRole('button',{name:'Toggle color theme'}).click();await page.getByRole('button',{name:'Open navigation'}).click();
  await page.getByRole('button',{name:'Medicines',exact:true}).click();
  await page.getByText('QA Medicine Alpha',{exact:true}).waitFor();
  assert.equal(await page.getByLabel('Select active patient').count(),1);assert.equal(await page.locator('.app-header .patient-age').textContent(),'Age '+ageFor(1973));
