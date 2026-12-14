@@ -7,7 +7,7 @@ await mkdir('ui-qa',{recursive:true});
 async function checkBrand(logo,theme){
   await logo.evaluate(img=>img.decode());
   const src=await logo.getAttribute('src');
-  assert.ok(src.endsWith('medimate-logo-v4-'+theme+'.png'),src);
+  assert.ok(src.endsWith('medimate-logo-v5-'+theme+'.png'),src);
   const result=await logo.evaluate(img=>{
     const canvas=document.createElement('canvas');canvas.width=img.naturalWidth;canvas.height=img.naturalHeight;
     const ctx=canvas.getContext('2d');ctx.drawImage(img,0,0);const px=ctx.getImageData(0,0,canvas.width,canvas.height).data;
@@ -21,11 +21,12 @@ async function checkBrand(logo,theme){
     const rect=img.getBoundingClientRect();
     return {w:canvas.width,h:canvas.height,transparent:transparent/(canvas.width*canvas.height),white,navy,teal,corner:[px[3],px[(canvas.width-1)*4+3],px[(canvas.width*(canvas.height-1))*4+3],px[px.length-1]],displayWidth:rect.width,displayHeight:rect.height};
   });
-  assert.equal(result.w,944);assert.equal(result.h,409);
+  assert.equal(result.w,1440);assert.ok(result.w/result.h>2.1&&result.w/result.h<2.5);
   assert.ok(result.transparent>.20&&result.corner.every(a=>a===0),'Opaque backdrop: '+JSON.stringify(result));
   assert.ok(result.teal>2500,'Missing logo accent: '+JSON.stringify(result));
   assert.ok(theme==='dark'?result.white>18000:result.navy>18000,'Low contrast wordmark: '+JSON.stringify(result));
-  assert.ok(result.displayWidth>=130&&result.displayHeight>=50,'Logo too small: '+JSON.stringify(result));
+  assert.ok(result.displayWidth>=180&&result.displayHeight>=70,'Logo too small: '+JSON.stringify(result));
+  assert.ok(result.w>=result.displayWidth*3,'Insufficient high-density source size');
   return result;
 }
 async function fit(page){
@@ -34,7 +35,7 @@ async function fit(page){
 }
 try{
  for(const width of [375,768,1440]) for(const theme of ['light','dark']){
-  const context=await browser.newContext({viewport:{width,height:width===1440?900:812}});
+  const context=await browser.newContext({viewport:{width,height:width===1440?900:812},deviceScaleFactor:3});
   await context.addInitScript(theme=>localStorage.setItem('medimate-theme',theme),theme);
   await context.route('https://*.supabase.co/**',route=>route.abort());
   const page=await context.newPage(),errors=[];

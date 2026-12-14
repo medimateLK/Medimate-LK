@@ -193,3 +193,7 @@ This is a first-order estimate. Replace configured capacity and average current 
 - `supabase/admin/verify_doctor.sql` — owner-only Doctor approval procedure
 - `supabase/GO_LIVE_CHECKLIST.md` — remaining dashboard/provider setup, hardware commissioning and admin tasks
 - `PROJECT_PLAN_SI.md` — client-facing project plan in Sinhala
+
+### Brand asset preparation
+
+The v5 theme-specific logo artwork is generated from the original client artwork during GitHub Actions. For a local build, run `python -m pip install pillow==11.3.0 numpy==2.2.6 scipy==1.15.3` and `python scripts/prepare_brand.py assets/medimate-logo.png public` before `npm run build` or `npm run dev`.

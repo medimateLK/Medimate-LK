@@ -316,3 +316,16 @@ select option{color:var(--ink);background:var(--surface)}
 .auth-brand .medimate-brand-full{width:clamp(250px,28vw,330px)}
 @media(max-width:1023px){.auth-mobile-brand{gap:10px}.auth-mobile-brand .medimate-brand-full{width:245px;max-width:72%;flex:0 1 245px}.auth-mobile-brand .mobile-mascot{flex:0 1 88px;width:88px;min-width:54px}}
 @media(max-width:360px){.auth-mobile-brand .medimate-brand-full{max-width:76%}.auth-mobile-brand .mobile-mascot{width:64px}}
+
+/* Native-density logo artwork: give the original wordmark enough room, even at phone widths. */
+.medimate-brand-logo{flex-shrink:0;line-height:0}
+.medimate-brand-logo img{width:100%;height:auto;max-width:100%;image-rendering:auto;filter:none;transform:none}
+.medimate-brand-full{width:340px}
+.medimate-brand-compact{width:216px;flex-shrink:1}
+.app-sidebar .logo-home{flex:1;min-width:0}
+.app-sidebar .logo-home .medimate-brand-compact{width:100%;max-width:216px}
+.app-sidebar .logo-home img{max-height:none}
+.auth-brand .medimate-brand-full{width:clamp(300px,31vw,390px)}
+.brand-loading-logo{width:min(90vw,430px)}
+@media(max-width:1023px){.auth-mobile-brand{gap:8px;min-height:110px}.auth-mobile-brand .medimate-brand-full{width:280px;max-width:calc(100% - 70px);flex:1 1 280px}.auth-mobile-brand .mobile-mascot{width:62px;min-width:50px;flex:0 1 62px}}
+@media(max-width:360px){.auth-mobile-brand .medimate-brand-full{max-width:calc(100% - 58px)}.auth-mobile-brand .mobile-mascot{width:50px;flex-basis:50px}}
