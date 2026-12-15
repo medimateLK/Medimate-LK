@@ -8,7 +8,7 @@ await mkdir('ui-qa',{recursive:true});
 async function checkBrand(logo,theme){
   await logo.evaluate(img=>img.decode());
   const src=await logo.getAttribute('src');
-  assert.ok(src.endsWith('medimate-logo-v8-'+theme+'.png'),src);
+  assert.ok(src.endsWith('medimate-logo-v9-'+theme+'.png'),src);
   const result=await logo.evaluate(img=>{
     const canvas=document.createElement('canvas');canvas.width=img.naturalWidth;canvas.height=img.naturalHeight;
     const ctx=canvas.getContext('2d');ctx.drawImage(img,0,0);const px=ctx.getImageData(0,0,canvas.width,canvas.height).data;
@@ -22,7 +22,7 @@ async function checkBrand(logo,theme){
     const rect=img.getBoundingClientRect();
     return {w:canvas.width,h:canvas.height,transparent:transparent/(canvas.width*canvas.height),white,navy,teal,corner:[px[3],px[(canvas.width-1)*4+3],px[(canvas.width*(canvas.height-1))*4+3],px[px.length-1]],displayWidth:rect.width,displayHeight:rect.height};
   });
-  assert.equal(result.w,1440);assert.ok(result.w/result.h>2.1&&result.w/result.h<2.5);
+  assert.equal(result.w,1600);assert.ok(result.w/result.h>1.9&&result.w/result.h<2.6);
   assert.ok(result.transparent>.20&&result.corner.every(a=>a===0),'Opaque backdrop: '+JSON.stringify(result));
   assert.ok(result.teal>2500,'Missing logo accent: '+JSON.stringify(result));
   assert.ok(theme==='dark'?result.white>18000:result.navy>18000,'Low contrast wordmark: '+JSON.stringify(result));
