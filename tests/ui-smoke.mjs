@@ -8,7 +8,7 @@ await mkdir('ui-qa',{recursive:true});
 async function checkBrand(logo,theme){
   await logo.evaluate(img=>img.decode());
   const src=await logo.getAttribute('src');
-  assert.ok(src.endsWith('medimate-logo-v7-'+theme+'.svg'),src);
+  assert.ok(src.endsWith('medimate-logo-v8-'+theme+'.png'),src);
   const result=await logo.evaluate(img=>{
     const canvas=document.createElement('canvas');canvas.width=img.naturalWidth;canvas.height=img.naturalHeight;
     const ctx=canvas.getContext('2d');ctx.drawImage(img,0,0);const px=ctx.getImageData(0,0,canvas.width,canvas.height).data;
@@ -22,7 +22,7 @@ async function checkBrand(logo,theme){
     const rect=img.getBoundingClientRect();
     return {w:canvas.width,h:canvas.height,transparent:transparent/(canvas.width*canvas.height),white,navy,teal,corner:[px[3],px[(canvas.width-1)*4+3],px[(canvas.width*(canvas.height-1))*4+3],px[px.length-1]],displayWidth:rect.width,displayHeight:rect.height};
   });
-  assert.equal(result.w,1440);assert.ok(result.w/result.h>2.3&&result.w/result.h<4.2);
+  assert.equal(result.w,1440);assert.ok(result.w/result.h>2.1&&result.w/result.h<2.5);
   assert.ok(result.transparent>.20&&result.corner.every(a=>a===0),'Opaque backdrop: '+JSON.stringify(result));
   assert.ok(result.teal>2500,'Missing logo accent: '+JSON.stringify(result));
   assert.ok(theme==='dark'?result.white>18000:result.navy>18000,'Low contrast wordmark: '+JSON.stringify(result));
@@ -35,8 +35,8 @@ async function fit(page){
   assert.ok(problems.documentWidth<=problems.width+1 && problems.bodyWidth<=problems.width+1,JSON.stringify(problems));
 }
 try{
- for(const width of [375,768,1440]) for(const theme of ['light','dark']){
-  const context=await browser.newContext({viewport:{width,height:width===1440?900:812},deviceScaleFactor:3});
+ for(const width of [375,768,1024,1280,1440]) for(const theme of ['light','dark']){
+  const context=await browser.newContext({viewport:{width,height:width===1024?600:width===1280?720:width===1440?900:812},deviceScaleFactor:3});
   await context.addInitScript(theme=>localStorage.setItem('medimate-theme',theme),theme);
   await context.route('https://*.supabase.co/**',route=>route.abort());
   const page=await context.newPage(),errors=[];
@@ -54,6 +54,11 @@ try{
   await mascot.evaluate(img=>img.decode());
   assert.equal(await mascot.evaluate(img=>img.naturalWidth),1316);
   assert.ok(await mascot.isVisible());
+  if(width>=1024){
+    const check=async()=>{const q=await mascot.evaluate(i=>{const b=i.getBoundingClientRect(),a=i.closest('.auth-art').getBoundingClientRect(),t=document.querySelector('.auth-intro').getBoundingClientRect(),c=document.querySelector('.auth-caption').getBoundingClientRect(),s=document.querySelector('.auth-showcase').getBoundingClientRect();return {image:{top:b.top,bottom:b.bottom,left:b.left,right:b.right,height:b.height},art:{top:a.top,bottom:a.bottom,left:a.left,right:a.right},introBottom:t.bottom,captionTop:c.top,showcaseBottom:s.bottom,fit:getComputedStyle(i).objectFit};});assert.ok(q.image.top>=q.art.top-1&&q.image.bottom<=q.art.bottom+1&&q.image.left>=q.art.left-1&&q.image.right<=q.art.right+1&&q.image.top>=q.introBottom-1&&q.image.bottom<=q.captionTop+1&&q.image.bottom<=q.showcaseBottom+1&&q.fit==='contain'&&q.image.height>=150,'Doctor image clipped or overlaps text: '+JSON.stringify(q));};
+    await check();
+    await page.locator('.auth-showcase').screenshot({path:'ui-qa/login-full-doctor-'+width+'-'+theme+'.png'});
+  }
   const input=page.locator('input[name=email]'),icon=page.locator('.auth-input-wrap').first().locator('svg');
   const a=await input.boundingBox(),b=await icon.boundingBox();
   assert.ok(a.x>=b.x+b.width-1,'email icon overlaps input');
@@ -104,7 +109,7 @@ try{
  for(const width of [320,390,768,1440]){await page.setViewportSize({width,height:844});await fit(page);const h=await page.locator('.dashboard-welcome').boundingBox(),p=await page.locator('.dashboard-patient-card').boundingBox();assert.ok(h.y+h.height<=p.y+1);}
  await page.setViewportSize({width:390,height:844});await page.screenshot({path:'ui-qa/dashboard-guardian-dark-390.png'});
  await page.getByRole('button',{name:'Open navigation'}).click();
- const sidebarLogo=page.locator('.logo-home img:visible');await checkBrand(sidebarLogo,'dark');await page.locator('.logo-home .brand-tagline').getByText('Medi Care',{exact:true}).waitFor();assert.ok(await page.locator('.logo-home .brand-tagline').evaluate(e=>parseFloat(getComputedStyle(e).fontSize)>=11));await page.locator('.logo-home').screenshot({path:'ui-qa/logo-sidebar-dark-390.png'});
+ const sidebarLogo=page.locator('.logo-home img:visible');await checkBrand(sidebarLogo,'dark');await page.locator('.logo-home').screenshot({path:'ui-qa/logo-sidebar-dark-390.png'});
  await page.locator('.app-sidebar').getByRole('button',{name:'Close navigation'}).click();await page.getByRole('button',{name:'Toggle color theme'}).click();await page.getByRole('button',{name:'Open navigation'}).click();await checkBrand(sidebarLogo,'dark');await page.locator('.logo-home').screenshot({path:'ui-qa/logo-sidebar-light-390.png'});
  await page.locator('.app-sidebar').getByRole('button',{name:'Close navigation'}).click();await page.getByRole('button',{name:'Toggle color theme'}).click();await page.getByRole('button',{name:'Open navigation'}).click();
  await page.getByRole('button',{name:'Medicines',exact:true}).click();

@@ -370,3 +370,22 @@ select option{color:var(--ink);background:var(--surface)}
 
 /* Native tagline is allowed to wrap on the smallest screens instead of overflowing. */
 .medimate-brand-logo .brand-tagline{white-space:normal;text-wrap:balance}
+
+/* Restore original 3D brand artwork. Give the doctor its own non-clipping layout row. */
+.medimate-brand-logo{gap:0}
+.sidebar-brand-header .logo-home .medimate-brand-compact{width:100%;max-width:230px}
+@media(min-width:1024px){
+ .auth-layout{grid-template-rows:minmax(min-content,1fr);align-items:stretch}
+ .auth-showcase,.auth-layout:has(.signup-details) .auth-showcase{position:relative;top:auto;height:auto;min-height:100%;overflow:hidden;display:flex;flex-direction:column;padding:clamp(20px,2.8vw,42px);gap:0}
+ .auth-brand,.auth-intro,.auth-caption{flex:0 0 auto}
+ .auth-brand .medimate-brand-full{width:clamp(270px,26vw,370px);max-width:100%}
+ .auth-intro{margin-top:clamp(12px,2.2vh,30px)}
+ .auth-intro h1{font-size:clamp(2.2rem,3.6vw,4.3rem);margin:10px 0;line-height:1.04}
+ .auth-intro p{font-size:clamp(.85rem,1.1vw,1rem);line-height:1.45}
+ .auth-art{flex:1 0 auto;min-height:0;overflow:visible;padding:12px 0 0;display:flex;align-items:flex-end;justify-content:center}
+ .auth-art img,.auth-layout:has(.signup-details) .auth-art img{flex:0 0 auto;width:auto;height:clamp(185px,34vh,390px);max-width:100%;max-height:none;object-fit:contain;object-position:center bottom;filter:none;transform:none}
+ .auth-caption{padding-top:10px}
+}
+@media(max-width:1023px){
+ .auth-mobile-brand .mobile-mascot{object-fit:contain;object-position:center bottom;height:auto;max-height:120px;flex-shrink:0}
+}

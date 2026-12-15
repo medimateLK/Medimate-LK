@@ -1,54 +1,47 @@
-"""Trace the original client wordmark into crisp theme-aware SVG artwork.
-Preserve the heart, capsule, letter silhouettes, clock, bell and swoosh.
-Typeset the existing tagline as vector text so it stays readable at sidebar size.
+"""Generate transparent theme-aware logos from the original client artwork.
+Usage: python scripts/prepare_brand.py assets/medimate-logo.png public
+No generative redraw: preserve the original wordmark and symbol geometry.
 """
 from pathlib import Path
 import sys
-import cv2
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageFilter
+from scipy import ndimage as nd
 
-src=Path(sys.argv[1]); out=Path(sys.argv[2]);out.mkdir(parents=True,exist_ok=True)
-rgb=np.array(Image.open(src).convert('RGB'))
-ch=rgb.max(2).astype(float)-rgb.min(2)
-mask=((ch>23)&(rgb.min(2)<218)).astype('uint8')
-mask=cv2.morphologyEx(mask,cv2.MORPH_CLOSE,np.ones((3,3),np.uint8))
-n,labels,stats,_=cv2.connectedComponentsWithStats(mask,8)
-mask=np.isin(labels,np.flatnonzero((stats[:,4]>=10)&(np.arange(n)>0))).astype('uint8')
-y,x=np.where(mask); x0,y0,x1,y1=x.min(),y.min(),x.max()+1,y.max()+1
-rgb=rgb[y0:y1,x0:x1]; mask=mask[y0:y1,x0:x1];h,w=mask.shape
-n,labels,stats,_=cv2.connectedComponentsWithStats(mask,8)
-keep=(stats[:,1]<h*.74)&(stats[:,4]>=10)&(np.arange(n)>0)
-mask=np.isin(labels,np.flatnonzero(keep)).astype('uint8')
-y,x=np.where(mask); height=y.max()+1
-rgb=rgb[:height]; mask=mask[:height]; h=height
-r,g,b=rgb.astype(float).transpose(2,0,1)
-Y,X=np.mgrid[:h,:w]
-teal=(g>r+14)&(b-g<np.maximum(15,(g-r)*.55))
-blue=(X>w*.75)&(Y<h*.58)&(b>g+20)&(g>r+22)&(b>105)&~teal
-teal=cv2.morphologyEx((teal&mask.astype(bool)).astype('uint8'),cv2.MORPH_CLOSE,np.ones((3,3),np.uint8))
-blue=cv2.morphologyEx((blue&mask.astype(bool)).astype('uint8'),cv2.MORPH_CLOSE,np.ones((3,3),np.uint8))
-def paths(m):
-    cs,_=cv2.findContours(m.astype('uint8'),cv2.RETR_TREE,cv2.CHAIN_APPROX_SIMPLE)
-    s=[]
-    for c in cs:
-        if cv2.contourArea(c)<5: continue
-        p=cv2.approxPolyDP(c,1.3,True).reshape(-1,2).astype(float)
-        if len(p)<3: continue
-        mid=(p+np.roll(p,-1,axis=0))/2
-        s.append(f'M{mid[-1,0]:.1f},{mid[-1,1]:.1f} '+' '.join(f'Q{a[0]:.1f},{a[1]:.1f} {q[0]:.1f},{q[1]:.1f}' for a,q in zip(p,mid))+'Z')
-    return ' '.join(s)
-main=paths(mask);tealpath=paths(teal&mask);bluepath=paths(blue&mask)
-pad=8; vw=w+2*pad; H=h+2*pad
-assert 2.3<vw/H<4.2
+src=Path(sys.argv[1]); out=Path(sys.argv[2]); out.mkdir(parents=True,exist_ok=True)
+img=Image.open(src).convert('RGB')
+rgb=np.asarray(img,dtype=np.float32)
+bg=np.median(np.concatenate([rgb[:8].reshape(-1,3),rgb[-8:].reshape(-1,3),rgb[:,:8].reshape(-1,3),rgb[:,-8:].reshape(-1,3)]),axis=0)
+ch=rgb.max(2)-rgb.min(2); delta=np.max(np.abs(rgb-bg),axis=2)
+core=(ch>23)&(delta>33)
+labels,num=nd.label(core); counts=np.bincount(labels.ravel()); keep=counts>=10;keep[0]=False;core=keep[labels]
+y,x=np.where(core)
+x0,y0,x1,y1=(max(0,x.min()-12),max(0,y.min()-12),min(img.width,x.max()+13),min(img.height,y.max()+13))
+rgb=rgb[y0:y1,x0:x1];core=core[y0:y1,x0:x1];ch=ch[y0:y1,x0:x1];delta=delta[y0:y1,x0:x1]
+h,w=core.shape
+_,idx=nd.distance_transform_edt(~core,return_indices=True); fg=rgb[idx[0],idx[1]]
+base=fg-bg; obs=rgb-bg
+alpha=np.clip(np.sum(obs*base,axis=2)/np.maximum(np.sum(base*base,axis=2),1),0,1)
+alpha=np.where(core,1,alpha);alpha=np.where(nd.binary_dilation(core,iterations=2)&(ch>5)&(delta>7),alpha,0)
+inner=nd.binary_closing(core,iterations=1);alpha=np.where(inner,1,alpha)
+fg=np.where((core|inner)[...,None],rgb,np.where(alpha[...,None]>.04,(rgb-bg*(1-alpha[...,None]))/np.maximum(alpha[...,None],.04),fg));fg=np.clip(fg,0,255)
+Y,X=np.mgrid[:h,:w]; nx=X/max(w-1,1); ny=Y/max(h-1,1)
+navy=np.clip((fg[:,:,2]-fg[:,:,1]-.45*(fg[:,:,1]-fg[:,:,0])-3)/12,0,1)
+navy*=~((nx>.78)&(ny<.43))
+navy=nd.maximum_filter(navy,size=3); navy=nd.gaussian_filter(navy,.55)
 for theme in ['light','dark']:
-    dark=theme=='dark'
-    letter=('#ffffff','#e4edf2') if dark else ('#234775','#102b57')
-    accent=('#6bede6','#1492a0') if dark else ('#2db3bb','#087b88')
-    bell=('#70b7ff','#2b77c4') if dark else ('#377dc3','#134984')
-    stroke='#f4fbff' if dark else '#10243b'
-    tcolor='#ffffff' if dark else '#142d52'; taccent='#80e8dd' if dark else '#086d79'
-    def grad(i,c):return f'<linearGradient id="{i}" x1="0" y1="0" x2="0" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="{c[0]}"/><stop offset="1" stop-color="{c[1]}"/></linearGradient>'
-    svg=f'<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="{round(1440*H/vw)}" viewBox="0 0 {vw} {H}"><title>Medimate — Your smart Medi Care Assistant</title><defs>{grad("letters",letter)}{grad("teal",accent)}{grad("blue",bell)}<clipPath id="shape"><path fill-rule="evenodd" d="{main}"/></clipPath></defs><g transform="translate({pad} {pad})"><path d="{main}" fill="url(#letters)" stroke="{stroke}" stroke-width="1.5" stroke-linejoin="round" fill-rule="evenodd"/><g clip-path="url(#shape)"><path d="{tealpath}" fill="url(#teal)" fill-rule="evenodd"/><path d="{bluepath}" fill="url(#blue)" fill-rule="evenodd"/></g></g></svg>'
-    (out/f'medimate-logo-v7-{theme}.svg').write_text(svg)
-    print(theme,vw,H,len(svg))
+    color=fg.copy()
+    if theme=='dark':
+        lum=np.sum(fg*np.array([.2126,.7152,.0722]),axis=2)
+        white=np.clip(205+(lum-25)*.74,190,255)
+        target=np.stack([white,np.minimum(255,white+2),np.minimum(255,white+4)],axis=2)
+        accent=fg
+        color=accent*(1-navy[...,None])+target*navy[...,None]
+    im=Image.fromarray(np.uint8(np.round(np.dstack([color,alpha*255]))),'RGBA')
+    W=1440;H=round(h*W/w);im=im.resize((W,H),Image.Resampling.LANCZOS)
+    a=im.getchannel('A');c=im.convert('RGB');sharp=c.filter(ImageFilter.UnsharpMask(radius=.8,percent=40,threshold=5));im=Image.merge('RGBA',(*sharp.split(),a))
+    edge=a.filter(ImageFilter.MaxFilter(3)); outline=Image.new('RGBA',im.size,(8,15,25,0) if theme=='light' else (247,252,255,0));outline.putalpha(edge.point(lambda v:round(v*.38)));outline.alpha_composite(im);im=outline
+    im.save(out/f'medimate-logo-v8-{theme}.png',optimize=True)
+    assert im.size[0]==1440 and 2.1<im.width/im.height<2.5
+    assert all(im.getpixel(p)[3]==0 for p in [(0,0),(im.width-1,0),(0,im.height-1),(im.width-1,im.height-1)])
+    print(theme,im.size)
