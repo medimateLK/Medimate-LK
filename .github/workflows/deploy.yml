@@ -85,7 +85,7 @@ jobs:
                 grep -Fq "$asset" /tmp/medimate-release.html
                 curl -fsSL --max-time 20 "https://medimatelk.github.io$asset" -o /tmp/medimate-live.js
                 for value in 'tel:+94764541664' 'tel:+94724545664' 'mailto:medimate.lk@gmail.com' 'medimate-logo-v7-dark.svg' 'Development partner' "$GITHUB_SHA"; do grep -Fq "$value" /tmp/medimate-live.js; done
-                for theme in light dark; do curl -fsSL --max-time 20 "https://medimatelk.github.io/Medimate-LK/medimate-logo-v7-$theme.svg" | grep -q '<svg'; done
+                for theme in light dark; do curl -fsSL --max-time 20 "https://medimatelk.github.io/Medimate-LK/medimate-logo-v7-$theme.svg" -o "/tmp/medimate-logo-$theme.svg"; grep -q '<svg' "/tmp/medimate-logo-$theme.svg"; done
                 echo "LIVE VERIFIED: version-specific entry, contact links, logo SVGs, and compiled release."
                 grep -oE '/Medimate-LK/assets/index-[^"]+\.js' /tmp/medimate-live.html | head -1
                 exit 0

@@ -367,3 +367,6 @@ select option{color:var(--ink);background:var(--surface)}
 .guide-contact-card{scroll-margin-top:12px}
 .guide-mail-fallback{font-size:.8rem;text-decoration:underline;color:var(--accent)}
 @media(max-width:360px){.auth-mobile-brand .brand-tagline{font-size:10px}}
+
+/* Native tagline is allowed to wrap on the smallest screens instead of overflowing. */
+.medimate-brand-logo .brand-tagline{white-space:normal;text-wrap:balance}

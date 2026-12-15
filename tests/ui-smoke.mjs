@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import {chromium} from 'playwright';
 import {mkdir} from 'node:fs/promises';
-const base='http://127.0.0.1:4173/Medimate-LK/'+(process.env.MEDIMATE_RELEASE_ENTRY||'');
+const siteBase='http://127.0.0.1:4173/Medimate-LK/';
+const base=siteBase+(process.env.MEDIMATE_RELEASE_ENTRY||'');
 const browser=await chromium.launch({headless:true});
 await mkdir('ui-qa',{recursive:true});
 async function checkBrand(logo,theme){
@@ -238,5 +239,5 @@ try{
   }else assert.equal(await tab.getByRole('button',{name:'Emergency SOS'}).count(),0);
   await fit(tab);await ctx.close();console.log('PASS '+testRole+' role dashboard, linked contacts and SOS access');
  }
- const preview=await browser.newPage({viewport:{width:1440,height:900}});await preview.goto(base+'dashboard-preview.html');await preview.getByRole('heading',{name:'Dashboard',exact:true}).waitFor();await preview.getByLabel('Demo patient').selectOption('1');await preview.getByText('25%',{exact:true}).waitFor();await preview.getByRole('button',{name:'Dark mode'}).click();assert.ok(await preview.locator('body.dark').count());await fit(preview);await preview.screenshot({path:'ui-qa/dashboard-preview-dark-1440.png'});await preview.setViewportSize({width:375,height:812});await fit(preview);await preview.screenshot({path:'ui-qa/dashboard-preview-dark-375.png',fullPage:true});await preview.close();console.log('PASS separate dashboard preview and responsive theme');
+ const preview=await browser.newPage({viewport:{width:1440,height:900}});await preview.goto(siteBase+'dashboard-preview.html');await preview.getByRole('heading',{name:'Dashboard',exact:true}).waitFor();await preview.getByLabel('Demo patient').selectOption('1');await preview.getByText('25%',{exact:true}).waitFor();await preview.getByRole('button',{name:'Dark mode'}).click();assert.ok(await preview.locator('body.dark').count());await fit(preview);await preview.screenshot({path:'ui-qa/dashboard-preview-dark-1440.png'});await preview.setViewportSize({width:375,height:812});await fit(preview);await preview.screenshot({path:'ui-qa/dashboard-preview-dark-375.png',fullPage:true});await preview.close();console.log('PASS separate dashboard preview and responsive theme');
 }finally{await browser.close()}
