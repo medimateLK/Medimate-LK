@@ -151,8 +151,14 @@ try{
  await page.getByRole('heading',{name:'Welcome to your care guide'}).waitFor();
  assert.equal(await page.getByRole('button',{name:'Help and quick actions'}).count(),0);
  await page.getByRole('link',{name:'medimate.lk@gmail.com'}).waitFor();
+ assert.equal(await page.getByRole('link',{name:'medimate.lk@gmail.com'}).getAttribute('href'),'mailto:medimate.lk@gmail.com?subject=Medimate%20Support');
+ assert.equal(await page.locator('.app-sidebar').getByText('Desmen Solutions',{exact:false}).count(),0);
+ assert.equal(await page.locator('#development-contact').getByRole('link',{name:'+94 76 45 41 664',exact:true}).getAttribute('href'),'tel:+94764541664');
+ assert.equal(await page.locator('#development-contact').getByRole('link',{name:'+94 72 45 45 664',exact:true}).getAttribute('href'),'tel:+94724545664');
+ assert.equal(await page.locator('.guide-page').getByText('(PVT) LTD',{exact:false}).count(),0);
+ for(const width of [320,390,768,1440]){await page.setViewportSize({width,height:900});await fit(page);await page.locator('.guide-contact-grid').screenshot({path:'ui-qa/guide-contacts-'+width+'.png'});}await page.setViewportSize({width:390,height:844});
  assert.equal(await page.getByLabel('Select active patient').count(),0,'guide has no patient selector');
- await page.locator('.guide-support').getByText('Desmen Solutions (PVT) LTD',{exact:true}).waitFor();
+ await page.locator('#development-contact').getByRole('heading',{name:'Desmen Solutions',exact:true}).waitFor();
  await page.getByRole('searchbox',{name:'Find an answer'}).fill('zzzz-no-answer');await page.getByRole('button',{name:'Clear search'}).click();await page.getByRole('heading',{name:'Dashboard',exact:true}).waitFor();
  await fit(page);
  await page.getByRole('button',{name:'Open navigation'}).click();await page.getByRole('button',{name:'Go to dashboard'}).click();
