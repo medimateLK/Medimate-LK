@@ -409,3 +409,12 @@ select option{color:var(--ink);background:var(--surface)}
  .auth-caption{font-size:.72rem;padding-top:8px}
  .auth-art{padding-top:6px}
 }
+
+/* Loading uses the exact approved inverse logo used on the navy login and sidebar surfaces. */
+.brand-loading{background:#152e45;color:#fff}
+.brand-loading-logo{width:min(86vw,430px);overflow:visible;animation:none!important;opacity:1;transform:none;clip-path:none}
+.brand-loading-logo>.medimate-brand-logo{display:block;width:100%!important;max-width:100%}
+.brand-loading-logo img{display:block;width:100%;height:auto;object-fit:contain;filter:none;transform:none;animation:none}
+.brand-loading-caption{color:#dce9ed}
+.brand-loading-track{background:#ffffff26}
+.brand-loading-track>span{background:#9adfce}

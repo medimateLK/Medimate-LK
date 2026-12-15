@@ -41,7 +41,16 @@ try{
   await context.route('https://*.supabase.co/**',route=>route.abort());
   const page=await context.newPage(),errors=[];
   page.on('pageerror',e=>errors.push(e.message));
-  await page.goto(base);await page.getByRole('heading',{name:'Welcome back'}).waitFor();const logo=page.locator(width>=1024?'.auth-brand img:visible':'.auth-mobile-brand .medimate-brand-logo img:visible').first();await checkBrand(logo,width>=1024?'dark':theme);await logo.screenshot({path:'ui-qa/logo-login-'+width+'-'+theme+'.png'});for(const alt of ['Young adult caregivers','Older adult couple']){const art=page.getByRole('img',{name:alt});await art.evaluate(img=>img.decode());assert.ok(await art.evaluate(img=>img.naturalWidth>=400));}
+  await page.goto(base,{waitUntil:'commit'});
+  const splash=page.locator('.brand-loading .medimate-brand-logo img');
+  await splash.waitFor({state:'visible'});
+  assert.equal(await splash.count(),1,'Splash must show one approved logo, not layered or alternate artwork');
+  const splashSource=await splash.getAttribute('src');assert.ok(splashSource.endsWith('medimate-logo-v10-dark.png'),splashSource);
+  assert.equal(await page.locator('.brand-loading').evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(21, 46, 69)');
+  assert.equal(await page.evaluate(()=>document.documentElement.classList.contains('dark')),theme==='dark');
+  await splash.evaluate(img=>img.decode());
+  if(width===375||width===1440)await splash.screenshot({path:'ui-qa/logo-loading-'+width+'-'+theme+'.png',animations:'disabled'});
+  await page.getByRole('heading',{name:'Welcome back'}).waitFor();const logo=page.locator(width>=1024?'.auth-brand img:visible':'.auth-mobile-brand .medimate-brand-logo img:visible').first();await checkBrand(logo,width>=1024?'dark':theme);if(width>=1024||theme==='dark')assert.equal(await logo.getAttribute('src'),splashSource,'Loading and navy login must use identical artwork');await logo.screenshot({path:'ui-qa/logo-login-'+width+'-'+theme+'.png'});for(const alt of ['Young adult caregivers','Older adult couple']){const art=page.getByRole('img',{name:alt});await art.evaluate(img=>img.decode());assert.ok(await art.evaluate(img=>img.naturalWidth>=400));}
   assert.equal(await page.locator('input[name=email]').inputValue(),'');
   assert.equal(await page.locator('input[name=password]').inputValue(),'');
   assert.equal(await page.locator('.auth-roles button').count(),3);
