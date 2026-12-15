@@ -1,13 +1,13 @@
 import assert from 'node:assert/strict';
 import {chromium} from 'playwright';
 import {mkdir} from 'node:fs/promises';
-const base='http://127.0.0.1:4173/Medimate-LK/';
+const base='http://127.0.0.1:4173/Medimate-LK/'+(process.env.MEDIMATE_RELEASE_ENTRY||'');
 const browser=await chromium.launch({headless:true});
 await mkdir('ui-qa',{recursive:true});
 async function checkBrand(logo,theme){
   await logo.evaluate(img=>img.decode());
   const src=await logo.getAttribute('src');
-  assert.ok(src.endsWith('medimate-logo-v6-'+theme+'.svg'),src);
+  assert.ok(src.endsWith('medimate-logo-v7-'+theme+'.svg'),src);
   const result=await logo.evaluate(img=>{
     const canvas=document.createElement('canvas');canvas.width=img.naturalWidth;canvas.height=img.naturalHeight;
     const ctx=canvas.getContext('2d');ctx.drawImage(img,0,0);const px=ctx.getImageData(0,0,canvas.width,canvas.height).data;
@@ -21,11 +21,11 @@ async function checkBrand(logo,theme){
     const rect=img.getBoundingClientRect();
     return {w:canvas.width,h:canvas.height,transparent:transparent/(canvas.width*canvas.height),white,navy,teal,corner:[px[3],px[(canvas.width-1)*4+3],px[(canvas.width*(canvas.height-1))*4+3],px[px.length-1]],displayWidth:rect.width,displayHeight:rect.height};
   });
-  assert.equal(result.w,1440);assert.ok(result.w/result.h>2.1&&result.w/result.h<2.7);
+  assert.equal(result.w,1440);assert.ok(result.w/result.h>2.3&&result.w/result.h<4.2);
   assert.ok(result.transparent>.20&&result.corner.every(a=>a===0),'Opaque backdrop: '+JSON.stringify(result));
   assert.ok(result.teal>2500,'Missing logo accent: '+JSON.stringify(result));
   assert.ok(theme==='dark'?result.white>18000:result.navy>18000,'Low contrast wordmark: '+JSON.stringify(result));
-  assert.ok(result.displayWidth>=180&&result.displayHeight>=65,'Logo too small: '+JSON.stringify(result));
+  assert.ok(result.displayWidth>=180&&result.displayHeight>=48,'Logo too small: '+JSON.stringify(result));
   assert.ok(result.w>=result.displayWidth*3,'Insufficient high-density source size');
   return result;
 }
@@ -103,7 +103,7 @@ try{
  for(const width of [320,390,768,1440]){await page.setViewportSize({width,height:844});await fit(page);const h=await page.locator('.dashboard-welcome').boundingBox(),p=await page.locator('.dashboard-patient-card').boundingBox();assert.ok(h.y+h.height<=p.y+1);}
  await page.setViewportSize({width:390,height:844});await page.screenshot({path:'ui-qa/dashboard-guardian-dark-390.png'});
  await page.getByRole('button',{name:'Open navigation'}).click();
- const sidebarLogo=page.locator('.logo-home img:visible');await checkBrand(sidebarLogo,'dark');await page.locator('.logo-home').screenshot({path:'ui-qa/logo-sidebar-dark-390.png'});
+ const sidebarLogo=page.locator('.logo-home img:visible');await checkBrand(sidebarLogo,'dark');await page.locator('.logo-home .brand-tagline').getByText('Medi Care',{exact:true}).waitFor();assert.ok(await page.locator('.logo-home .brand-tagline').evaluate(e=>parseFloat(getComputedStyle(e).fontSize)>=11));await page.locator('.logo-home').screenshot({path:'ui-qa/logo-sidebar-dark-390.png'});
  await page.locator('.app-sidebar').getByRole('button',{name:'Close navigation'}).click();await page.getByRole('button',{name:'Toggle color theme'}).click();await page.getByRole('button',{name:'Open navigation'}).click();await checkBrand(sidebarLogo,'dark');await page.locator('.logo-home').screenshot({path:'ui-qa/logo-sidebar-light-390.png'});
  await page.locator('.app-sidebar').getByRole('button',{name:'Close navigation'}).click();await page.getByRole('button',{name:'Toggle color theme'}).click();await page.getByRole('button',{name:'Open navigation'}).click();
  await page.getByRole('button',{name:'Medicines',exact:true}).click();
@@ -149,6 +149,10 @@ try{
  await page.getByText('The app has not received a recent online heartbeat.',{exact:false}).waitFor();
  await page.getByRole('button',{name:'Full guide'}).click();
  await page.getByRole('heading',{name:'Welcome to your care guide'}).waitFor();
+ await page.getByRole('button',{name:'Development partner',exact:true}).click();
+ assert.ok(await page.locator('#development-contact').isVisible());
+ assert.ok(await page.getByRole('link',{name:'Compose in Gmail instead'}).getAttribute('href'));
+ assert.equal(await page.getByLabel('App release').textContent(),'App version: '+(process.env.GITHUB_SHA||'local').slice(0,7));
  assert.equal(await page.getByRole('button',{name:'Help and quick actions'}).count(),0);
  await page.getByRole('link',{name:'medimate.lk@gmail.com'}).waitFor();
  assert.equal(await page.getByRole('link',{name:'medimate.lk@gmail.com'}).getAttribute('href'),'mailto:medimate.lk@gmail.com?subject=Medimate%20Support');

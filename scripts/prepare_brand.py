@@ -33,14 +33,14 @@ def paths(m):
     s=[]
     for c in cs:
         if cv2.contourArea(c)<5: continue
-        p=cv2.approxPolyDP(c,.7,True).reshape(-1,2).astype(float)
+        p=cv2.approxPolyDP(c,1.3,True).reshape(-1,2).astype(float)
         if len(p)<3: continue
         mid=(p+np.roll(p,-1,axis=0))/2
         s.append(f'M{mid[-1,0]:.1f},{mid[-1,1]:.1f} '+' '.join(f'Q{a[0]:.1f},{a[1]:.1f} {q[0]:.1f},{q[1]:.1f}' for a,q in zip(p,mid))+'Z')
     return ' '.join(s)
 main=paths(mask);tealpath=paths(teal&mask);bluepath=paths(blue&mask)
-pad=8; vw=w+2*pad; tagY=h+w*.057+pad; font=w*.051; H=round(tagY+font*.42+pad)
-assert 2.1<vw/H<2.7
+pad=8; vw=w+2*pad; H=h+2*pad
+assert 2.3<vw/H<4.2
 for theme in ['light','dark']:
     dark=theme=='dark'
     letter=('#ffffff','#e4edf2') if dark else ('#234775','#102b57')
@@ -49,6 +49,6 @@ for theme in ['light','dark']:
     stroke='#f4fbff' if dark else '#10243b'
     tcolor='#ffffff' if dark else '#142d52'; taccent='#80e8dd' if dark else '#086d79'
     def grad(i,c):return f'<linearGradient id="{i}" x1="0" y1="0" x2="0" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="{c[0]}"/><stop offset="1" stop-color="{c[1]}"/></linearGradient>'
-    svg=f'<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="{round(1440*H/vw)}" viewBox="0 0 {vw} {H}"><title>Medimate — Your smart Medi Care Assistant</title><defs>{grad("letters",letter)}{grad("teal",accent)}{grad("blue",bell)}<clipPath id="shape"><path fill-rule="evenodd" d="{main}"/></clipPath></defs><g transform="translate({pad} {pad})"><path d="{main}" fill="url(#letters)" stroke="{stroke}" stroke-width="1.5" stroke-linejoin="round" fill-rule="evenodd"/><g clip-path="url(#shape)"><path d="{tealpath}" fill="url(#teal)" fill-rule="evenodd"/><path d="{bluepath}" fill="url(#blue)" fill-rule="evenodd"/></g></g><text x="{vw/2}" y="{tagY:.1f}" font-family="Arial, sans-serif" font-weight="700" font-size="{font:.1f}" fill="{tcolor}" text-anchor="middle">Your smart Medi Care Assistant</text><path d="M{vw*.33:.1f} {tagY+font*.28:.1f} Q{vw*.5:.1f} {tagY-font*.02:.1f} {vw*.67:.1f} {tagY+font*.28:.1f}" fill="none" stroke="{taccent}" stroke-width="{w*.005:.1f}" stroke-linecap="round"/></svg>'
-    (out/f'medimate-logo-v6-{theme}.svg').write_text(svg)
+    svg=f'<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="{round(1440*H/vw)}" viewBox="0 0 {vw} {H}"><title>Medimate — Your smart Medi Care Assistant</title><defs>{grad("letters",letter)}{grad("teal",accent)}{grad("blue",bell)}<clipPath id="shape"><path fill-rule="evenodd" d="{main}"/></clipPath></defs><g transform="translate({pad} {pad})"><path d="{main}" fill="url(#letters)" stroke="{stroke}" stroke-width="1.5" stroke-linejoin="round" fill-rule="evenodd"/><g clip-path="url(#shape)"><path d="{tealpath}" fill="url(#teal)" fill-rule="evenodd"/><path d="{bluepath}" fill="url(#blue)" fill-rule="evenodd"/></g></g></svg>'
+    (out/f'medimate-logo-v7-{theme}.svg').write_text(svg)
     print(theme,vw,H,len(svg))
