@@ -22,7 +22,7 @@ jobs:
         run: npm install --no-audit --no-fund
       - name: Prepare high-density logo artwork
         run: |
-          python -m pip install --disable-pip-version-check --quiet pillow==11.3.0 numpy==2.2.6 scipy==1.15.3
+          python -m pip install --disable-pip-version-check --quiet pillow==11.3.0 numpy==2.2.6 opencv-python-headless==4.12.0.88
           python scripts/prepare_brand.py assets/medimate-logo.png public
       - name: Run medication occurrence unit tests
         run: npm test
