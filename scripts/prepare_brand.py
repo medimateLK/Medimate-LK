@@ -21,16 +21,17 @@ Y,X=np.mgrid[:h,:w]
 # Neutral white letter surfaces only. The clock face remains white.
 ch=rgb.max(2)-rgb.min(2)
 neutral=np.clip((35-ch)/25,0,1)
-clock=(X>w*.75)&(Y<h*.53)
+clock=(((X+x0-1450)/110)**2+((Y+y0-324)/105)**2<1.12)&(Y+y0<414)
 neutral*=~clock
 # Light variant uses navy shading rather than white-on-white.
 lum=rgb@np.array([.2126,.7152,.0722])
 for theme in ['light','dark']:
  c=rgb.copy()
  if theme=='light':
-  target=np.stack([12+lum*.11,28+lum*.17,65+lum*.22],axis=2)
+  L=np.clip((lum-35)/220,0,1)**2.8
+  target=np.stack([7+L*53,17+L*75,42+L*115],axis=2)
   c=c*(1-neutral[...,None])+target*neutral[...,None]
  result=Image.fromarray(np.uint8(np.clip(np.dstack([c,a*255]),0,255)),'RGBA')
  result=result.resize((1600,round(h*1600/w)),Image.Resampling.LANCZOS)
- result.save(out/f'medimate-logo-v9-{theme}.png',optimize=True)
+ result.save(out/f'medimate-logo-v10-{theme}.png',optimize=True)
  print(theme,result.size)

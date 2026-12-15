@@ -84,8 +84,8 @@ jobs:
                 curl -fsSL --max-time 20 "https://medimatelk.github.io/Medimate-LK/app-${GITHUB_SHA:0:7}.html" -o /tmp/medimate-release.html
                 grep -Fq "$asset" /tmp/medimate-release.html
                 curl -fsSL --max-time 20 "https://medimatelk.github.io$asset" -o /tmp/medimate-live.js
-                for value in 'tel:+94764541664' 'tel:+94724545664' 'mailto:medimate.lk@gmail.com' 'medimate-logo-v9-dark.png' 'Development partner' "$GITHUB_SHA"; do grep -Fq "$value" /tmp/medimate-live.js; done
-                for theme in light dark; do curl -fsSL --max-time 20 "https://medimatelk.github.io/Medimate-LK/medimate-logo-v9-$theme.png" -o "/tmp/medimate-logo-$theme.png"; test "$(od -An -tx1 -N8 "/tmp/medimate-logo-$theme.png" | tr -d ' \n')" = "89504e470d0a1a0a"; done
+                for value in 'tel:+94764541664' 'tel:+94724545664' 'mailto:medimate.lk@gmail.com' 'medimate-logo-v10-dark.png' 'Development partner' "$GITHUB_SHA"; do grep -Fq "$value" /tmp/medimate-live.js; done
+                for theme in light dark; do curl -fsSL --max-time 20 "https://medimatelk.github.io/Medimate-LK/medimate-logo-v10-$theme.png" -o "/tmp/medimate-logo-$theme.png"; test "$(od -An -tx1 -N8 "/tmp/medimate-logo-$theme.png" | tr -d ' \n')" = "89504e470d0a1a0a"; done
                 echo "LIVE VERIFIED: version-specific entry, contact links, original 3D logo PNGs, and compiled release."
                 grep -oE '/Medimate-LK/assets/index-[^"]+\.js' /tmp/medimate-live.html | head -1
                 exit 0

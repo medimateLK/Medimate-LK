@@ -8,7 +8,7 @@ await mkdir('ui-qa',{recursive:true});
 async function checkBrand(logo,theme){
   await logo.evaluate(img=>img.decode());
   const src=await logo.getAttribute('src');
-  assert.ok(src.endsWith('medimate-logo-v9-'+theme+'.png'),src);
+  assert.ok(src.endsWith('medimate-logo-v10-'+theme+'.png'),src);
   const result=await logo.evaluate(img=>{
     const canvas=document.createElement('canvas');canvas.width=img.naturalWidth;canvas.height=img.naturalHeight;
     const ctx=canvas.getContext('2d');ctx.drawImage(img,0,0);const px=ctx.getImageData(0,0,canvas.width,canvas.height).data;
