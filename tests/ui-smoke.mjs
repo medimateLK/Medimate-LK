@@ -50,12 +50,9 @@ try{
   assert.equal(await page.evaluate(()=>document.documentElement.classList.contains('dark')),theme==='dark');
   await splash.evaluate(img=>img.decode());
   if(width===375||width===1440)await splash.screenshot({path:'ui-qa/logo-loading-'+width+'-'+theme+'.png',animations:'disabled'});
-  await page.getByRole('heading',{name:'Welcome back'}).waitFor();const logo=page.locator(width>=1024?'.auth-brand img:visible':'.auth-mobile-brand .medimate-brand-logo img:visible').first();await checkBrand(logo,width>=1024?'dark':theme);if(width>=1024||theme==='dark')assert.equal(await logo.getAttribute('src'),splashSource,'Loading and navy login must use identical artwork');await logo.screenshot({path:'ui-qa/logo-login-'+width+'-'+theme+'.png'});for(const alt of ['Young adult caregivers','Older adult couple']){const art=page.getByRole('img',{name:alt});await art.evaluate(img=>img.decode());assert.ok(await art.evaluate(img=>img.naturalWidth>=400));}
+  await page.getByRole('heading',{name:'Welcome back'}).waitFor();const logo=page.locator(width>=1024?'.auth-brand img:visible':'.auth-mobile-brand .medimate-brand-logo img:visible').first();await checkBrand(logo,width>=1024?'dark':theme);if(width>=1024||theme==='dark')assert.equal(await logo.getAttribute('src'),splashSource,'Loading and navy login must use identical artwork');await logo.screenshot({path:'ui-qa/logo-login-'+width+'-'+theme+'.png'});
   assert.equal(await page.locator('input[name=email]').inputValue(),'');
   assert.equal(await page.locator('input[name=password]').inputValue(),'');
-  assert.equal(await page.locator('.auth-roles button').count(),3);
-  await page.locator('.auth-roles button').filter({hasText:'Doctor'}).click();
-  assert.equal(await page.locator('.auth-roles button').filter({hasText:'Doctor'}).getAttribute('aria-pressed'),'true');
   await page.getByRole('button',{name:'Show password',exact:true}).click();
   assert.equal(await page.locator('input[name=password]').getAttribute('type'),'text');
   await page.getByRole('button',{name:'Hide password',exact:true}).click();
@@ -75,6 +72,10 @@ try{
   await page.screenshot({path:'ui-qa/login-'+width+'-'+theme+'.png',fullPage:true});
   await page.getByRole('button',{name:'Create an account',exact:true}).click();
   await page.getByRole('heading',{name:'Create your account'}).waitFor();
+  assert.equal(await page.locator('.auth-roles button').count(),3,'Role choices should appear during registration only');
+  for(const alt of ['Young adult caregivers','Older adult couple']){const art=page.getByRole('img',{name:alt});await art.evaluate(img=>img.decode());assert.ok(await art.evaluate(img=>img.naturalWidth>=400));}
+  await page.locator('.auth-roles button').filter({hasText:'Doctor'}).click();
+  assert.equal(await page.locator('.auth-roles button').filter({hasText:'Doctor'}).getAttribute('aria-pressed'),'true');
   await page.getByRole('button',{name:'Back to sign in',exact:true}).click();
   await page.getByRole('button',{name:'Forgot password?',exact:true}).click();
   await page.getByRole('heading',{name:'Reset password'}).waitFor();
