@@ -1,0 +1,26 @@
+name: ESP32 release candidate compile
+on:
+  push:
+    branches: ["fix/reminder-device-reliability-review"]
+    paths:
+      - 'firmware/Medimate_ESP32/**'
+      - '.github/workflows/medimate-esp32-check.yml'
+  pull_request:
+    paths:
+      - 'firmware/Medimate_ESP32/**'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  compile:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: arduino/setup-arduino-cli@v2
+      - name: Install ESP32 Arduino core and ArduinoJson
+        run: |
+          arduino-cli core update-index --additional-urls https://espressif.github.io/arduino-esp32/package_esp32_index.json
+          arduino-cli core install esp32:esp32@3.3.7 --additional-urls https://espressif.github.io/arduino-esp32/package_esp32_index.json
+          arduino-cli lib install ArduinoJson@7.4.2
+      - name: Compile only (no flash or activation)
+        run: arduino-cli compile --fqbn esp32:esp32:esp32 firmware/Medimate_ESP32

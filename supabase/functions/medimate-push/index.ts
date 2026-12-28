@@ -19,6 +19,49 @@ function safeError(error: unknown): string {
   return message.slice(0, 500);
 }
 
+
+async function dispatchReminderEmails(admin: any) {
+  // Reuse the existing SOS Resend configuration; never expose sender secrets to the browser.
+  const apiKey = Deno.env.get("RESEND_API_KEY");
+  const from = Deno.env.get("SOS_SENDER_EMAIL");
+  if (!apiKey || !from) return { configured: false, accepted: 0, failed: 0 };
+  const { data: jobs, error } = await admin.rpc("claim_medimate_reminder_email_jobs");
+  if (error) {
+    console.error("Reminder email queue unavailable");
+    return { configured: true, accepted: 0, failed: 0, queueAvailable: false };
+  }
+  let accepted = 0, failed = 0;
+  for (const job of jobs || []) {
+    let ok = false;
+    try {
+      if (Date.parse(job.expires_at) > Date.now()) {
+        const upcoming = job.kind === "upcoming";
+        const sent = await fetch("https://api.resend.com/emails", {
+          method: "POST",
+          headers: { Authorization: "Bearer " + apiKey, "Content-Type": "application/json",
+            "Idempotency-Key": "medimate-reminder-" + job.id },
+          body: JSON.stringify({
+            from, to: [job.recipient_email],
+            subject: upcoming ? "Medi-Mate: Scheduled care reminder" : "Medi-Mate: Care confirmation needed",
+            text: (upcoming ? "A scheduled care time is approaching within five minutes. Please open Medi-Mate to review." :
+              "A scheduled care confirmation is not recorded. Please check the care status in Medi-Mate.") +
+              "\nhttps://medimatelk.github.io/Medimate-LK/",
+          }),
+          signal: AbortSignal.timeout(10000),
+        });
+        ok = sent.ok;
+      }
+    } catch (_error) { /* Retry while relevant; do not log addresses or provider response. */ }
+    const now = new Date().toISOString();
+    const { error: updateError } = await admin.from("medimate_reminder_email_jobs").update({
+      status: ok ? "sent" : "failed", sent_at: ok ? now : null, updated_at: now,
+      next_attempt_at: new Date(Date.now() + 60000).toISOString(),
+    }).eq("id", job.id).eq("status", "processing").eq("attempts", job.attempts);
+    if (ok && !updateError) accepted++; else failed++;
+  }
+  return { configured: true, accepted, failed, queueAvailable: true };
+}
+
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok");
   if (req.method !== "POST") return response({ error: "POST required" }, 405);
@@ -37,6 +80,7 @@ Deno.serve(async (req: Request) => {
     if (req.headers.get("x-medimate-dispatch-token") !== pushConfig.dispatch_token) {
       return response({ error: "Unauthorized dispatcher" }, 401);
     }
+    const emailPromise = dispatchReminderEmails(admin).catch(() => ({ configured: true, accepted: 0, failed: 0, queueAvailable: false }));
     const vapidSubject = Deno.env.get("VAPID_SUBJECT") || "mailto:medimate.lk@gmail.com";
     webpush.setVapidDetails(vapidSubject, pushConfig.vapid_public_key, pushConfig.vapid_private_key);
 
@@ -108,7 +152,8 @@ Deno.serve(async (req: Request) => {
         : {};
       const canConfirmDose = notification?.category === "medication"
         && typeof metadata.schedule_id === "string"
-        && typeof metadata.scheduled_for === "string";
+        && typeof metadata.scheduled_for === "string"
+        && Date.parse(metadata.scheduled_for) <= Date.now();
       const safeActions = canConfirmDose
         ? [
             { action: "mark-taken", title: "Mark taken" },
@@ -117,8 +162,8 @@ Deno.serve(async (req: Request) => {
         : [];
 
       const lockScreenSafePayload = {
-        title: "Medi-Mate care update",
-        body: "Open Medi-Mate to review a new care notification.",
+        title: metadata.reminder_kind === "upcoming" ? "Medi-Mate reminder" : "Medi-Mate care update",
+        body: metadata.reminder_kind === "upcoming" ? "A care time is approaching. Open Medi-Mate to review." : "Open Medi-Mate to review a new care notification.",
         url: "https://medimatelk.github.io/Medimate-LK/",
         tag: "medimate-notification-" + job.notification_id,
         notification_id: job.notification_id,
@@ -180,6 +225,7 @@ Deno.serve(async (req: Request) => {
 
     return response({
       success: true,
+      email: await emailPromise,
       selected: jobs?.length || 0,
       sent,
       expired,

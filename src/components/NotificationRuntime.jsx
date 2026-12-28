@@ -17,24 +17,29 @@ export default function NotificationRuntime({ onNavigate }) {
   const seenIds = useRef(new Set());
   const initialized = useRef(false);
   const audioContext = useRef(null);
-  const snoozeTimer = useRef(null);
+  const [actionBusy, setActionBusy] = useState(false);
 
   useEffect(() => {
     let alive = true;
     if (!user?.id) return () => { alive = false; };
-    getPushDeviceState()
+    const check = () => getPushDeviceState(user)
       .then((state) => { if (alive) setPushState(state); })
       .catch((error) => { if (alive) setPushError(error?.message || "Could not check phone notification support."); });
-    return () => { alive = false; };
+    check();
+    const onVisible = () => { if (!document.hidden) check(); };
+    window.addEventListener("focus", onVisible);
+    document.addEventListener("visibilitychange", onVisible);
+    return () => { alive = false; window.removeEventListener("focus", onVisible); document.removeEventListener("visibilitychange", onVisible); };
   }, [user?.id]);
 
   useEffect(() => {
     if (!user?.id || busy) return;
     const rows = data.notifications || [];
     if (!initialized.current) {
-      rows.forEach((row) => seenIds.current.add(row.id));
+      // Ignore historic alerts, but do not discard a new unread alert on sign-in.
+      rows.filter((row) => row.is_read || Date.now() - Date.parse(row.created_at) > 10 * 60 * 1000)
+        .forEach((row) => seenIds.current.add(row.id));
       initialized.current = true;
-      return;
     }
     const fresh = rows.filter((row) => row.id && !seenIds.current.has(row.id));
     fresh.forEach((row) => seenIds.current.add(row.id));
@@ -46,13 +51,12 @@ export default function NotificationRuntime({ onNavigate }) {
   }, [data.notifications, busy, user?.id, soundEnabled]);
 
   useEffect(() => () => {
-    if (snoozeTimer.current) window.clearTimeout(snoozeTimer.current);
     if (audioContext.current) audioContext.current.close().catch(() => {});
   }, []);
 
   async function refreshPush() {
     try {
-      setPushState(await getPushDeviceState());
+      setPushState(await getPushDeviceState(user));
     } catch (error) {
       setPushError(error?.message || "Could not refresh notification status.");
     }
@@ -63,7 +67,10 @@ export default function NotificationRuntime({ onNavigate }) {
     setPushBusy(true);
     setPushError("");
     try {
-      await enablePushNotifications(user);
+      // Both operations originate from the explicit tap. Start permission first.
+      const registration = enablePushNotifications(user);
+      const audio = enableSound();
+      await Promise.all([registration, audio]);
       await refreshPush();
       setBannerDismissed(true);
     } catch (error) {
@@ -105,15 +112,19 @@ export default function NotificationRuntime({ onNavigate }) {
     });
   }
 
-  function snooze() {
-    if (!activeAlert) return;
-    const pending = activeAlert;
-    setActiveAlert(null);
-    if (snoozeTimer.current) window.clearTimeout(snoozeTimer.current);
-    snoozeTimer.current = window.setTimeout(() => {
-      setActiveAlert(pending);
-      if (soundEnabled) playAlarm();
-    }, 5 * 60 * 1000);
+  async function snooze() {
+    const metadata = activeAlert?.metadata || {};
+    if (!metadata.schedule_id || !metadata.scheduled_for || actionBusy) return;
+    setActionBusy(true);
+    try {
+      const { error } = await supabase.rpc("snooze_medication_reminder", {
+        p_schedule_id: metadata.schedule_id, p_scheduled_for: metadata.scheduled_for, p_minutes: 5,
+      });
+      if (error) throw error;
+      setActiveAlert(null);
+    } catch (error) {
+      setPushError(error?.message || "Could not save reminder snooze.");
+    } finally { setActionBusy(false); }
   }
 
   async function markTaken() {
@@ -123,6 +134,8 @@ export default function NotificationRuntime({ onNavigate }) {
       setActiveAlert(null);
       return;
     }
+    if (actionBusy || !Number.isFinite(Date.parse(metadata.scheduled_for)) || Date.parse(metadata.scheduled_for) > Date.now()) return;
+    setActionBusy(true);
     try {
       const { error } = await supabase.rpc("confirm_medication_dose", {
         p_schedule_id: metadata.schedule_id,
@@ -133,7 +146,7 @@ export default function NotificationRuntime({ onNavigate }) {
       await refresh();
     } catch (error) {
       setPushError(error?.message || "Could not record the confirmation. Open the schedule and try again.");
-    }
+    } finally { setActionBusy(false); }
   }
 
   const canEnablePush = pushState?.supported && pushState?.configured &&
@@ -176,17 +189,17 @@ export default function NotificationRuntime({ onNavigate }) {
           <div className="min-w-0 flex-1">
             <h2 id="medimate-alert-title" className="font-bold text-base">{activeAlert.title || "Medi-Mate care alert"}</h2>
             <p className="text-sm mt-1">{metadata.medicine_name ? metadata.medicine_name + (metadata.slot_number ? " · Slot " + metadata.slot_number : "") : activeAlert.body}</p>
-            {metadata.scheduled_for && <p className="text-xs text-slate-600 dark:text-slate-300 mt-1">Scheduled: {new Date(metadata.scheduled_for).toLocaleString("en-LK",{dateStyle:"medium",timeStyle:"short"})}</p>}
+            {metadata.scheduled_for && <p className="text-xs text-slate-600 dark:text-slate-300 mt-1">Scheduled: {new Date(metadata.scheduled_for).toLocaleString("en-LK",{dateStyle:"medium",timeStyle:"short",timeZone:"Asia/Colombo"})}</p>}
           </div>
           <button type="button" className="secondary-btn" onClick={()=>setActiveAlert(null)} aria-label="Dismiss alert"><X size={16}/></button>
         </div>
         <p className="text-xs text-slate-600 dark:text-slate-300">A dispenser/lid event reports device activity only. It does not prove that medicine was swallowed.</p>
         <div className="flex flex-wrap gap-2">
-          {activeAlert.category==="medication" && role!=="doctor" && <button type="button" className="primary-btn" onClick={markTaken}><CheckCircle2 size={15}/> Mark taken</button>}
-          {activeAlert.category==="medication" && <button type="button" className="secondary-btn" onClick={snooze}><Clock size={15}/> Snooze 5 min</button>}
+          {activeAlert.category==="medication" && role!=="doctor" && metadata.schedule_id && metadata.scheduled_for && Date.parse(metadata.scheduled_for)<=Date.now() && <button type="button" className="primary-btn" disabled={actionBusy} onClick={markTaken}><CheckCircle2 size={15}/> Mark taken</button>}
+          {activeAlert.category==="medication" && role!=="doctor" && metadata.schedule_id && metadata.scheduled_for && <button type="button" className="secondary-btn" disabled={actionBusy} onClick={snooze}><Clock size={15}/> Snooze 5 min</button>}
           <button type="button" className="secondary-btn" onClick={()=>{setActiveAlert(null);onNavigate?.("schedule")}}>Review schedule</button>
         </div>
-        <p className="text-[11px] text-slate-500 dark:text-slate-400">Snooze repeats only while this app remains open. Phone push and alarm delivery remain subject to device permissions and connectivity.</p>
+        <p className="text-[11px] text-slate-500 dark:text-slate-400">Snooze is saved to the server. Phone push and foreground sound remain subject to browser/phone permissions and connectivity.</p>
       </section>
     </div>}
   </>;

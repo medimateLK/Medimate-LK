@@ -35,13 +35,19 @@ export function getPushPlatformSupport() {
   return { supported: true, configured: true, reason: "" };
 }
 
-export async function getPushDeviceState() {
+export async function getPushDeviceState(user) {
   const platform = getPushPlatformSupport();
   if (!platform.supported) return { ...platform, permission: "unsupported", subscribed: false };
   const permission = Notification.permission;
   const registration = await navigator.serviceWorker.getRegistration(BASE_URL);
   const subscription = registration ? await registration.pushManager.getSubscription() : null;
-  return { ...platform, permission, subscribed: Boolean(subscription) };
+  if (!subscription || !user?.id || permission !== "granted") return { ...platform, permission, subscribed: false };
+  // The browser may retain a subscription from a different account or a failed upsert.
+  const { data, error } = await supabase.from("push_subscriptions")
+    .select("id,expiration_time").eq("user_id", user.id).eq("endpoint", subscription.endpoint).maybeSingle();
+  if (error) throw new Error("Could not verify the account notification registration: " + error.message);
+  const valid = !!data && (!data.expiration_time || Date.parse(data.expiration_time) > Date.now());
+  return { ...platform, permission, subscribed: valid };
 }
 
 export async function enablePushNotifications(user) {
@@ -58,8 +64,28 @@ export async function enablePushNotifications(user) {
   }
   const workerUrl = new URL("service-worker.js", window.location.origin + BASE_URL).toString();
   const registration = await navigator.serviceWorker.register(workerUrl, { scope: BASE_URL, updateViaCache: "none" });
-  await navigator.serviceWorker.ready;
+  // Never hang forever if the worker cannot activate. The user gets a retryable error.
+  let timer;
+  try {
+    await Promise.race([navigator.serviceWorker.ready, new Promise((_, reject) => {
+      timer = setTimeout(() => reject(new Error("Notification service could not start. Reload and try again.")), 12000);
+    })]);
+  } finally { clearTimeout(timer); }
   let subscription = await registration.pushManager.getSubscription();
+  if (subscription) {
+    const configuredKey = decodeVapidPublicKey(VAPID_PUBLIC_KEY);
+    const actualKey = subscription.options?.applicationServerKey;
+    const bytes = actualKey ? new Uint8Array(actualKey) : null;
+    const wrongKey = bytes && (bytes.length !== configuredKey.length || bytes.some((b, i) => b !== configuredKey[i]));
+    const { data, error } = await supabase.from("push_subscriptions").select("id")
+      .eq("user_id", user.id).eq("endpoint", subscription.endpoint).maybeSingle();
+    if (error) throw new Error("Could not verify this browser's account registration: " + error.message);
+    if (wrongKey || !data) {
+      // Do not reuse another account's endpoint on a shared browser.
+      if (!await subscription.unsubscribe()) throw new Error("Could not renew the browser registration. Try again.");
+      subscription = null;
+    }
+  }
   if (!subscription) {
     subscription = await registration.pushManager.subscribe({
       userVisibleOnly: true,

@@ -25,12 +25,13 @@
 #include <ArduinoJson.h>
 #include <esp_system.h>
 #include <cstring>
+#include <time.h>
 
 static constexpr int CONFIG_BUTTON_PIN = 0;  // Common BOOT pin. Change for your board if needed.
 static constexpr uint32_t WIFI_TIMEOUT_MS = 25000;
 static constexpr uint32_t HEARTBEAT_INTERVAL_MS = 60000;
-static constexpr uint32_t SCHEDULE_REFRESH_MS = 300000;
-static constexpr uint32_t SCHEDULE_RETRY_INTERVAL_MS = 30000;
+static constexpr uint32_t SCHEDULE_REFRESH_MS = 30000;
+static constexpr uint32_t SCHEDULE_RETRY_INTERVAL_MS = 10000;
 
 Preferences prefs;
 WebServer server(80);
@@ -46,6 +47,9 @@ uint32_t lastHeartbeatMs = 0;
 uint32_t lastScheduleSyncMs = 0;
 uint32_t lastScheduleAttemptMs = 0;
 bool portalRunning = false;
+bool wasConnected = false;
+String diagnosticScheduleSnapshot;
+String lastDiagnosticMinute;
 
 String htmlEscape(const String &value) {
   String out;
@@ -264,7 +268,25 @@ bool downloadSchedule() {
     return false;
   }
 
+  if (!result["schedules"].is<JsonArray>() ||
+      String(result["timezone"] | "") != "Asia/Colombo" ||
+      String(result["device_id"] | "") != deviceId) {
+    Serial.println("ERROR: Schedule response does not match this device/timezone.");
+    return false;
+  }
   JsonArray schedules = result["schedules"].as<JsonArray>();
+  for (JsonObject item : schedules) {
+    int slot = item["slot_number"] | 0;
+    String at = item["scheduled_time"] | "";
+    if (slot < 1 || slot > 21 || at.length() < 5 || at.charAt(2) != ':' ||
+        !item["id"].is<const char*>() || !item["days_of_week"].is<JsonArray>()) {
+      Serial.println("ERROR: Invalid schedule row; refusing this snapshot.");
+      return false;
+    }
+  }
+  String validated;
+  serializeJson(schedules, validated);
+  diagnosticScheduleSnapshot = validated;
   Serial.printf("Authenticated with Medimate. Active schedules received: %u\n",
                 static_cast<unsigned int>(schedules.size()));
   for (JsonObject schedule : schedules) {
@@ -282,6 +304,34 @@ bool downloadSchedule() {
   return true;
 }
 
+// Diagnostics only: serial log of the configured due minute. No actuator or intake event.
+void reportDueMinute() {
+  if (WiFi.status() != WL_CONNECTED || diagnosticScheduleSnapshot.isEmpty() ||
+      millis() - lastScheduleSyncMs > 2 * SCHEDULE_REFRESH_MS) return;
+  struct tm local;
+  if (!getLocalTime(&local, 20) || local.tm_year < 2020 - 1900) return;
+  char minute[6], date[11];
+  strftime(minute, sizeof(minute), "%H:%M", &local);
+  strftime(date, sizeof(date), "%Y-%m-%d", &local);
+  String key = String(date) + "T" + minute;
+  if (key == lastDiagnosticMinute) return;
+  lastDiagnosticMinute = key;
+  JsonDocument snapshot;
+  if (deserializeJson(snapshot, diagnosticScheduleSnapshot)) return;
+  for (JsonObjectConst item : snapshot.as<JsonArrayConst>()) {
+    String at = item["scheduled_time"] | "";
+    String start = item["start_date"] | "";
+    String end = item["end_date"] | "";
+    if (at.substring(0,5) != String(minute) || start.isEmpty() ||
+        String(date) < start || (!end.isEmpty() && String(date) > end)) continue;
+    bool matchesDay = false;
+    for (JsonVariantConst day : item["days_of_week"].as<JsonArrayConst>())
+      if (day.as<int>() == local.tm_wday) matchesDay = true;
+    if (matchesDay) Serial.printf("BENCH ONLY: occurrence due at %s %s (Colombo), slot %d. No motor action.\n",
+      date, minute, item["slot_number"] | 0);
+  }
+}
+
 bool sendHeartbeat() {
   JsonDocument requestDoc;
   requestDoc["action"] = "telemetry";
@@ -289,7 +339,7 @@ bool sendHeartbeat() {
   requestDoc["device_token"] = deviceToken;
   requestDoc["event_id"] = makeEventId();
   requestDoc["event_type"] = "heartbeat";
-  requestDoc["firmware_version"] = "connection-test-0.1.0";
+  requestDoc["firmware_version"] = "connection-test-0.2.0-bench";
   requestDoc["payload"]["wifi_rssi_dbm"] = WiFi.RSSI();
   // Battery fields are omitted until a real battery monitor is installed and calibrated.
 
@@ -321,6 +371,8 @@ void setup() {
     startSetupPortal();
   }
 
+  configTzTime("IST-5:30", "pool.ntp.org", "time.google.com");
+  wasConnected = true;
   Serial.println("Requesting the current Medimate schedule...");
   lastScheduleAttemptMs = millis();
   if (!downloadSchedule()) {
@@ -333,12 +385,21 @@ void setup() {
 
 void loop() {
   if (WiFi.status() != WL_CONNECTED) {
+    wasConnected = false;
+    diagnosticScheduleSnapshot = "";
     Serial.println("Wi-Fi disconnected. Attempting reconnect...");
     WiFi.reconnect();
     delay(1000);
     return;
   }
 
+  if (!wasConnected) {
+    wasConnected = true;
+    lastScheduleSyncMs = 0;
+    lastScheduleAttemptMs = millis();
+    configTzTime("IST-5:30", "pool.ntp.org", "time.google.com");
+    if (!downloadSchedule()) Serial.println("Schedule refresh on reconnect failed; retrying.");
+  }
   const uint32_t now = millis();
   if (now - lastHeartbeatMs >= HEARTBEAT_INTERVAL_MS) {
     sendHeartbeat();
@@ -351,5 +412,6 @@ void loop() {
       Serial.println("Schedule refresh failed; retrying after the back-off interval.");
     }
   }
+  reportDueMinute();
   delay(50);
 }
