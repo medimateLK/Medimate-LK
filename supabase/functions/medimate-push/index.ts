@@ -43,7 +43,7 @@ async function dispatchReminderEmails(admin: any) {
           body: JSON.stringify({
             from, to: [job.recipient_email],
             subject: upcoming ? "Medi-Mate: Scheduled care reminder" : "Medi-Mate: Care confirmation needed",
-            text: (upcoming ? "A scheduled care time is approaching. Please open Medi-Mate to review." :
+            text: (upcoming ? "A scheduled care time is approaching within five minutes. Please open Medi-Mate to review." :
               "A scheduled care confirmation is not recorded. Please check the care status in Medi-Mate.") +
               "\nhttps://medimatelk.github.io/Medimate-LK/",
           }),
@@ -162,8 +162,8 @@ Deno.serve(async (req: Request) => {
         : [];
 
       const lockScreenSafePayload = {
-        title: "Medi-Mate care update",
-        body: "Open Medi-Mate to review a new care notification.",
+        title: metadata.reminder_kind === "upcoming" ? "Medi-Mate reminder" : "Medi-Mate care update",
+        body: metadata.reminder_kind === "upcoming" ? "A care time is approaching. Open Medi-Mate to review." : "Open Medi-Mate to review a new care notification.",
         url: "https://medimatelk.github.io/Medimate-LK/",
         tag: "medimate-notification-" + job.notification_id,
         notification_id: job.notification_id,

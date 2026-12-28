@@ -1,7 +1,7 @@
 # Medi-Mate — medication reminder incident and device validation
 
 ## Release gate
-Only the ESP32 connection-test sketch is checked into this repository. It is not production controller code; it has no motor, RTC, persistent schedule execution, physical sensor, dispensing safety interlock, or dose confirmation. Do not flash it over a customer controller or infer that a network connection indicates medication dispensing. Keep patient care under manual caregiver supervision until the dispenser is verified.
+The main branch contains only the ESP32 connection-test sketch. A separate candidate named Medimate_Production exists at feature/production-esp32-dispenser (commit ab5bcdc29b3c328492b1645b67c94c35682264e9). Its firmware version string is 1.0.0-sensorless, whereas recent database telemetry identifies medimate-1.0.0; deployed-source identity is not established. The connection test is not production controller code and cannot drive a motor or confirm intake. Do not flash it over a customer controller or infer that a network connection indicates medication dispensing. Keep patient care under manual caregiver supervision until the dispenser is verified.
 
 ## Required bench test (empty compartments; no patient medication)
 1. Identify the actual production firmware source/version and exact pin map, motor, sensor, RTC, driver, power supply and interlocks. Back up the actual controller firmware/configuration before changes.
@@ -15,3 +15,15 @@ Only the ESP32 connection-test sketch is checked into this repository. It is not
 
 ## Deployment
 Do not merge until staging tests pass and the device owner has run the bench checklist. Validate migration in a staging copy; the migration consolidates the overlapping reminder producer and adds a server-only queued email worker to the existing authenticated push dispatch function. Existing RESEND_API_KEY and SOS_SENDER_EMAIL must be configured, and the sender must be verified with the provider. Roll back via the previous recorded migration/function definitions and frontend commit if needed; retain the queue for audit. Web Push sound remains controlled by browser and operating system, not guaranteed by a website.
+
+## Additional source findings (separate production candidate branch)
+
+The candidate is not a validated deployable controller. Review identified:
+- Literal backslash-n text outside C++ string literals and references to undefined TFT pin constants. This can prevent compilation; the real display controller and wiring must be confirmed rather than guessed.
+- Initial schedule retrieval waits for the refresh interval; reconnect does not force a current snapshot, and failed retrieval can leave the old persisted schedule usable.
+- NTP setup attempts once; a failed or lost time synchronization can leave the controller unable to match schedule minutes.
+- Only one last occurrence is stored. Multiple occurrences due in one minute can alternate and repeat, so it is unsafe to enable this controller on medication-loaded hardware.
+- Sensorless estimates cannot verify compartment alignment; saving flash position each motor step creates unnecessary writes; a zero-distance move can leave an interrupted-motion flag set. These must be resolved with measured mechanics, position feedback and fail-closed hardware commissioning.
+- A proposed motor-movement event is not accepted by the current device API. Do not substitute it for physically verified dispense or human confirmation.
+
+For safe diagnosis this PR improves the existing non-actuating connection test: 30-second refresh, forced download after Wi-Fi reconnect, response identity and slot checks, Sri Lanka NTP clock, and a **serial-only due-minute log**. It does not send schedule execution claims, motor events or medication confirmation. Upload only to a dedicated test ESP32, not the customer controller. Firmware toolchain/hardware testing is still required.

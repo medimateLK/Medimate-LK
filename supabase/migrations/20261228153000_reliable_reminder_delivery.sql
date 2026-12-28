@@ -146,3 +146,43 @@ END;
 $$;
 REVOKE ALL ON FUNCTION public.claim_medimate_reminder_email_jobs() FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.claim_medimate_reminder_email_jobs() TO service_role;
+
+-- Multiple successful snoozes of the same occurrence must have new dedupe keys.
+-- Check the schedule and the recipient's current relationship again before delivery.
+CREATE OR REPLACE FUNCTION app_private.process_medimate_snoozed_reminders()
+RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' SET row_security = 'off'
+AS $$
+DECLARE r record;
+BEGIN
+  FOR r IN
+    SELECT s.*,ms.slot_number
+    FROM public.medication_reminder_snoozes s
+    JOIN public.medication_schedules ms ON ms.id=s.schedule_id AND ms.patient_id=s.patient_id
+    WHERE s.sent_at IS NULL AND s.remind_at<=now()
+    FOR UPDATE OF s SKIP LOCKED
+  LOOP
+    IF r.remind_at>now()-interval '10 minutes' AND EXISTS (
+      SELECT 1 FROM public.medication_schedules ms
+      JOIN public.medicines m ON m.id=ms.medicine_id AND m.is_active
+      JOIN public.profiles p ON p.id=r.user_id AND p.account_status='active'
+      LEFT JOIN public.notification_preferences np ON np.user_id=p.id
+      WHERE ms.id=r.schedule_id AND ms.is_active AND coalesce(np.in_app_enabled,true)
+        AND (r.scheduled_for AT TIME ZONE 'Asia/Colombo')::date>=ms.start_date
+        AND (ms.end_date IS NULL OR (r.scheduled_for AT TIME ZONE 'Asia/Colombo')::date<=ms.end_date)
+        AND (r.scheduled_for AT TIME ZONE 'Asia/Colombo')::time=ms.scheduled_time
+        AND extract(dow FROM r.scheduled_for AT TIME ZONE 'Asia/Colombo')::smallint=ANY(ms.days_of_week)
+        AND ((p.role='guardian' AND EXISTS(SELECT 1 FROM public.guardian_patient_links g WHERE g.patient_id=r.patient_id AND g.guardian_user_id=r.user_id))
+          OR (p.role='patient' AND EXISTS(SELECT 1 FROM public.patient_profiles pp WHERE pp.id=r.patient_id AND pp.linked_user_id=r.user_id)))
+        AND NOT EXISTS(SELECT 1 FROM public.medication_logs l WHERE l.schedule_id=r.schedule_id AND l.scheduled_for=r.scheduled_for AND l.status IN ('taken','delayed','skipped'))
+    ) THEN
+      INSERT INTO public.notifications(recipient_user_id,patient_id,title,body,category,channel,dedupe_key,metadata)
+      VALUES(r.user_id,r.patient_id,'Snoozed care reminder','Open Medi-Mate to review the scheduled care time.',
+        'medication','in_app','snoozed-v2:'||r.id::text||':'||extract(epoch FROM r.remind_at)::text,
+        jsonb_build_object('schedule_id',r.schedule_id,'scheduled_for',r.scheduled_for,'slot_number',r.slot_number,'reminder_kind','snoozed'))
+      ON CONFLICT (dedupe_key) WHERE dedupe_key IS NOT NULL DO NOTHING;
+    END IF;
+    UPDATE public.medication_reminder_snoozes SET sent_at=now() WHERE id=r.id;
+  END LOOP;
+END;
+$$;
+REVOKE ALL ON FUNCTION app_private.process_medimate_snoozed_reminders() FROM PUBLIC, anon, authenticated;

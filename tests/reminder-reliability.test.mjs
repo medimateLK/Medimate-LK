@@ -41,3 +41,12 @@ test("email dispatcher uses server credential and idempotent generic messages",(
  assert.match(runtime,/snooze_medication_reminder/);
  assert.match(runtime,/Date\.parse\(metadata\.scheduled_for\) > Date\.now\(\)/);
 });
+
+test("bench ESP32 firmware does not actuate and forces a fresh sync on reconnect",()=>{
+ const sketch=read("firmware/ESP32_Connection_Test.ino");
+ assert.match(sketch,/SCHEDULE_REFRESH_MS = 30000/);
+ assert.match(sketch,/configTzTime\("IST-5:30"/);
+ assert.match(sketch,/BENCH ONLY: occurrence due/);
+ assert.match(sketch,/wasConnected = false/);
+ assert.doesNotMatch(sketch,/digitalWrite|medicine_dispensed|motorWrite/);
+});
