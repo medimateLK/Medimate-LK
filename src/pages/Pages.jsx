@@ -39,7 +39,7 @@ export function Medicines(){
     setSaving(true);
     try{
       const {data:savedId,error:saveError}=await supabase.rpc('save_patient_medicine',result.payload);
-      if(saveError)throw new Error(saveError.message);
+      if(saveError)throw new Error([saveError.message,saveError.details,saveError.hint].filter(Boolean).join(' · '));
       if(!savedId)throw new Error('The database did not return a saved medicine ID. Refresh and check the medicine list before trying again.');
       setEdit(null);
       await refresh();
@@ -107,10 +107,10 @@ export function Medicines(){
   }
 
   return <div className="page-stack">
-    <Title action={role==='guardian'?<button type="button" className="primary-btn" onClick={openAdd} disabled={!patientId||saving}>+ Add medicine</button>:null}>
+    <Title action={role==='guardian'?<button type="button" className="primary-btn" onClick={openAdd} disabled={!patientId||saving} title={!patientId?'Select a patient before adding a medicine':'Add a medicine record'}>+ Add medicine</button>:null}>
       {role==='doctor'?'Medicine Records':'Medicines'}
     </Title>
-    {role==='doctor'&&<p className="text-sm text-slate-600 dark:text-slate-300">Review and propose medication updates. A Guardian must approve a proposal before it changes an active medicine record.</p>}
+    {role==='doctor'&&<p className="text-sm text-slate-600 dark:text-slate-300">Review and propose medication updates. A Guardian must approve a proposal before it changes an active medicine record.</p>}{role==='guardian'&&!patientId&&<p className="text-sm text-amber-700 dark:text-amber-300" role="status">Select or connect a patient before adding a medicine. The Add medicine button is disabled until a patient is selected.</p>}
     {error&&<p className="text-rose-700 dark:text-rose-200 text-sm" role="alert">{error}</p>}
     {success&&<p className="text-teal-700 dark:text-teal-300 text-sm" role="status">{success}</p>}
     <div className="grid sm:grid-cols-2 xl:grid-cols-3 gap-3">
@@ -141,7 +141,7 @@ export function Medicines(){
           <h2 className="font-bold">{edit.id?'Edit medicine':'Add medicine'}</h2>
           <button type="button" className="secondary-btn" onClick={()=>{if(!saving)setEdit(null)}} disabled={saving}>Close</button>
         </div>
-        <p className="text-xs text-slate-600 dark:text-slate-300">Save the medicine record first. Assign its dispenser slot, time and days in Medicine Schedule.</p>
+        <p className="text-xs text-slate-600 dark:text-slate-300">Save the medicine record first. Assign its dispenser slot, time and days in Medicine Schedule.</p>{fieldErrors.patientId&&<p className="text-rose-700 dark:text-rose-200 text-sm" role="alert">{fieldErrors.patientId}</p>}
         <div className="space-y-3">
           {field('name','Medicine name','text',true)}
           {field('strength','Strength')}
