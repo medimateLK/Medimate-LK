@@ -16,6 +16,8 @@
  */
 
 #include <WiFi.h>
+#include <WebServer.h>
+#include <DNSServer.h>
 #include <HTTPClient.h>
 #include <WiFiClientSecure.h>
 #include <ArduinoJson.h>
@@ -49,6 +51,8 @@ namespace Config {
 }
 
 Preferences prefs;
+WebServer setupServer(80);
+DNSServer setupDns;
 String wifiSsid, wifiPassword, deviceId, deviceToken, apiUrl;
 String scheduleSnapshot;
 String lastOccurrence;
