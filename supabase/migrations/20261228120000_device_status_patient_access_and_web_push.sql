@@ -71,6 +71,7 @@ CREATE TABLE IF NOT EXISTS public.push_subscriptions (
 ALTER TABLE public.push_subscriptions ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON public.push_subscriptions FROM anon, authenticated;
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.push_subscriptions TO authenticated;
+GRANT ALL ON TABLE public.push_subscriptions TO service_role;
 DROP POLICY IF EXISTS push_subscriptions_select_own ON public.push_subscriptions;
 CREATE POLICY push_subscriptions_select_own
 ON public.push_subscriptions FOR SELECT TO authenticated
