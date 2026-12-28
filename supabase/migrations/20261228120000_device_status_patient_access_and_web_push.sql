@@ -267,6 +267,8 @@ DECLARE
   g record;
   v_key text;
   v_meta jsonb;
+  v_grace integer;
+  v_patient_notify boolean;
 BEGIN
   v_local_now := timezone('Asia/Colombo', statement_timestamp());
   v_local_date := v_local_now::date;
@@ -294,6 +296,15 @@ BEGIN
     v_due_local := v_local_date + r.scheduled_time;
     v_due := v_due_local AT TIME ZONE 'Asia/Colombo';
 
+    v_patient_notify := true;
+    IF r.linked_user_id IS NOT NULL THEN
+      SELECT coalesce(np.in_app_enabled, true)
+      INTO v_patient_notify
+      FROM public.notification_preferences np
+      WHERE np.user_id = r.linked_user_id;
+      IF NOT FOUND THEN v_patient_notify := true; END IF;
+    END IF;
+
     IF statement_timestamp() >= v_due
        AND statement_timestamp() < v_due + interval '90 seconds' THEN
       v_meta := jsonb_build_object(
@@ -304,7 +315,7 @@ BEGIN
         'action', 'medication_confirmation'
       );
 
-      IF r.linked_user_id IS NOT NULL THEN
+      IF r.linked_user_id IS NOT NULL AND v_patient_notify THEN
         v_key := 'dose-due-patient:' || r.id::text || ':' || v_local_date::text || ':' || r.linked_user_id::text;
         INSERT INTO public.notifications
           (recipient_user_id, patient_id, title, body, category, channel, dedupe_key, metadata)
@@ -328,6 +339,60 @@ BEGIN
         VALUES
           (g.guardian_user_id, r.patient_id, 'Patient medicine time is due',
            'A scheduled medicine time is now due. Check Medi-Mate for the Patient confirmation.',
+           'medication', 'in_app', v_key, v_meta)
+        ON CONFLICT (dedupe_key) WHERE dedupe_key IS NOT NULL DO NOTHING;
+      END LOOP;
+    END IF;
+
+    SELECT coalesce(min(np.missed_dose_grace_minutes), 30)
+    INTO v_grace
+    FROM public.guardian_patient_links gl
+    LEFT JOIN public.notification_preferences np ON np.user_id = gl.guardian_user_id
+    WHERE gl.patient_id = r.patient_id;
+    IF v_grace IS NULL THEN v_grace := 30; END IF;
+
+    -- Alert about a missing human confirmation without labelling the dose as taken/missed.
+    -- Existing automatic missed-dose alerts remain authoritative when they already created a missed log.
+    IF statement_timestamp() >= v_due + make_interval(mins => v_grace)
+       AND NOT EXISTS (
+         SELECT 1 FROM public.medication_logs ml
+         WHERE ml.schedule_id = r.id
+           AND ml.scheduled_for = v_due
+           AND ml.status IN ('taken', 'delayed', 'skipped', 'missed')
+       ) THEN
+      v_meta := jsonb_build_object(
+        'schedule_id', r.id,
+        'scheduled_for', v_due,
+        'slot_number', r.slot_number,
+        'medicine_name', r.medicine_name,
+        'action', 'medication_confirmation'
+      );
+
+      IF r.linked_user_id IS NOT NULL AND v_patient_notify THEN
+        v_key := 'dose-unconfirmed-patient:' || r.id::text || ':' || v_local_date::text || ':' || r.linked_user_id::text;
+        INSERT INTO public.notifications
+          (recipient_user_id, patient_id, title, body, category, channel, dedupe_key, metadata)
+        VALUES
+          (r.linked_user_id, r.patient_id, 'Medicine intake not confirmed',
+           'No Patient or Guardian intake confirmation is recorded after the grace period. Please review the care plan.',
+           'medication', 'in_app', v_key, v_meta)
+        ON CONFLICT (dedupe_key) WHERE dedupe_key IS NOT NULL DO NOTHING;
+      END IF;
+
+      FOR g IN
+        SELECT gl.guardian_user_id
+        FROM public.guardian_patient_links gl
+        LEFT JOIN public.notification_preferences np ON np.user_id = gl.guardian_user_id
+        WHERE gl.patient_id = r.patient_id
+          AND coalesce(np.in_app_enabled, true) = true
+          AND coalesce(np.missed_dose_alert, true) = true
+      LOOP
+        v_key := 'dose-unconfirmed-guardian:' || r.id::text || ':' || v_local_date::text || ':' || g.guardian_user_id::text;
+        INSERT INTO public.notifications
+          (recipient_user_id, patient_id, title, body, category, channel, dedupe_key, metadata)
+        VALUES
+          (g.guardian_user_id, r.patient_id, 'Urgent: medicine intake not confirmed',
+           'No Patient or Guardian intake confirmation is recorded after the grace period. Check on the Patient and review the dispenser status.',
            'medication', 'in_app', v_key, v_meta)
         ON CONFLICT (dedupe_key) WHERE dedupe_key IS NOT NULL DO NOTHING;
       END LOOP;
