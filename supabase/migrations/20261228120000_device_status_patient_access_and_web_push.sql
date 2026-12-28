@@ -49,6 +49,9 @@ USING (
   )
 );
 
+-- pg_net is used only by the backend Cron dispatcher, never by browser clients.
+CREATE EXTENSION IF NOT EXISTS pg_net WITH SCHEMA extensions;
+
 -- Each signed-in account can manage only its own Web Push browser subscriptions.
 CREATE TABLE IF NOT EXISTS public.push_subscriptions (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -88,6 +91,7 @@ CREATE TABLE IF NOT EXISTS public.push_delivery_jobs (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   notification_id uuid NOT NULL REFERENCES public.notifications(id) ON DELETE CASCADE,
   recipient_user_id uuid NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+  subscription_id uuid NOT NULL REFERENCES public.push_subscriptions(id) ON DELETE CASCADE,
   status text NOT NULL DEFAULT 'pending'
     CHECK (status IN ('pending','processing','sent','failed','cancelled')),
   attempts integer NOT NULL DEFAULT 0 CHECK (attempts >= 0),
@@ -95,7 +99,7 @@ CREATE TABLE IF NOT EXISTS public.push_delivery_jobs (
   last_error text,
   created_at timestamptz NOT NULL DEFAULT now(),
   sent_at timestamptz,
-  UNIQUE (notification_id, recipient_user_id)
+  UNIQUE (notification_id, subscription_id)
 );
 ALTER TABLE public.push_delivery_jobs ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON public.push_delivery_jobs FROM anon, authenticated;
@@ -121,9 +125,12 @@ BEGIN
     WHERE ps.user_id = NEW.recipient_user_id
       AND (ps.expiration_time IS NULL OR ps.expiration_time > now())
   ) THEN
-    INSERT INTO public.push_delivery_jobs(notification_id, recipient_user_id)
-    VALUES (NEW.id, NEW.recipient_user_id)
-    ON CONFLICT (notification_id, recipient_user_id) DO NOTHING;
+    INSERT INTO public.push_delivery_jobs(notification_id, recipient_user_id, subscription_id)
+    SELECT NEW.id, NEW.recipient_user_id, ps.id
+    FROM public.push_subscriptions ps
+    WHERE ps.user_id = NEW.recipient_user_id
+      AND (ps.expiration_time IS NULL OR ps.expiration_time > now())
+    ON CONFLICT (notification_id, subscription_id) DO NOTHING;
   END IF;
   RETURN NEW;
 END;
