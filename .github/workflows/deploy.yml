@@ -2,6 +2,8 @@ name: Build and Deploy Medimate React v2 to GitHub Pages
 on:
   push:
     branches: [main]
+  pull_request:
+    branches: [main]
   workflow_dispatch:
 permissions:
   contents: read
@@ -64,6 +66,7 @@ jobs:
         with:
           path: './dist'
   deploy:
+    if: github.event_name != 'pull_request'
     needs: build
     runs-on: ubuntu-latest
     environment:
