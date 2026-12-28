@@ -1,0 +1,193 @@
+import "jsr:@supabase/functions-js/edge-runtime.d.ts";
+import { createClient } from "npm:@supabase/supabase-js@2.120.0";
+import webpush from "npm:web-push@3.6.7";
+
+const response = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), {
+    status,
+    headers: { "Content-Type": "application/json", "Cache-Control": "no-store" },
+  });
+
+function requiredEnv(name: string): string {
+  const value = Deno.env.get(name);
+  if (!value) throw new Error("Missing server secret: " + name);
+  return value;
+}
+
+function safeError(error: unknown): string {
+  const message = error instanceof Error ? error.message : String(error);
+  return message.slice(0, 500);
+}
+
+Deno.serve(async (req: Request) => {
+  if (req.method === "OPTIONS") return new Response("ok");
+  if (req.method !== "POST") return response({ error: "POST required" }, 405);
+
+  try {
+    const dispatchToken = requiredEnv("PUSH_DISPATCH_TOKEN");
+    if (req.headers.get("x-medimate-dispatch-token") !== dispatchToken) {
+      return response({ error: "Unauthorized dispatcher" }, 401);
+    }
+
+    const supabaseUrl = requiredEnv("SUPABASE_URL");
+    const serviceRoleKey = requiredEnv("SUPABASE_SERVICE_ROLE_KEY");
+    const vapidPublicKey = requiredEnv("VAPID_PUBLIC_KEY");
+    const vapidPrivateKey = requiredEnv("VAPID_PRIVATE_KEY");
+    const vapidSubject = Deno.env.get("VAPID_SUBJECT") || "mailto:medimate.lk@gmail.com";
+
+    webpush.setVapidDetails(vapidSubject, vapidPublicKey, vapidPrivateKey);
+    const admin = createClient(supabaseUrl, serviceRoleKey, {
+      auth: { persistSession: false, autoRefreshToken: false },
+    });
+
+    const now = new Date();
+    const staleLease = new Date(now.getTime() - 10 * 60 * 1000).toISOString();
+    await admin.from("push_delivery_jobs")
+      .update({ status: "pending", updated_at: now.toISOString() })
+      .eq("status", "processing")
+      .lt("updated_at", staleLease);
+
+    const { data: jobs, error: queryError } = await admin.from("push_delivery_jobs")
+      .select("id,notification_id,recipient_user_id,subscription_id,attempts")
+      .in("status", ["pending", "failed"])
+      .lte("next_attempt_at", now.toISOString())
+      .order("created_at", { ascending: true })
+      .limit(50);
+    if (queryError) return response({ error: "Could not load pending push jobs" }, 500);
+
+    let sent = 0;
+    let expired = 0;
+    let failed = 0;
+    let skipped = 0;
+
+    for (const job of jobs || []) {
+      const claimedAt = new Date().toISOString();
+      const { data: claimed, error: claimError } = await admin.from("push_delivery_jobs")
+        .update({
+          status: "processing",
+          attempts: Number(job.attempts || 0) + 1,
+          updated_at: claimedAt,
+        })
+        .eq("id", job.id)
+        .in("status", ["pending", "failed"])
+        .lte("next_attempt_at", claimedAt)
+        .select("id")
+        .maybeSingle();
+
+      if (claimError || !claimed) {
+        skipped += 1;
+        continue;
+      }
+
+      const { data: subscription, error: subscriptionError } = await admin.from("push_subscriptions")
+        .select("id,endpoint,p256dh,auth")
+        .eq("id", job.subscription_id)
+        .eq("user_id", job.recipient_user_id)
+        .maybeSingle();
+
+      if (subscriptionError || !subscription) {
+        await admin.from("push_delivery_jobs")
+          .update({
+            status: "cancelled",
+            updated_at: new Date().toISOString(),
+            last_error: "The browser subscription no longer exists.",
+          })
+          .eq("id", job.id);
+        skipped += 1;
+        continue;
+      }
+
+      const { data: notification } = await admin.from("notifications")
+        .select("id,category,metadata")
+        .eq("id", job.notification_id)
+        .eq("recipient_user_id", job.recipient_user_id)
+        .maybeSingle();
+
+      const metadata = notification?.metadata && typeof notification.metadata === "object"
+        ? notification.metadata as Record<string, unknown>
+        : {};
+      const canConfirmDose = notification?.category === "medication"
+        && typeof metadata.schedule_id === "string"
+        && typeof metadata.scheduled_for === "string";
+      const safeActions = canConfirmDose
+        ? [
+            { action: "mark-taken", title: "Mark taken" },
+            { action: "snooze", title: "Snooze 5 min" },
+          ]
+        : [];
+
+      const lockScreenSafePayload = {
+        title: "Medi-Mate care update",
+        body: "Open Medi-Mate to review a new care notification.",
+        url: "https://medimatelk.github.io/Medimate-LK/",
+        tag: "medimate-notification-" + job.notification_id,
+        notification_id: job.notification_id,
+        actions: safeActions,
+      };
+
+      try {
+        await webpush.sendNotification(
+          {
+            endpoint: subscription.endpoint,
+            keys: { p256dh: subscription.p256dh, auth: subscription.auth },
+          },
+          JSON.stringify(lockScreenSafePayload),
+          { TTL: 120, urgency: "high" },
+        );
+
+        const { error: sentError } = await admin.from("push_delivery_jobs")
+          .update({
+            status: "sent",
+            sent_at: new Date().toISOString(),
+            updated_at: new Date().toISOString(),
+            last_error: null,
+          })
+          .eq("id", job.id);
+        if (sentError) {
+          console.error("Push delivery status update failed", sentError);
+          failed += 1;
+        } else {
+          sent += 1;
+        }
+      } catch (error) {
+        const statusCode = Number((error as { statusCode?: number })?.statusCode || 0);
+        if (statusCode === 404 || statusCode === 410) {
+          await admin.from("push_delivery_jobs")
+            .update({
+              status: "cancelled",
+              updated_at: new Date().toISOString(),
+              last_error: "Push provider reported an expired subscription.",
+            })
+            .eq("id", job.id);
+          await admin.from("push_subscriptions").delete().eq("id", subscription.id);
+          expired += 1;
+          continue;
+        }
+
+        const attempts = Number(job.attempts || 0) + 1;
+        const delayMinutes = Math.min(60, Math.pow(2, Math.min(attempts, 6)));
+        await admin.from("push_delivery_jobs")
+          .update({
+            status: "failed",
+            next_attempt_at: new Date(Date.now() + delayMinutes * 60 * 1000).toISOString(),
+            updated_at: new Date().toISOString(),
+            last_error: safeError(error),
+          })
+          .eq("id", job.id);
+        failed += 1;
+      }
+    }
+
+    return response({
+      success: true,
+      selected: jobs?.length || 0,
+      sent,
+      expired,
+      failed,
+      skipped,
+    });
+  } catch (error) {
+    console.error("medimate-push dispatch error", safeError(error));
+    return response({ error: "Push dispatcher is not configured or could not complete the batch." }, 500);
+  }
+});

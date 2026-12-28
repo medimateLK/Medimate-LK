@@ -93,7 +93,7 @@ Deno.serve(async (req: Request) => {
     if (credentialError || !credential || !credential.is_active) return json({ error: "Device is not provisioned" }, 401);
     if (await sha256(deviceToken) !== credential.secret_hash) return json({ error: "Invalid device token" }, 401);
     const { data: device, error: deviceError } = await admin.from("devices")
-      .select("id,patient_id,battery_capacity_mah,average_current_ma,last_low_battery_alert_at")
+      .select("id,patient_id,battery_capacity_mah,average_current_ma,last_low_battery_alert_at,status,last_seen_at,last_lid_event_at,last_dispensed_at")
       .eq("id", deviceId).maybeSingle();
     if (deviceError || !device) return json({ error: "Device not found" }, 404);
 
@@ -110,7 +110,7 @@ Deno.serve(async (req: Request) => {
     }
 
     if (action !== "telemetry") return json({ error: "Unsupported action" }, 400);
-    const allowedEvents = ["heartbeat", "button_pressed", "compartment_opened", "door_closed", "low_battery", "fault", "schedule_synced"];
+    const allowedEvents = ["heartbeat", "button_pressed", "compartment_opened", "door_closed", "lid_opened", "lid_closed", "medicine_dispensed", "low_battery", "fault", "schedule_synced"];
     const eventType = String(body.event_type || "heartbeat");
     if (!allowedEvents.includes(eventType)) return json({ error: "Unsupported event_type" }, 400);
     const eventId = String(body.event_id || "");
@@ -128,7 +128,7 @@ Deno.serve(async (req: Request) => {
 
     let matchedSchedule: any = null;
     let scheduledFor: Date | null = null;
-    if (eventType === "button_pressed" || eventType === "compartment_opened") {
+    if (eventType === "button_pressed" || eventType === "compartment_opened" || eventType === "medicine_dispensed") {
       if (slotNumber === null) return json({ error: `${eventType} requires slot_number` }, 400);
       scheduledFor = parseTimestamp(payload.scheduled_for);
       if (!scheduledFor) return json({ error: `${eventType} requires payload.scheduled_for as a timezone-aware ISO-8601 timestamp` }, 400);
@@ -142,6 +142,14 @@ Deno.serve(async (req: Request) => {
       if (eventType === "compartment_opened" && payload.sensor_confirmed !== true) {
         return json({ error: "compartment_opened requires sensor_confirmed=true from the physical compartment sensor" }, 400);
       }
+      if (eventType === "medicine_dispensed" && payload.actuator_confirmed !== true) {
+        return json({ error: "medicine_dispensed requires actuator_confirmed=true from the physical dispenser controller" }, 400);
+      }
+    }
+    if (eventType === "lid_opened" || eventType === "lid_closed") {
+      if (payload.sensor_confirmed !== true) {
+        return json({ error: eventType + " requires sensor_confirmed=true from a physical lid sensor" }, 400);
+      }
     }
 
     const now = new Date().toISOString();
@@ -150,49 +158,11 @@ Deno.serve(async (req: Request) => {
       occurred_at: occurredAt.toISOString(), battery_percent: batteryPercent, battery_voltage: batteryVoltage, payload,
     }, { onConflict: "device_id,event_id", ignoreDuplicates: true }).select("id").maybeSingle();
     if (eventError) return json({ error: "Could not store device event" }, 500);
-
-    let medicationLogCreated = false;
-    if (eventType === "compartment_opened" && matchedSchedule && scheduledFor) {
-      const { data: existingLog, error: existingError } = await admin.from("medication_logs")
-        .select("id,status,event_id").eq("schedule_id", matchedSchedule.id)
-        .eq("scheduled_for", scheduledFor.toISOString()).or("confirmation_source.in.(device_sensor,device_button),status.eq.missed").maybeSingle();
-      if (existingError) return json({ error: "Could not check whether this dose was already recorded" }, 500);
-      if (existingLog && existingLog.status !== "missed") {
-        if (existingLog.event_id === eventId) {
-          return json({ success: true, received: eventType, duplicate: true, medication_log_created: false });
-        }
-        return json({ error: "This scheduled dose already has a confirmation record. Duplicate release events are blocked." }, 409);
-      }
-      const actualStatus = occurredAt.getTime() > scheduledFor.getTime() ? "delayed" : "taken";
-      let logResult;
-      if (existingLog?.status === "missed") {
-        logResult = await admin.from("medication_logs").update({
-          confirmed_at: occurredAt.toISOString(), status: actualStatus, confirmation_source: "device_sensor",
-          event_id: eventId, notes: "Physical compartment-open sensor confirmation reconciled with the earlier missed-dose alert. This is not proof that medicine was swallowed.",
-        }).eq("id", existingLog.id).select("id").maybeSingle();
-      } else {
-        logResult = await admin.from("medication_logs").insert({
-          patient_id: matchedSchedule.patient_id, schedule_id: matchedSchedule.id, medicine_id: matchedSchedule.medicine_id,
-          device_id: deviceId, slot_number: slotNumber, scheduled_for: scheduledFor.toISOString(),
-          confirmed_at: occurredAt.toISOString(), status: actualStatus, confirmation_source: "device_sensor",
-          event_id: eventId, notes: "Physical compartment-open sensor confirmation. This records compartment access, not proof that medicine was swallowed.",
-        }).select("id").maybeSingle();
-      }
-      if (logResult.error) {
-        if (logResult.error.code === "23505") return json({ error: "This scheduled dose has already been recorded; duplicate release was blocked." }, 409);
-        return json({ error: "Could not create the medication confirmation log" }, 500);
-      }
-      medicationLogCreated = Boolean(logResult.data?.id);
-      if (medicationLogCreated) {
-        const { data: guardians } = await admin.from("guardian_patient_links").select("guardian_user_id").eq("patient_id", device.patient_id);
-        const recipients = (guardians || []).map((x) => ({
-          recipient_user_id: x.guardian_user_id, patient_id: device.patient_id,
-          title: "Dispenser compartment opened", body: `The compartment for slot ${slotNumber} was physically confirmed as opened.`,
-          category: "medication", channel: "in_app",
-        }));
-        if (recipients.length) await admin.from("notifications").insert(recipients);
-      }
+    if (!savedEvent) {
+      return json({ success: true, received: eventType, duplicate: true, medication_log_created: false });
     }
+
+    const medicationLogCreated = false;
 
     const deviceUpdate: Record<string, unknown> = { status: "online", last_seen_at: now, updated_at: now };
     if (batteryPercent !== null) deviceUpdate.battery_percent = batteryPercent;
@@ -203,19 +173,70 @@ Deno.serve(async (req: Request) => {
       ? Math.max(0, Math.round((capacity * batteryPercent / 100 / averageCurrent) * 60)) : null;
     if (remainingMinutes !== null) deviceUpdate.battery_estimated_minutes = remainingMinutes;
     if (eventType === "schedule_synced") deviceUpdate.last_sync_at = now;
+
+    const incomingEventMs = occurredAt.getTime();
+    const previousLidEventMs = device.last_lid_event_at ? new Date(device.last_lid_event_at).getTime() : 0;
+    if (incomingEventMs >= previousLidEventMs) {
+      if (eventType === "lid_opened") {
+        deviceUpdate.lid_status = "open";
+        deviceUpdate.last_lid_event_at = occurredAt.toISOString();
+        deviceUpdate.last_lid_open_at = occurredAt.toISOString();
+      } else if ((eventType === "lid_closed" || eventType === "door_closed") && payload.sensor_confirmed === true) {
+        deviceUpdate.lid_status = "closed";
+        deviceUpdate.last_lid_event_at = occurredAt.toISOString();
+      }
+    }
+    const previousDispenseMs = device.last_dispensed_at ? new Date(device.last_dispensed_at).getTime() : 0;
+    if (eventType === "medicine_dispensed" && incomingEventMs >= previousDispenseMs) {
+      deviceUpdate.last_dispensed_at = occurredAt.toISOString();
+    }
+
+    const lastSeenMs = device.last_seen_at ? new Date(device.last_seen_at).getTime() : 0;
+    const wasOffline = device.status !== "online" || !lastSeenMs || Date.now() - lastSeenMs >= 5 * 60 * 1000;
     const { error: updateError } = await admin.from("devices").update(deviceUpdate).eq("id", deviceId);
     if (updateError) return json({ error: "Could not update device telemetry" }, 500);
+
+    const notifyCare = async (dedupeSuffix: string, title: string, message: string, category = "device") => {
+      const [{ data: guardianRows }, { data: patientRow }] = await Promise.all([
+        admin.from("guardian_patient_links").select("guardian_user_id").eq("patient_id", device.patient_id),
+        admin.from("patient_profiles").select("linked_user_id").eq("id", device.patient_id).maybeSingle(),
+      ]);
+      const recipientIds = new Set<string>((guardianRows || []).map((row: any) => row.guardian_user_id));
+      if (patientRow?.linked_user_id) recipientIds.add(patientRow.linked_user_id);
+      const records = Array.from(recipientIds).map((userId) => ({
+        recipient_user_id: userId,
+        patient_id: device.patient_id,
+        title,
+        body: message,
+        category,
+        channel: "in_app",
+        dedupe_key: "device-event:" + deviceId + ":" + dedupeSuffix + ":" + userId,
+      }));
+      if (records.length) {
+        const { error: notificationError } = await admin.from("notifications").insert(records);
+        if (notificationError) console.error("Device event notification insert failed", notificationError);
+      }
+    };
+
+    if (eventType === "lid_opened") {
+      await notifyCare(eventId, "Dispenser lid opened", "A physical lid sensor reported that the dispenser lid is open.");
+    } else if (eventType === "lid_closed" || (eventType === "door_closed" && payload.sensor_confirmed === true)) {
+      await notifyCare(eventId, "Dispenser lid closed", "A physical lid sensor reported that the dispenser lid is closed.");
+    } else if (eventType === "compartment_opened") {
+      await notifyCare(eventId, "Dispenser compartment opened", "A physical compartment sensor reported access to the scheduled dose. Intake still requires Patient or Guardian confirmation.", "medication");
+    } else if (eventType === "medicine_dispensed") {
+      await notifyCare(eventId, "Medicine dispensed", "The dispenser controller reported completion of a dispensing action. This does not confirm swallowing.", "medication");
+    } else if (eventType === "fault") {
+      await notifyCare(eventId, "Dispenser malfunction reported", "The connected dispenser reported a fault. Please check the device and its event history.");
+    }
+    if (wasOffline) {
+      await notifyCare("reconnected:" + eventId, "Dispenser reconnected", "Your linked Medi-Mate dispenser has sent a new connection heartbeat.");
+    }
 
     if (batteryPercent !== null && batteryPercent <= 20) {
       const lastAlert = device.last_low_battery_alert_at ? new Date(device.last_low_battery_alert_at).getTime() : 0;
       if (!lastAlert || Date.now() - lastAlert > 12 * 60 * 60 * 1000) {
-        const { data: guardians } = await admin.from("guardian_patient_links").select("guardian_user_id").eq("patient_id", device.patient_id);
-        const recipients = (guardians || []).map((x) => ({
-          recipient_user_id: x.guardian_user_id, patient_id: device.patient_id,
-          title: "Low dispenser battery", body: `Medimate device battery is at ${Math.round(batteryPercent)}%.`,
-          category: "device", channel: "in_app",
-        }));
-        if (recipients.length) await admin.from("notifications").insert(recipients);
+        await notifyCare(eventId, "Low dispenser battery", "The connected dispenser reported a low battery level. Open Medi-Mate to review device status.");
         await admin.from("devices").update({ last_low_battery_alert_at: now }).eq("id", deviceId);
       }
     }

@@ -1,0 +1,14 @@
+{
+  "id": "/Medimate-LK/",
+  "name": "Medi-Mate Smart Medicine Assistant",
+  "short_name": "Medi-Mate",
+  "description": "Connected medication care for Guardians, Patients and Doctors.",
+  "start_url": "/Medimate-LK/",
+  "scope": "/Medimate-LK/",
+  "display": "standalone",
+  "background_color": "#071E3D",
+  "theme_color": "#071E3D",
+  "icons": [
+    { "src": "/Medimate-LK/medimate-icon.png", "sizes": "any", "type": "image/png" }
+  ]
+}
