@@ -64,6 +64,6 @@ test("the app asks for push permission through an explicit action and provides f
   assert.match(runtime, /navigator\.vibrate/);
   assert.match(runtime, /confirm_medication_dose/);
   assert.match(runtime, /Snooze 5 min/);
-  assert.match(runtime, /Notification setup/);
+  assert.match(runtime, /Enable phone notifications/);
   assert.match(app, /NotificationRuntime onNavigate=\{setPage\}/);
 });
