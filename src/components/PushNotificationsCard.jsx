@@ -13,7 +13,7 @@ export default function PushNotificationsCard() {
   async function refresh() {
     setError("");
     try {
-      const next = await getPushDeviceState();
+      const next = await getPushDeviceState(user);
       setState({ ...next, checking: false });
     } catch (e) {
       setState((old) => ({ ...old, checking: false }));
@@ -21,7 +21,13 @@ export default function PushNotificationsCard() {
     }
   }
 
-  useEffect(() => { refresh(); }, []);
+  useEffect(() => {
+    refresh();
+    const onVisible = () => { if (!document.hidden) refresh(); };
+    window.addEventListener("focus", onVisible);
+    document.addEventListener("visibilitychange", onVisible);
+    return () => { window.removeEventListener("focus", onVisible); document.removeEventListener("visibilitychange", onVisible); };
+  }, [user?.id]);
 
   async function enable() {
     if (busy) return;
