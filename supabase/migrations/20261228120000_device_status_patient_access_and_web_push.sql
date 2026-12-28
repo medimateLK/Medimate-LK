@@ -52,6 +52,9 @@ USING (
 -- pg_net is used only by the backend Cron dispatcher, never by browser clients.
 CREATE EXTENSION IF NOT EXISTS pg_net WITH SCHEMA extensions;
 
+ALTER TABLE public.notifications
+  ADD COLUMN IF NOT EXISTS metadata jsonb NOT NULL DEFAULT '{}'::jsonb;
+
 -- Each signed-in account can manage only its own Web Push browser subscriptions.
 CREATE TABLE IF NOT EXISTS public.push_subscriptions (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -244,3 +247,108 @@ BEGIN
   );
 END
 $$;
+
+-- Emit one dose-due notification per scheduled occurrence for the Patient and linked Guardians.
+-- The job is minute-granular; it does not command or prove physical dispensing.
+CREATE OR REPLACE FUNCTION app_private.process_medimate_dose_due_alerts()
+RETURNS void
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+SET row_security = 'off'
+AS $function$
+DECLARE
+  v_local_now timestamp without time zone;
+  v_local_date date;
+  v_due_local timestamp without time zone;
+  v_due timestamptz;
+  r record;
+  g record;
+  v_key text;
+  v_meta jsonb;
+BEGIN
+  v_local_now := timezone('Asia/Colombo', statement_timestamp());
+  v_local_date := v_local_now::date;
+
+  FOR r IN
+    SELECT
+      ms.id,
+      ms.patient_id,
+      ms.medicine_id,
+      ms.device_id,
+      ms.slot_number,
+      ms.scheduled_time,
+      ms.days_of_week,
+      m.name AS medicine_name,
+      pp.linked_user_id
+    FROM public.medication_schedules ms
+    JOIN public.medicines m ON m.id = ms.medicine_id
+    JOIN public.patient_profiles pp ON pp.id = ms.patient_id
+    WHERE ms.is_active = true
+      AND m.is_active = true
+      AND v_local_date >= ms.start_date
+      AND (ms.end_date IS NULL OR v_local_date <= ms.end_date)
+      AND extract(dow from v_local_date)::smallint = ANY(ms.days_of_week)
+  LOOP
+    v_due_local := v_local_date + r.scheduled_time;
+    v_due := v_due_local AT TIME ZONE 'Asia/Colombo';
+
+    IF statement_timestamp() >= v_due
+       AND statement_timestamp() < v_due + interval '90 seconds' THEN
+      v_meta := jsonb_build_object(
+        'schedule_id', r.id,
+        'scheduled_for', v_due,
+        'slot_number', r.slot_number,
+        'medicine_name', r.medicine_name,
+        'action', 'medication_confirmation'
+      );
+
+      IF r.linked_user_id IS NOT NULL THEN
+        v_key := 'dose-due-patient:' || r.id::text || ':' || v_local_date::text || ':' || r.linked_user_id::text;
+        INSERT INTO public.notifications
+          (recipient_user_id, patient_id, title, body, category, channel, dedupe_key, metadata)
+        VALUES
+          (r.linked_user_id, r.patient_id, 'Time to take your medicine',
+           'Your scheduled medicine time is now due. Open Medi-Mate to review the dose.',
+           'medication', 'in_app', v_key, v_meta)
+        ON CONFLICT (dedupe_key) WHERE dedupe_key IS NOT NULL DO NOTHING;
+      END IF;
+
+      FOR g IN
+        SELECT gl.guardian_user_id
+        FROM public.guardian_patient_links gl
+        LEFT JOIN public.notification_preferences np ON np.user_id = gl.guardian_user_id
+        WHERE gl.patient_id = r.patient_id
+          AND coalesce(np.in_app_enabled, true) = true
+      LOOP
+        v_key := 'dose-due-guardian:' || r.id::text || ':' || v_local_date::text || ':' || g.guardian_user_id::text;
+        INSERT INTO public.notifications
+          (recipient_user_id, patient_id, title, body, category, channel, dedupe_key, metadata)
+        VALUES
+          (g.guardian_user_id, r.patient_id, 'Patient medicine time is due',
+           'A scheduled medicine time is now due. Check Medi-Mate for the Patient confirmation.',
+           'medication', 'in_app', v_key, v_meta)
+        ON CONFLICT (dedupe_key) WHERE dedupe_key IS NOT NULL DO NOTHING;
+      END LOOP;
+    END IF;
+  END LOOP;
+END;
+$function$;
+
+REVOKE ALL ON FUNCTION app_private.process_medimate_dose_due_alerts() FROM PUBLIC, anon, authenticated;
+
+DO $$
+DECLARE r record;
+BEGIN
+  FOR r IN SELECT jobid FROM cron.job WHERE jobname = 'medimate-minute-dose-alerts'
+  LOOP
+    PERFORM cron.unschedule(r.jobid);
+  END LOOP;
+  PERFORM cron.schedule(
+    'medimate-minute-dose-alerts',
+    '* * * * *',
+    'select app_private.process_medimate_dose_due_alerts();'
+  );
+END
+$$;
+
