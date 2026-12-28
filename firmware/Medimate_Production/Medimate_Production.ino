@@ -67,6 +67,8 @@ int64_t targetPosition = 0;
 int stepDirection = 0;
 uint8_t stepIndex = 0;
 bool buzzerActive = false;
+int currentSlot = 0;
+String currentScheduledFor;
 uint32_t buzzerUntil = 0;
 
 const uint8_t HALF_STEP[8][4] = {
@@ -138,6 +140,20 @@ bool postTelemetry(const char *type, int slot=-1, const String &scheduledFor="",
   if (slot>0) d["slot_number"]=slot;
   if (scheduledFor.length()) d["payload"]["scheduled_for"]=scheduledFor;
   if (!extra.isNull()) d["payload"].set(extra);
+  return apiPost(d);
+}
+
+bool postMotorMovementCompleted() {
+  JsonDocument d;
+  d["action"]="telemetry"; d["device_id"]=deviceId; d["device_token"]=deviceToken;
+  d["event_id"]=eventId(); d["event_type"]="motor_movement_completed";
+  d["firmware_version"]=Config::FW_VERSION; d["slot_number"]=currentSlot;
+  time_t now=time(nullptr); struct tm u; gmtime_r(&now,&u);
+  char utc[30]; strftime(utc,sizeof(utc),"%Y-%m-%dT%H:%M:%SZ",&u); d["occurred_at"]=utc;
+  d["payload"]["scheduled_for"]=currentScheduledFor;
+  d["payload"]["position_basis"]="open_loop_step_estimate";
+  d["payload"]["physically_verified"]=false;
+  d["payload"]["estimated_half_step_position"]=estimatedPosition;
   return apiPost(d);
 }
 
