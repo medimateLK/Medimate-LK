@@ -99,6 +99,12 @@ export function ScheduleManagement({draft=null,onCloseDraft}={}) {
       }
       if(deviceId) {
         if(!Number.isInteger(slot)||slot<1||slot>21) throw Error('Choose a valid dispenser compartment.');
+        const minute=String(f.get('scheduled_time')||'').slice(0,5), start=edit?.start_date||colomboDate(), end=edit?.end_date||'9999-12-31';
+        if((edit?.is_active??true)&&data.schedules.some(s=>s.id!==edit?.id&&s.is_active&&s.device_id===deviceId&&
+          String(s.scheduled_time||'').slice(0,5)===minute&&(s.days_of_week||[]).some(d=>days.includes(Number(d)))&&
+          (s.start_date||'0000-01-01')<=end&&(s.end_date||'9999-12-31')>=start)){
+          throw Error('This dispenser already has a different scheduled slot at that minute. Choose a different scheduled time; the carousel can only serve one slot at once.');
+        }
         const slotOption=slotOptions.find(option=>option.slotNumber===slot);
         if(!slotOption?.configured) throw Error('This slot is not registered for the selected dispenser. Refresh the page or contact support.');
         if(!slotOption.available) {
@@ -142,6 +148,7 @@ export function ScheduleManagement({draft=null,onCloseDraft}={}) {
       {role==='guardian'&&<button className="primary-btn" type="button" onClick={openAdd}><Plus size={15}/> Add Schedule</button>}
     </div>
     <Feedback error={error} notice={notice}/>
+    <p className="text-xs text-slate-600 dark:text-slate-300" role="status">Schedules use Sri Lanka local time. A cloud save is not a hardware confirmation; a connected controller must report the new revision.</p>
     <div className="grid lg:grid-cols-2 gap-3">
       <Box>
         <h3 className="font-bold text-sm mb-3">Weekly Plan</h3>

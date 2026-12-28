@@ -44,6 +44,47 @@ function validOccurrence(schedule: any, scheduledFor: Date, occurredAt: Date): s
   return null;
 }
 
+
+/** A single authoritative device snapshot. Existing firmware still receives the
+ * original fields; modern firmware also verifies the exact revision. */
+async function loadDeviceSnapshot(admin: any, device: any) {
+  const {data: rows,error} = await admin.from("medication_schedules")
+    .select("id,patient_id,slot_number,scheduled_time,days_of_week,reminder_minutes,dose_amount,dose_unit,start_date,end_date,updated_at,medicines(name,strength,patient_id,is_active)")
+    .eq("device_id",device.id).eq("is_active",true).order("scheduled_time",{ascending:true}).order("id",{ascending:true});
+  if(error) throw new Error("Could not retrieve device schedule");
+  const {data: slots,error: slotError} = await admin.from("device_slots")
+    .select("slot_number,schedule_id").eq("device_id",device.id);
+  if(slotError) throw new Error("Could not read device slot assignments");
+  const used = new Set<number>();
+  const schedules = (rows || []).map((s: any) => {
+    const slot = Number(s.slot_number);
+    const medicine = Array.isArray(s.medicines) ? s.medicines[0] : s.medicines;
+    if (s.patient_id !== device.patient_id || medicine?.patient_id !== device.patient_id ||
+        medicine?.is_active !== true || !Number.isInteger(slot) || slot < 1 || slot > 21 ||
+        used.has(slot) || !(slots || []).some((p: any) => p.slot_number === slot && p.schedule_id === s.id) ||
+        !/^(?:[01]\d|2[0-3]):[0-5]\d(?::00)?$/.test(String(s.scheduled_time)) ||
+        !Array.isArray(s.days_of_week) || s.days_of_week.length === 0 ||
+        s.days_of_week.some((x: any) => !Number.isInteger(x) || x < 0 || x > 6)) {
+      throw new Error("Inconsistent patient/medicine/slot schedule. Guardian must review assignments.");
+    }
+    used.add(slot);
+    // Never introduce patient identifiers into returned schedule rows.
+    const {patient_id,medicines, ...rest} = s;
+    return {...rest,medicines:{name:medicine.name,strength:medicine.strength}};
+  });
+  // One physical carousel cannot serve overlapping slots at the same instant.
+  for(let i=0;i<schedules.length;i++) for(let j=i+1;j<schedules.length;j++){
+    const a=schedules[i],b=schedules[j];
+    if(String(a.scheduled_time).slice(0,5)===String(b.scheduled_time).slice(0,5) &&
+      a.days_of_week.some((day:number)=>b.days_of_week.includes(day)) &&
+      (!a.end_date||a.end_date>=b.start_date)&&(!b.end_date||b.end_date>=a.start_date)){
+      throw new Error("Multiple slots have an overlapping scheduled minute. Review the schedule.");
+    }
+  }
+  const revision=await sha256(JSON.stringify(schedules));
+  return {schedules,revision};
+}
+
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (req.method !== "POST") return json({ error: "POST required" }, 405);
@@ -98,15 +139,16 @@ Deno.serve(async (req: Request) => {
     if (deviceError || !device) return json({ error: "Device not found" }, 404);
 
     if (action === "get_schedule") {
-      const { data: schedules, error } = await admin.from("medication_schedules")
-        .select("id,slot_number,scheduled_time,days_of_week,reminder_minutes,dose_amount,dose_unit,start_date,end_date,medicines(name,strength)")
-        .eq("device_id", deviceId).eq("is_active", true).order("scheduled_time", { ascending: true });
-      if (error) return json({ error: "Could not retrieve device schedule" }, 500);
+      if(device.status==="maintenance")return json({error:"Dispenser is in maintenance"},409);
+      let plan;
+      try { plan = await loadDeviceSnapshot(admin, device); }
+      catch(error) { console.error("Invalid/unavailable device schedule", error instanceof Error ? error.message : "unknown"); return json({error:"Device schedule is unavailable or has inconsistent assignments"},409); }
       const now = new Date().toISOString();
-      const { error: updateError } = await admin.from("devices")
-        .update({ status: "online", last_seen_at: now, updated_at: now }).eq("id", deviceId);
-      if (updateError) return json({ error: "Schedule was read but device status could not be updated" }, 500);
-      return json({ success: true, device_id: deviceId, timezone: "Asia/Colombo", server_time: now, schedules: schedules || [] });
+      const { data: onlineDevice, error: updateError } = await admin.from("devices")
+        .update({ status: "online", last_seen_at: now, updated_at: now }).eq("id", deviceId).neq("status","maintenance").select("id").maybeSingle();
+      if (updateError || !onlineDevice) return json({ error: "Schedule was read but device was unavailable or entered maintenance" }, 409);
+      return json({ success: true, device_id: deviceId, timezone: "Asia/Colombo", server_time: now, schedules: plan.schedules,
+        schedule_revision: plan.revision, refresh_after_seconds: 15 });
     }
 
     if (action !== "telemetry") return json({ error: "Unsupported action" }, 400);
@@ -125,6 +167,18 @@ Deno.serve(async (req: Request) => {
     if (!occurredAt) return json({ error: "occurred_at must be a timezone-aware ISO-8601 timestamp" }, 400);
     if (occurredAt.getTime() > Date.now() + 5 * 60 * 1000) return json({ error: "Device timestamp is more than five minutes in the future. Check ESP32 time synchronisation." }, 400);
     const payload = body.payload && typeof body.payload === "object" && !Array.isArray(body.payload) ? body.payload : {};
+
+    // New firmware reports its persisted revision. Never acknowledge an obsolete
+    // snapshot as current. Legacy firmware can still send its original event.
+    if(eventType==="schedule_synced" && payload.schedule_revision != null){
+      if(typeof payload.schedule_revision!=="string" || !/^[a-f0-9]{64}$/.test(payload.schedule_revision))
+        return json({error:"Invalid schedule revision"},400);
+      if(device.status==="maintenance")return json({error:"Dispenser is in maintenance"},409);
+      try {
+        const plan=await loadDeviceSnapshot(admin,device);
+        if(plan.revision!==payload.schedule_revision)return json({error:"Schedule changed; fetch the latest version before acknowledging"},409);
+      } catch(_error){return json({error:"Schedule cannot be acknowledged"},409);}
+    }
 
     let matchedSchedule: any = null;
     let scheduledFor: Date | null = null;
@@ -164,7 +218,7 @@ Deno.serve(async (req: Request) => {
 
     const medicationLogCreated = false;
 
-    const deviceUpdate: Record<string, unknown> = { status: "online", last_seen_at: now, updated_at: now };
+    const deviceUpdate: Record<string, unknown> = { status: device.status === "maintenance" ? "maintenance" : "online", last_seen_at: now, updated_at: now };
     if (batteryPercent !== null) deviceUpdate.battery_percent = batteryPercent;
     if (batteryVoltage !== null) deviceUpdate.battery_voltage = batteryVoltage;
     if (body.firmware_version) deviceUpdate.firmware_version = String(body.firmware_version).slice(0, 40);
@@ -193,7 +247,7 @@ Deno.serve(async (req: Request) => {
 
     const lastSeenMs = device.last_seen_at ? new Date(device.last_seen_at).getTime() : 0;
     const wasOffline = device.status !== "online" || !lastSeenMs || Date.now() - lastSeenMs >= 5 * 60 * 1000;
-    const { error: updateError } = await admin.from("devices").update(deviceUpdate).eq("id", deviceId);
+    const { error: updateError } = await admin.from("devices").update(deviceUpdate).eq("id", deviceId).eq("status",device.status);
     if (updateError) return json({ error: "Could not update device telemetry" }, 500);
 
     const notifyCare = async (dedupeSuffix: string, title: string, message: string, category = "device") => {
