@@ -1,7 +1,7 @@
 import { supabase } from "./supabase";
 
 const BASE_URL = import.meta.env.BASE_URL || "/";
-const VAPID_PUBLIC_KEY = import.meta.env?.VITE_MEDIMATE_VAPID_PUBLIC_KEY || "";
+const VAPID_PUBLIC_KEY = import.meta.env?.VITE_MEDIMATE_VAPID_PUBLIC_KEY || "BNMgbKbTn4krRoe0cnj1hXAmtweyDjuxbZZXTb6L8PDG7zxwXrrIuCnKrsh9MhClYhWtB5hoR6covcsUVr5fHwI";
 
 export function decodeVapidPublicKey(base64String) {
   if (typeof base64String !== "string" || !base64String.trim()) {
