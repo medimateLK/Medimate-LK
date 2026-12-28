@@ -45,6 +45,62 @@ export default function NotificationRuntime({ onNavigate }) {
     if (soundEnabled) playAlarm();
   }, [data.notifications, busy, user?.id, soundEnabled]);
 
+  useEffect(() => {
+    if (!user?.id) return;
+    const url = new URL(window.location.href);
+    const action = url.searchParams.get("medimate_push_action");
+    const notificationId = url.searchParams.get("medimate_notification_id");
+    if (!action || !notificationId) return;
+
+    url.searchParams.delete("medimate_push_action");
+    url.searchParams.delete("medimate_notification_id");
+    window.history.replaceState({}, "", url.toString());
+
+    let active = true;
+    (async () => {
+      const { data: notification, error } = await supabase.from("notifications")
+        .select("*")
+        .eq("id", notificationId)
+        .eq("recipient_user_id", user.id)
+        .maybeSingle();
+      if (error) throw error;
+      if (!notification || !active) return;
+
+      if (action === "mark-taken") {
+        const metadata = notification.metadata || {};
+        if (!metadata.schedule_id || !metadata.scheduled_for) {
+          setActiveAlert(notification);
+          onNavigate?.("schedule");
+          return;
+        }
+        const { error: confirmationError } = await supabase.rpc("confirm_medication_dose", {
+          p_schedule_id: metadata.schedule_id,
+          p_scheduled_for: metadata.scheduled_for,
+        });
+        if (confirmationError) throw confirmationError;
+        setActiveAlert(null);
+        await refresh();
+        return;
+      }
+
+      if (action === "snooze") {
+        if (snoozeTimer.current) window.clearTimeout(snoozeTimer.current);
+        setActiveAlert(null);
+        snoozeTimer.current = window.setTimeout(() => {
+          setActiveAlert(notification);
+          if (soundEnabled) playAlarm();
+        }, 5 * 60 * 1000);
+        return;
+      }
+
+      setActiveAlert(notification);
+    })().catch((error) => {
+      if (active) setPushError(error?.message || "The notification action could not be completed. Open the Medi-Mate notification centre to review it.");
+    });
+
+    return () => { active = false; };
+  }, [user?.id, refresh, onNavigate, soundEnabled]);
+
   useEffect(() => () => {
     if (snoozeTimer.current) window.clearTimeout(snoozeTimer.current);
     if (audioContext.current) audioContext.current.close().catch(() => {});
