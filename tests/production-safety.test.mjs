@@ -4,6 +4,20 @@ import { readFileSync } from "node:fs";
 
 const read = (path) => readFileSync(new URL("../" + path, import.meta.url), "utf8");
 
+test("Medi-Mate uses one role-independent sign-in and open self-registration", () => {
+  const login = read("src/pages/Login.jsx");
+  const auth = read("src/context/AuthContext.jsx");
+  assert.match(login, /mode==='signup'&&<fieldset className="auth-roles"/);
+  assert.match(login, /desired_role:role/);
+  assert.match(login, /await signIn\(email,password\)/);
+  assert.match(login, /mode==='signin'\?'Sign in'/);
+  assert.doesNotMatch(login, /signInWithRole|Sign in as /);
+  assert.match(auth, /signIn=async\(email,password\)/);
+  assert.match(auth, /select\('id,role,account_status,role_confirmed'\)/);
+  assert.doesNotMatch(auth, /expectedRole/);
+  assert.match(login, /supabase\.auth\.signUp/);
+});
+
 test("Web Push asks permission from an explicit user action and stores an account-scoped subscription", () => {
   const client = read("src/lib/pushNotifications.js");
   const card = read("src/components/PushNotificationsCard.jsx");
