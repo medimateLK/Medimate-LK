@@ -17,6 +17,12 @@ self.addEventListener("push", (event) => {
     renotify: false,
     requireInteraction: true,
     vibrate: [180, 90, 180],
+    actions: Array.isArray(data.actions)
+      ? data.actions.filter((action) =>
+          action && ["mark-taken", "snooze"].includes(action.action) &&
+          typeof action.title === "string"
+        ).slice(0, 2)
+      : [],
     data: {
       url: typeof data.url === "string" ? data.url : self.registration.scope,
       notificationId: typeof data.notification_id === "string" ? data.notification_id : null,
@@ -32,6 +38,14 @@ self.addEventListener("notificationclick", (event) => {
     typeof event.notification.data?.url === "string" ? event.notification.data.url : self.registration.scope,
     self.registration.scope,
   );
+  const notificationId = event.notification.data?.notificationId;
+  if (typeof notificationId === "string") {
+    target.searchParams.set("medimate_notification_id", notificationId);
+    target.searchParams.set(
+      "medimate_push_action",
+      ["mark-taken", "snooze"].includes(event.action) ? event.action : "review",
+    );
+  }
   event.waitUntil((async () => {
     const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
     for (const client of windows) {
