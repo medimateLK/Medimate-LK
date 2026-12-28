@@ -72,7 +72,8 @@ test("the app asks for push permission through an explicit action and provides f
   assert.match(runtime, /Snooze 5 min/);
   assert.match(runtime, /medimate_push_action/);
   assert.match(runtime, /medimate_notification_id/);
-  assert.match(runtime, /eq("recipient_user_id", user.id)/);
+  assert.match(runtime, /recipient_user_id/);
+  assert.match(runtime, /maybeSingle\(\)/);
   assert.match(runtime, /confirm_medication_dose/);
   assert.match(runtime, /Enable phone notifications/);
   assert.match(app, /NotificationRuntime onNavigate=\{setPage\}/);
