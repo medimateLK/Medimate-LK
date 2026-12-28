@@ -1,111 +1,48 @@
-# Medi-Mate Web Push deployment setup
+# Medi-Mate Web Push deployment and operations
 
-This setup is deliberately split between source control and private account configuration. Never commit VAPID private keys, the dispatcher token, a Supabase secret/service-role key, or patient data.
+Web Push is implemented for the GitHub Pages PWA using a Service Worker, Push API subscriptions, Supabase Vault, a server-only Edge Function and a one-minute pg_net dispatcher. Never commit VAPID private keys, the dispatcher token, Supabase service-role credentials, or patient data.
 
-## 1. Generate VAPID keys and a dispatcher token
+## Current production configuration
 
-On a trusted developer computer:
+- Supabase project: `ydoshqpfdcquryungybs`
+- Edge Function: `medimate-push` (deployed; caller authentication is the private dispatcher header)
+- Edge Function: `medimate-device` (deployed; existing device token/API contract preserved)
+- Browser public VAPID key: configured in `src/lib/pushNotifications.js` (public by design)
+- Private VAPID key and dispatcher token: stored in Supabase Vault as `medimate_vapid_private_key` and `medimate_push_dispatch_token`
+- VAPID public key: also stored in Vault as `medimate_vapid_public_key`
+- Dispatcher URL: stored in Vault as `medimate_push_function_url`
+- Cron job: `medimate-minute-push-dispatch`, every minute
+- Queue: `public.push_delivery_jobs`
+- Browser subscriptions: `public.push_subscriptions`
 
-```bash
-npx web-push generate-vapid-keys
-node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
-```
+The Edge Function retrieves the VAPID private key and dispatcher token through `public.get_medimate_push_config()`. That RPC is executable only by `service_role`. The private values are not present in the browser bundle or repository.
 
-Keep the generated private key and dispatcher token private. Do not paste either into GitHub source files, public issues, chat messages, or the frontend.
+## User opt-in
 
-## 2. Configure GitHub Pages build variable
+Permission is intentionally requested from a user gesture, not automatically on page load. Browsers may reject unsolicited permission prompts.
 
-In the repository settings:
+- Android Chrome and supported desktop browsers: sign in, open **Account Settings → Phone notifications**, then choose **Enable notifications**.
+- iPhone/iPad: open Medi-Mate in Safari, choose **Share → Add to Home Screen**, open it from the Home Screen icon, sign in, and enable notifications in Account Settings. iOS/iPadOS Web Push requires a Home Screen web app on supported versions; an ordinary Safari tab is not sufficient.
+- Each browser/device has its own subscription. Guardian and Patient accounts must enable notifications on their own devices.
+- A user can disable a subscription for the current browser from the same settings card.
 
-**Settings → Secrets and variables → Actions → Variables → New repository variable**
+## Delivery and privacy
 
-Create:
+Database notification inserts enqueue one push job per active browser subscription. The dispatcher claims jobs, retries transient failures with backoff, removes expired subscriptions (HTTP 404/410), and records delivery status. Push previews intentionally use generic text so medication names and other health details are not exposed on lock screens. The user opens Medi-Mate to review the care notification.
 
-- Name: `VITE_MEDIMATE_VAPID_PUBLIC_KEY`
-- Value: the VAPID public key only
+For dose reminders, the existing Colombo-time reminder jobs create in-app notification records. The push trigger fans those records out to subscribed browsers. Dose confirmation and five-minute snooze actions are authenticated through the existing Supabase RPC authorization checks.
 
-The public key is designed to be included in the browser build. The VAPID private key is not.
+## Operational verification
 
-The GitHub Actions deployment workflow injects that variable into Vite at build time. A build without it will show a setup message in Account Settings rather than falsely reporting push as enabled.
+Check:
+- `public.push_subscriptions` for per-user browser subscriptions (do not export endpoint keys or auth material).
+- `public.push_delivery_jobs` for pending, processing, sent, failed and cancelled jobs.
+- Supabase Edge Function logs for `medimate-push`.
+- `cron.job` for the active `medimate-minute-push-dispatch` schedule.
+- `net._http_response` for the dispatcher HTTP response status.
 
-## 3. Configure Supabase Edge Function secrets
+Do not send test notifications to real customer accounts. Use a developer-owned test account and device. A successful HTTP response from the push service means the provider accepted the notification; it does not prove that a person saw it.
 
-In the Supabase Dashboard for project `ydoshqpfdcquryungybs`:
+## Platform limitations
 
-**Edge Functions → Secrets → Add new secret**
-
-Set:
-
-- `VAPID_PUBLIC_KEY`: the VAPID public key
-- `VAPID_PRIVATE_KEY`: the VAPID private key
-- `VAPID_SUBJECT`: `mailto:medimate.lk@gmail.com`
-- `PUSH_DISPATCH_TOKEN`: the random 32-byte hex token generated above
-
-The existing `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` Edge Function environment variables are used server-side by the dispatcher. They must never be copied to the browser.
-
-Deploy the Edge Functions after the database migration has been tested and applied:
-
-```bash
-supabase functions deploy medimate-device --project-ref ydoshqpfdcquryungybs --no-verify-jwt
-supabase functions deploy medimate-push --project-ref ydoshqpfdcquryungybs --no-verify-jwt
-```
-
-Both functions validate their own caller: the device endpoint uses the provisioned device token or a signed-in Guardian session; the push dispatcher requires the private `x-medimate-dispatch-token` header.
-
-## 4. Store the dispatcher URL and token in Supabase Vault
-
-Run the following SQL in the Supabase SQL Editor after replacing the placeholder with the same private token configured as `PUSH_DISPATCH_TOKEN`. Do not save the placeholder in a migration or repository file.
-
-```sql
-select vault.create_secret(
-  'https://ydoshqpfdcquryungybs.supabase.co/functions/v1/medimate-push',
-  'medimate_push_function_url'
-);
-
-select vault.create_secret(
-  '<INSERT THE SAME PRIVATE PUSH_DISPATCH_TOKEN>',
-  'medimate_push_dispatch_token'
-);
-```
-
-The migration enables `pg_net`. Schedule the secure Edge Function invocation once per minute:
-
-```sql
-select cron.schedule(
-  'medimate-minute-push-dispatch',
-  '* * * * *',
-  $job$
-    select net.http_post(
-      url := (
-        select decrypted_secret
-        from vault.decrypted_secrets
-        where name = 'medimate_push_function_url'
-      ),
-      headers := jsonb_build_object(
-        'Content-Type', 'application/json',
-        'x-medimate-dispatch-token', (
-          select decrypted_secret
-          from vault.decrypted_secrets
-          where name = 'medimate_push_dispatch_token'
-        )
-      ),
-      body := '{}'::jsonb
-    );
-  $job$
-);
-```
-
-The SQL call sends the dispatcher token in a pg_net request header. Supabase documents that pg_net temporarily stores decrypted request headers in its queue while the HTTP request is pending. Keep database access tightly scoped and use this dedicated dispatcher token, never a Supabase service-role/secret key, for the cron call. Rotate the dispatcher token in both Vault and Edge Function secrets together.
-
-## 5. User setup
-
-- Android Chrome and supported desktop browsers: open Medi-Mate, sign in, go to **Account Settings → Phone notifications**, and choose **Enable notifications**.
-- iPhone/iPad: in Safari, use **Share → Add to Home Screen**, open Medi-Mate from the Home Screen icon, sign in, then enable notifications in Account Settings. iOS/iPadOS Web Push is available to Home Screen web apps on supported releases, not ordinary Safari tabs.
-- The user can disable the subscription on that browser from the same settings card.
-- Sound and lock-screen display are controlled by phone/browser notification settings. The push payload intentionally contains only generic text; users must open Medi-Mate to see the notification details.
-
-## 6. Verification
-
-Use a separate staging branch and synthetic accounts first. Check the Supabase `push_delivery_jobs` table and Edge Function logs; then send a test notification only to a developer-owned test subscription. Do not send test reminders to the customer's account or use real medication data as a test.
-
-Web Push cannot overcome device-level notification denial, battery restrictions, offline connectivity, or unsupported browser/OS combinations. A successful server delivery response confirms delivery to the push service, not that a human viewed the alert.
+Web Push is supported by Android Chrome and supported desktop browsers. iOS/iPadOS support requires a Home Screen web app on a supported OS release. Sound, vibration, banners and lock-screen presentation remain subject to the user's OS/browser settings, Focus modes, battery optimization and connectivity. Web Push cannot guarantee delivery at an exact second or override operating-system suppression. The in-app alert modal includes a user-gesture sound fallback while the app is open.
