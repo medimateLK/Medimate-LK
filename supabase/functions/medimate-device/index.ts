@@ -110,7 +110,7 @@ Deno.serve(async (req: Request) => {
     }
 
     if (action !== "telemetry") return json({ error: "Unsupported action" }, 400);
-    const allowedEvents = ["heartbeat", "button_pressed", "compartment_opened", "door_closed", "lid_opened", "lid_closed", "medicine_dispensed", "low_battery", "fault", "schedule_synced"];
+    const allowedEvents = ["heartbeat", "button_pressed", "compartment_opened", "door_closed", "lid_opened", "lid_closed", "medicine_dispensed", "motor_movement_completed", "low_battery", "fault", "schedule_synced"];
     const eventType = String(body.event_type || "heartbeat");
     if (!allowedEvents.includes(eventType)) return json({ error: "Unsupported event_type" }, 400);
     const eventId = String(body.event_id || "");
@@ -128,7 +128,7 @@ Deno.serve(async (req: Request) => {
 
     let matchedSchedule: any = null;
     let scheduledFor: Date | null = null;
-    if (eventType === "button_pressed" || eventType === "compartment_opened" || eventType === "medicine_dispensed") {
+    if (eventType === "button_pressed" || eventType === "compartment_opened" || eventType === "medicine_dispensed" || eventType === "motor_movement_completed") {
       if (slotNumber === null) return json({ error: `${eventType} requires slot_number` }, 400);
       scheduledFor = parseTimestamp(payload.scheduled_for);
       if (!scheduledFor) return json({ error: `${eventType} requires payload.scheduled_for as a timezone-aware ISO-8601 timestamp` }, 400);
@@ -142,7 +142,7 @@ Deno.serve(async (req: Request) => {
       if (eventType === "compartment_opened" && payload.sensor_confirmed !== true) {
         return json({ error: "compartment_opened requires sensor_confirmed=true from the physical compartment sensor" }, 400);
       }
-      if (eventType === "medicine_dispensed" && payload.actuator_confirmed !== true) {
+      if (eventType === "motor_movement_completed" && (payload.physically_verified !== false || payload.position_basis !== "open_loop_step_estimate")) {\n        return json({ error: "motor_movement_completed must explicitly identify open-loop estimated position; it is not a verified dispense" }, 400);\n      }\n      if (eventType === "medicine_dispensed" && payload.actuator_confirmed !== true) {
         return json({ error: "medicine_dispensed requires actuator_confirmed=true from the physical dispenser controller" }, 400);
       }
     }
