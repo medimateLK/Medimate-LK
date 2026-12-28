@@ -53,7 +53,8 @@ export function ScheduleManagement({draft=null,onCloseDraft}={}) {
 
   function openAdd() {
     setExtraCount(0);
-    setSelectedDeviceId('');
+    const preferredDevice=devices.find(device=>getDeviceStatus(device).online)||devices[0];
+    setSelectedDeviceId(preferredDevice?.id||'');
     setSelectedSlot('');
     setEdit({});
   }
@@ -210,7 +211,7 @@ export function ScheduleManagement({draft=null,onCloseDraft}={}) {
         <label className="block min-w-0">Dispenser
           <select name="device_id" required={!!draft} value={selectedDeviceId} onChange={event=>{setSelectedDeviceId(event.target.value);setSelectedSlot('')}} className="field block w-full min-w-0 box-border mt-1">
             <option value="">No dispenser</option>
-            {devices.filter(device=>!draft||device.id===draft.device_id).map(device=><option value={device.id} key={device.id}>{device.device_name}</option>)}
+            {devices.filter(device=>!draft||device.id===draft.device_id).map(device=><option value={device.id} key={device.id}>{device.device_name} · ID {device.device_code||device.id.slice(0,8)} · {getDeviceStatus(device).label}</option>)}
           </select>
         </label>
         <label className="block min-w-0">Slot (01–21)
