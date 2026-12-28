@@ -15,7 +15,12 @@ self.addEventListener("push", (event) => {
     badge: new URL("medimate-icon.png", self.registration.scope).toString(),
     tag: typeof data.tag === "string" ? data.tag : "medimate-care-update",
     renotify: false,
-    data: { url: typeof data.url === "string" ? data.url : self.registration.scope },
+    requireInteraction: true,
+    vibrate: [180, 90, 180],
+    data: {
+      url: typeof data.url === "string" ? data.url : self.registration.scope,
+      notificationId: typeof data.notification_id === "string" ? data.notification_id : null,
+    },
     timestamp: Date.now(),
   };
   event.waitUntil(self.registration.showNotification(title, options));
