@@ -8,7 +8,7 @@
 4. Put `device_id` and the one-time token into the ESP32's private firmware configuration. Never commit either token to a public repository.
 5. ESP32 downloads the active schedule, stores it locally and synchronises its RTC using Sri Lanka local time (`Asia/Colombo`, UTC+05:30). Use the same weekday convention as JavaScript/Postgres: Sunday = 0, Monday = 1, … Saturday = 6. The device must keep reminder and slot logic working while temporarily offline.
 6. Before a scheduled dose, ESP32 activates the buzzer. At the planned time, the patient presses the hardware button. Firmware validates the due slot, commands the servo/driver to release the indexed compartment, and posts a `button_pressed` event.
-7. `button_pressed` records a request only. After a physical sensor confirms the compartment opened, firmware sends `compartment_opened` with `sensor_confirmed: true`; only this creates a medication log. It proves compartment access, not swallowing.
+7. `button_pressed` records a request only. After a physical sensor confirms compartment access, firmware sends `compartment_opened` with `sensor_confirmed: true`. This records device activity only. It does not create a medication-intake confirmation. The Patient or an authorized Guardian must explicitly confirm intake in the app.
 8. Send a heartbeat at least once per minute while Wi-Fi is available; the app marks the device offline after five minutes without a recent heartbeat. Heartbeats report battery percentage, voltage and firmware version.
 
 ## API endpoint
@@ -74,13 +74,13 @@ Response contains active schedule rows, including schedule ID, slot number, time
 }
 ```
 
-Use a new unique event ID for each physical event. If the network request is retried, reuse the same event ID so the backend can deduplicate it. Send `button_pressed` after local firmware validates the due dose and accepts the button action. This event is a request only. After a physical sensor confirms that the compartment actually opened, send `compartment_opened` with `payload.sensor_confirmed: true`. Only the latter creates a medication log.
+Use a new unique event ID for each physical event. If the network request is retried, reuse the same event ID so the backend can deduplicate it. Send `button_pressed` after local firmware validates the due dose and accepts the button action. This event is a request only. After a physical sensor confirms that the compartment actually opened, send `compartment_opened` with `payload.sensor_confirmed: true`. The event is stored in device history and can notify the linked Guardian and Patient; it is not proof of dispensing or ingestion and does not create a taken/delayed medication log.
 
 
 
 ## Compartment-open sensor event
 
-After a physical sensor confirms that the compartment opened, send a separate event. This is the only device event that creates a medication log:
+After a physical sensor confirms that the compartment opened, send a separate event. This is a device-access event only:
 
 ```json
 {
@@ -103,7 +103,10 @@ After a physical sensor confirms that the compartment opened, send a separate ev
 - `heartbeat` — regular connection/battery status
 - `button_pressed` — user pressed the medicine confirmation button
 - `compartment_opened` — the servo/lock mechanism reports the compartment opened
-- `door_closed` — optional door/cover close sensor
+- `door_closed` — legacy optional door/cover close event; it updates lid state only when `payload.sensor_confirmed: true`
+- `lid_opened` — main lid physically opened; requires `payload.sensor_confirmed: true`
+- `lid_closed` — main lid physically closed; requires `payload.sensor_confirmed: true`
+- `medicine_dispensed` — actuator reports an actual dispense completion; requires a valid slot and `payload.actuator_confirmed: true`. It is not proof that the Patient swallowed the medicine.
 - `low_battery` — low battery threshold reached
 - `fault` — device mechanism or controller error
 - `schedule_synced` — schedule validated and committed to local persistent storage successfully
@@ -146,9 +149,11 @@ The ESP32 must not unlock a slot merely because it receives a network command. I
 **Required field:** Button event payloads must contain `scheduled_for` as a timezone-aware ISO-8601 timestamp. The backend uses it to reconcile scheduled reminders and missed-dose records.
 
 
-## Backend validation update (Edge Function version 8)
+## Backend telemetry rules
 
-The server rejects button/compartment events that are missing a stable event ID, have an invalid timezone-aware timestamp, use an unassigned slot, occur before the configured time, fall on an inactive weekday, fall outside the schedule date range, or arrive on a different Sri Lanka local calendar day. Only `compartment_opened` with `sensor_confirmed: true` creates a medication log. The database enforces one log per `(schedule_id, scheduled_for)`. Version 8 correctly extracts the standard `Authorization: Bearer <JWT>` header during Guardian provisioning and accepts timezone offsets such as `+05:30` as well as `Z` timestamps.
+The device endpoint requires stable event IDs and timezone-aware timestamps, and validates button, compartment and dispense events against the assigned slot and the Sri Lanka local schedule. Physical lid events require `sensor_confirmed: true`; dispensing completion requires `actuator_confirmed: true`. Device events are idempotent by `(device_id, event_id)`.
+
+A lid-open, button-press, compartment-open or dispensing event does not confirm ingestion. Only an explicit Patient or authorized Guardian confirmation recorded through the application is treated as intake confirmation. The current connection-test sketch does not contain a physical lid/compartment sensor or production dispensing controller, so it cannot send valid lid or actuator confirmation events.
 
 
 A production device must send a `schedule_synced` telemetry event only after it has validated the full response and committed the schedule snapshot to non-volatile storage. The backend updates `devices.last_sync_at` on this event, not merely when the HTTP schedule response is requested. The connection-test sketch does not send `schedule_synced` because it only prints the response.

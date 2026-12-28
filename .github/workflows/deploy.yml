@@ -22,6 +22,11 @@ jobs:
           node-version: '22'
       - name: Install dependencies
         run: npm install --no-audit --no-fund
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Type-check Supabase Edge Functions
+        run: deno check --no-lock supabase/functions/medimate-device/index.ts supabase/functions/medimate-push/index.ts
       - name: Prepare high-density logo artwork
         run: |
           python -m pip install --disable-pip-version-check --quiet pillow==11.3.0 numpy==2.2.6 scipy==1.15.3
@@ -29,6 +34,8 @@ jobs:
       - name: Run medication occurrence unit tests
         run: npm test
       - name: Build React Vite SPA
+        env:
+          VITE_MEDIMATE_VAPID_PUBLIC_KEY: ${{ vars.VITE_MEDIMATE_VAPID_PUBLIC_KEY }}
         run: |
           VITE_RELEASE_SHA="$GITHUB_SHA" npm run build
           cp dist/index.html "dist/app-${GITHUB_SHA:0:7}.html"
