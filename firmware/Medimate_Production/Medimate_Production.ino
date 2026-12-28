@@ -25,6 +25,9 @@
 #include <time.h>
 #include <esp_system.h>
 #include <math.h>
+#include <SPI.h>
+#include <Adafruit_GFX.h>
+#include <Adafruit_GC9A01A.h>
 
 namespace Config {
   // GPIO assignments are configurable compile-time defaults. Verify against
@@ -50,7 +53,7 @@ namespace Config {
     "https://ydoshqpfdcquryungybs.supabase.co/functions/v1/medimate-device";
 }
 
-Preferences prefs;
+Preferences prefs;\nAdafruit_GC9A01A tft(Config::TFT_CS, Config::TFT_DC, Config::TFT_RST);
 WebServer setupServer(80);
 DNSServer setupDns;
 String wifiSsid, wifiPassword, deviceId, deviceToken, apiUrl;
@@ -62,7 +65,7 @@ bool motionFault = false;
 bool moving = false;
 int64_t estimatedPosition = 0; // half-step position relative to Slot 1
 uint32_t lastWifiAttempt = 0, lastHeartbeat = 0, lastScheduleRefresh = 0;
-uint32_t lastStepAt = 0;
+uint32_t lastStepAt = 0;\nuint32_t lastDisplayUpdate = 0;
 int64_t targetPosition = 0;
 int stepDirection = 0;
 uint8_t stepIndex = 0;
@@ -157,7 +160,26 @@ bool postMotorMovementCompleted() {
   return apiPost(d);
 }
 
-bool syncSchedule() {
+
+void drawStatus() {
+  tft.fillScreen(0x0000);
+  tft.setTextColor(0xFFFF); tft.setTextSize(2);
+  tft.setCursor(52,34); tft.print("MEDIMATE");
+  tft.drawFastHLine(35,62,170,0x07E0);
+  tft.setTextSize(1); tft.setCursor(48,82); tft.print("DEVICE STATUS");
+  tft.setTextSize(2); tft.setCursor(42,102);
+  if (motionFault) { tft.setTextColor(0xF800); tft.print("FAULT"); }
+  else if (moving) { tft.setTextColor(0xFFE0); tft.print("MOVING"); }
+  else { tft.setTextColor(0x07E0); tft.print("READY"); }
+  tft.setTextColor(0xFFFF); tft.setTextSize(1);
+  tft.setCursor(35,140); tft.print("Wi-Fi: "); tft.print(WiFi.status()==WL_CONNECTED?"Connected":"Offline");
+  tft.setCursor(35,158); tft.print("Time: "); struct tm tmNow;
+  if (localTime(tmNow)) tft.print(localTimeText(tmNow)); else tft.print("Not synced");
+  tft.setCursor(35,176); tft.print("Schedule: "); tft.print(scheduleSnapshot.isEmpty()?"Not loaded":"Loaded");
+  tft.setCursor(35,194); tft.print("Slot estimate: "); tft.print((int)(estimatedPosition*Config::SLOT_COUNT/Config::HALF_STEPS_PER_REV)+1);
+  tft.setCursor(35,214); tft.print("No position sensor");
+}
+\nbool syncSchedule() {
   JsonDocument req; req["action"]="get_schedule"; req["device_id"]=deviceId; req["device_token"]=deviceToken;
   String response;
   if (!apiPost(req,&response)) return false;
@@ -279,7 +301,7 @@ void setup() {
   Serial.begin(115200); delay(300);
   pinMode(Config::MOTOR_IN1,OUTPUT); pinMode(Config::MOTOR_IN2,OUTPUT);
   pinMode(Config::MOTOR_IN3,OUTPUT); pinMode(Config::MOTOR_IN4,OUTPUT);
-  pinMode(Config::BUZZER_PIN,OUTPUT); pinMode(Config::ACK_BUTTON_PIN,INPUT_PULLUP);
+  pinMode(Config::BUZZER_PIN,OUTPUT); pinMode(Config::ACK_BUTTON_PIN,INPUT_PULLUP);\n  SPI.begin(Config::TFT_SCLK,-1,Config::TFT_MOSI,Config::TFT_CS);\n  tft.begin(); tft.setRotation(0); tft.fillScreen(0x0000);
   motorRelease(); digitalWrite(Config::BUZZER_PIN,LOW);
 
   prefs.begin("medimate",false);
