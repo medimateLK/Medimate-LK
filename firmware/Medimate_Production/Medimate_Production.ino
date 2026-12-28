@@ -198,7 +198,7 @@ bool dueNow(JsonObjectConst s, const struct tm &t, String &occurrence) {
   const char *timeText=s["scheduled_time"] | "";
   if (String(timeText).substring(0,5)!=localTimeText(t)) return false;
   bool dayMatch=false;
-  for (JsonVariant d:s["days_of_week"].as<JsonArray>()) if (d.as<int>()==t.tm_wday) dayMatch=true;
+  for (JsonVariant d:s["days_of_week"].as<JsonArrayConst>()) if (d.as<int>()==t.tm_wday) dayMatch=true;
   if (!dayMatch) return false;
   String date=localDate(t);
   const char *start=s["start_date"] | "0000-01-01";
