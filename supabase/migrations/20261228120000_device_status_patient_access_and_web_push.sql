@@ -98,6 +98,7 @@ CREATE TABLE IF NOT EXISTS public.push_delivery_jobs (
   next_attempt_at timestamptz NOT NULL DEFAULT now(),
   last_error text,
   created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now(),
   sent_at timestamptz,
   UNIQUE (notification_id, subscription_id)
 );
