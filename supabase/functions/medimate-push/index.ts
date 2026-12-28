@@ -97,11 +97,32 @@ Deno.serve(async (req: Request) => {
         continue;
       }
 
+      const { data: notification } = await admin.from("notifications")
+        .select("id,category,metadata")
+        .eq("id", job.notification_id)
+        .eq("recipient_user_id", job.recipient_user_id)
+        .maybeSingle();
+
+      const metadata = notification?.metadata && typeof notification.metadata === "object"
+        ? notification.metadata as Record<string, unknown>
+        : {};
+      const canConfirmDose = notification?.category === "medication"
+        && typeof metadata.schedule_id === "string"
+        && typeof metadata.scheduled_for === "string";
+      const safeActions = canConfirmDose
+        ? [
+            { action: "mark-taken", title: "Mark taken" },
+            { action: "snooze", title: "Snooze 5 min" },
+          ]
+        : [];
+
       const lockScreenSafePayload = {
         title: "Medi-Mate care update",
         body: "Open Medi-Mate to review a new care notification.",
         url: "https://medimatelk.github.io/Medimate-LK/",
         tag: "medimate-notification-" + job.notification_id,
+        notification_id: job.notification_id,
+        actions: safeActions,
       };
 
       try {
