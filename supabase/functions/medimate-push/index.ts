@@ -24,21 +24,21 @@ Deno.serve(async (req: Request) => {
   if (req.method !== "POST") return response({ error: "POST required" }, 405);
 
   try {
-    const dispatchToken = requiredEnv("PUSH_DISPATCH_TOKEN");
-    if (req.headers.get("x-medimate-dispatch-token") !== dispatchToken) {
-      return response({ error: "Unauthorized dispatcher" }, 401);
-    }
-
     const supabaseUrl = requiredEnv("SUPABASE_URL");
     const serviceRoleKey = requiredEnv("SUPABASE_SERVICE_ROLE_KEY");
-    const vapidPublicKey = requiredEnv("VAPID_PUBLIC_KEY");
-    const vapidPrivateKey = requiredEnv("VAPID_PRIVATE_KEY");
-    const vapidSubject = Deno.env.get("VAPID_SUBJECT") || "mailto:medimate.lk@gmail.com";
-
-    webpush.setVapidDetails(vapidSubject, vapidPublicKey, vapidPrivateKey);
     const admin = createClient(supabaseUrl, serviceRoleKey, {
       auth: { persistSession: false, autoRefreshToken: false },
     });
+    const { data: pushConfig, error: configError } = await admin.rpc("get_medimate_push_config");
+    if (configError || !pushConfig?.vapid_public_key || !pushConfig?.vapid_private_key || !pushConfig?.dispatch_token) {
+      console.error("Web Push configuration is unavailable", configError?.message || "");
+      return response({ error: "Web Push server configuration is unavailable." }, 503);
+    }
+    if (req.headers.get("x-medimate-dispatch-token") !== pushConfig.dispatch_token) {
+      return response({ error: "Unauthorized dispatcher" }, 401);
+    }
+    const vapidSubject = Deno.env.get("VAPID_SUBJECT") || "mailto:medimate.lk@gmail.com";
+    webpush.setVapidDetails(vapidSubject, pushConfig.vapid_public_key, pushConfig.vapid_private_key);
 
     const now = new Date();
     const staleLease = new Date(now.getTime() - 10 * 60 * 1000).toISOString();
