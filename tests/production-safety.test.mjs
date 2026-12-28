@@ -54,3 +54,16 @@ test("push dispatcher uses a dedicated secret header and generic notification pr
   assert.match(edge, /next_attempt_at/);
   assert.doesNotMatch(edge, /medicine_name|prescription|diagnosis|dose_amount/i);
 });
+
+test("the app asks for push permission through an explicit action and provides foreground alarm actions", () => {
+  const runtime = read("src/components/NotificationRuntime.jsx");
+  const app = read("src/App.jsx");
+  assert.match(runtime, /onClick=\{enablePush\}/);
+  assert.match(runtime, /onClick=\{enableSound\}/);
+  assert.match(runtime, /new AudioContextClass/);
+  assert.match(runtime, /navigator\.vibrate/);
+  assert.match(runtime, /confirm_medication_dose/);
+  assert.match(runtime, /Snooze 5 min/);
+  assert.match(runtime, /Notification setup/);
+  assert.match(app, /NotificationRuntime onNavigate=\{setPage\}/);
+});
