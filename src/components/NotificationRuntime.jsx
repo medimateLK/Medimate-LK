@@ -139,7 +139,7 @@ export default function NotificationRuntime({ onNavigate }) {
   const canEnablePush = pushState?.supported && pushState?.configured &&
     pushState.permission !== "denied" && !pushState.subscribed;
   const showSetupBanner = pushState?.supported && pushState?.configured &&
-    !pushState.subscribed && !bannerDismissed;
+    pushState.permission !== 'denied' && !pushState.subscribed && !bannerDismissed;
   const metadata = activeAlert?.metadata || {};
 
   return <>
@@ -151,6 +151,10 @@ export default function NotificationRuntime({ onNavigate }) {
       </div>
       {canEnablePush && <button type="button" className="primary-btn" disabled={pushBusy} onClick={enablePush}>{pushBusy?"Enabling…":"Enable notifications"}</button>}
       <button type="button" className="secondary-btn" onClick={()=>setBannerDismissed(true)} aria-label="Dismiss notification setup"><X size={16}/></button>
+    </div>}
+    {pushState?.supported && pushState?.permission === "denied" && !bannerDismissed && <div className="mx-3 mt-2 rounded-xl border border-rose-300 dark:border-rose-800 bg-rose-50 dark:bg-rose-950 p-3 text-xs" role="alert">
+      Phone notifications are blocked by this browser or operating system. Open the browser/site notification settings, allow Medi-Mate, then reload and enable notifications again. iPhone/iPad users must open the Home Screen app.
+      <button type="button" className="ml-2 underline" onClick={()=>setBannerDismissed(true)}>Dismiss</button>
     </div>}
     {pushState?.supported && !pushState.configured && !bannerDismissed && <div className="mx-3 mt-2 rounded-xl border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950 p-3 text-xs" role="status">
       Phone push is not configured on the server yet. In-app alerts work while Medi-Mate is open; OS pop-ups require the administrator to finish Web Push setup.
