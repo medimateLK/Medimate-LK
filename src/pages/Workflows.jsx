@@ -94,6 +94,7 @@ export function ScheduleManagement({draft=null,onCloseDraft}={}) {
         throw Error('Select valid medicines and positive dose amounts for every row.');
       }
       if(!days.length) throw Error('Select at least one day.');
+      if(deviceId && selectedIds.length) throw Error('The current ESP32 schedule contract sends one primary medicine per physical slot. Remove additional medicines and assign each medicine to a separate free slot.');
       if(deviceId) {
         if(!Number.isInteger(slot)||slot<1||slot>21) throw Error('Choose a valid dispenser compartment.');
         const slotOption=slotOptions.find(option=>option.slotNumber===slot);
@@ -174,8 +175,9 @@ export function ScheduleManagement({draft=null,onCloseDraft}={}) {
           </select>
         </label>
         <div className="rounded-xl border border-teal-200 dark:border-teal-800 p-3 space-y-3 min-w-0">
-          <p className="font-semibold">Additional medicines for the same time / slot</p>
-          <p className="text-slate-600 dark:text-slate-300">Each medicine can have its own amount and unit. Edit an assigned slot to add another medicine without reserving a second slot.</p>
+          <p className="font-semibold">Additional medicines for non-device care plans</p>
+          <p className="text-slate-600 dark:text-slate-300">The current ESP32 schedule response includes one primary medicine per slot. For a dispenser-linked schedule, use one medicine per physical slot so the device receives the full medicine record.</p>
+          {extraCount>0&&<button type="button" className="secondary-btn" onClick={()=>setExtraCount(n=>Math.max(0,n-1))}>Remove last additional medicine</button>}
           {Array.from({length:extraCount},(_,i)=><div key={i} className="grid grid-cols-1 sm:grid-cols-2 gap-2 rounded-xl bg-teal-50/70 dark:bg-slate-800 p-2 min-w-0">
             <label className="col-span-full min-w-0">Medicine
               <select required name={'extra_medicine_'+i} defaultValue={existingExtra[i]?.medicine_id||''} className="field block w-full min-w-0 box-border mt-1">
@@ -190,7 +192,7 @@ export function ScheduleManagement({draft=null,onCloseDraft}={}) {
               <input required name={'extra_unit_'+i} defaultValue={existingExtra[i]?.dose_unit||'tablet'} className="field block w-full min-w-0 box-border mt-1"/>
             </label>
           </div>)}
-          <button type="button" disabled={extraCount>=Math.max(0,meds.length-1)} onClick={()=>setExtraCount(n=>n+1)} className="secondary-btn"><Plus size={15}/> Add another medicine</button>
+          <button type="button" disabled={Boolean(selectedDeviceId)||extraCount>=Math.max(0,meds.length-1)} title={selectedDeviceId?'The current ESP32 contract supports one medicine per slot':'Add an additional medicine to a non-device care-plan dose'} onClick={()=>setExtraCount(n=>n+1)} className="secondary-btn"><Plus size={15}/> Add another medicine</button>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 min-w-0">
