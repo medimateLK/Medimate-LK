@@ -162,39 +162,7 @@ Deno.serve(async (req: Request) => {
       return json({ success: true, received: eventType, duplicate: true, medication_log_created: false });
     }
 
-    let medicationLogCreated = false;
-    if (eventType === "compartment_opened" && matchedSchedule && scheduledFor) {
-      const { data: existingLog, error: existingError } = await admin.from("medication_logs")
-        .select("id,status,event_id").eq("schedule_id", matchedSchedule.id)
-        .eq("scheduled_for", scheduledFor.toISOString()).or("confirmation_source.in.(device_sensor,device_button),status.eq.missed").maybeSingle();
-      if (existingError) return json({ error: "Could not check whether this dose was already recorded" }, 500);
-      if (existingLog && existingLog.status !== "missed") {
-        if (existingLog.event_id === eventId) {
-          return json({ success: true, received: eventType, duplicate: true, medication_log_created: false });
-        }
-        return json({ error: "This scheduled dose already has a confirmation record. Duplicate release events are blocked." }, 409);
-      }
-      const actualStatus = occurredAt.getTime() > scheduledFor.getTime() ? "delayed" : "taken";
-      let logResult;
-      if (existingLog?.status === "missed") {
-        logResult = await admin.from("medication_logs").update({
-          confirmed_at: occurredAt.toISOString(), status: actualStatus, confirmation_source: "device_sensor",
-          event_id: eventId, notes: "Physical compartment-open sensor confirmation reconciled with the earlier missed-dose alert. This is not proof that medicine was swallowed.",
-        }).eq("id", existingLog.id).select("id").maybeSingle();
-      } else {
-        logResult = await admin.from("medication_logs").insert({
-          patient_id: matchedSchedule.patient_id, schedule_id: matchedSchedule.id, medicine_id: matchedSchedule.medicine_id,
-          device_id: deviceId, slot_number: slotNumber, scheduled_for: scheduledFor.toISOString(),
-          confirmed_at: occurredAt.toISOString(), status: actualStatus, confirmation_source: "device_sensor",
-          event_id: eventId, notes: "Physical compartment-open sensor confirmation. This records compartment access, not proof that medicine was swallowed.",
-        }).select("id").maybeSingle();
-      }
-      if (logResult.error) {
-        if (logResult.error.code === "23505") return json({ error: "This scheduled dose has already been recorded; duplicate release was blocked." }, 409);
-        return json({ error: "Could not create the medication confirmation log" }, 500);
-      }
-      medicationLogCreated = Boolean(logResult.data?.id);
-    }
+    const medicationLogCreated = false;
 
     const deviceUpdate: Record<string, unknown> = { status: "online", last_seen_at: now, updated_at: now };
     if (batteryPercent !== null) deviceUpdate.battery_percent = batteryPercent;
@@ -257,8 +225,8 @@ Deno.serve(async (req: Request) => {
       await notifyCare(eventId, "Dispenser lid opened", "A physical lid sensor reported that the dispenser lid is open.");
     } else if (eventType === "lid_closed" || (eventType === "door_closed" && payload.sensor_confirmed === true)) {
       await notifyCare(eventId, "Dispenser lid closed", "A physical lid sensor reported that the dispenser lid is closed.");
-    } else if (eventType === "compartment_opened" && medicationLogCreated) {
-      await notifyCare(eventId, "Dispenser compartment opened", "A physical compartment sensor reported access to the scheduled dose. This does not confirm swallowing.", "medication");
+    } else if (eventType === "compartment_opened") {
+      await notifyCare(eventId, "Dispenser compartment opened", "A physical compartment sensor reported access to the scheduled dose. Intake still requires Patient or Guardian confirmation.", "medication");
     } else if (eventType === "medicine_dispensed") {
       await notifyCare(eventId, "Medicine dispensed", "The dispenser controller reported completion of a dispensing action. This does not confirm swallowing.", "medication");
     } else if (eventType === "fault") {
