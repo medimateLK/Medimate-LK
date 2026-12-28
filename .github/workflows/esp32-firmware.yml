@@ -19,6 +19,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.x"
-      - uses: platformio/platformio-action@v1
-        with:
-          run: pio run -d firmware/Medimate_Production
+      - name: Install PlatformIO
+        run: python -m pip install --upgrade platformio
+      - name: Compile ESP32 firmware
+        run: pio run -d firmware/Medimate_Production
