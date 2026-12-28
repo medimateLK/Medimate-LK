@@ -1,0 +1,24 @@
+name: ESP32 firmware build
+on:
+  push:
+    paths:
+      - "firmware/Medimate_Production/**"
+      - ".github/workflows/esp32-firmware.yml"
+  pull_request:
+    paths:
+      - "firmware/Medimate_Production/**"
+      - ".github/workflows/esp32-firmware.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.x"
+      - uses: platformio/platformio-action@v1
+        with:
+          run: pio run -d firmware/Medimate_Production
