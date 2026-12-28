@@ -93,7 +93,7 @@ Deno.serve(async (req: Request) => {
     if (credentialError || !credential || !credential.is_active) return json({ error: "Device is not provisioned" }, 401);
     if (await sha256(deviceToken) !== credential.secret_hash) return json({ error: "Invalid device token" }, 401);
     const { data: device, error: deviceError } = await admin.from("devices")
-      .select("id,patient_id,battery_capacity_mah,average_current_ma,last_low_battery_alert_at")
+      .select("id,patient_id,battery_capacity_mah,average_current_ma,last_low_battery_alert_at,status,last_seen_at,last_lid_event_at,last_dispensed_at")
       .eq("id", deviceId).maybeSingle();
     if (deviceError || !device) return json({ error: "Device not found" }, 404);
 
@@ -110,7 +110,7 @@ Deno.serve(async (req: Request) => {
     }
 
     if (action !== "telemetry") return json({ error: "Unsupported action" }, 400);
-    const allowedEvents = ["heartbeat", "button_pressed", "compartment_opened", "door_closed", "low_battery", "fault", "schedule_synced"];
+    const allowedEvents = ["heartbeat", "button_pressed", "compartment_opened", "door_closed", "lid_opened", "lid_closed", "medicine_dispensed", "low_battery", "fault", "schedule_synced"];
     const eventType = String(body.event_type || "heartbeat");
     if (!allowedEvents.includes(eventType)) return json({ error: "Unsupported event_type" }, 400);
     const eventId = String(body.event_id || "");
@@ -128,7 +128,7 @@ Deno.serve(async (req: Request) => {
 
     let matchedSchedule: any = null;
     let scheduledFor: Date | null = null;
-    if (eventType === "button_pressed" || eventType === "compartment_opened") {
+    if (eventType === "button_pressed" || eventType === "compartment_opened" || eventType === "medicine_dispensed") {
       if (slotNumber === null) return json({ error: `${eventType} requires slot_number` }, 400);
       scheduledFor = parseTimestamp(payload.scheduled_for);
       if (!scheduledFor) return json({ error: `${eventType} requires payload.scheduled_for as a timezone-aware ISO-8601 timestamp` }, 400);
@@ -142,6 +142,14 @@ Deno.serve(async (req: Request) => {
       if (eventType === "compartment_opened" && payload.sensor_confirmed !== true) {
         return json({ error: "compartment_opened requires sensor_confirmed=true from the physical compartment sensor" }, 400);
       }
+      if (eventType === "medicine_dispensed" && payload.actuator_confirmed !== true) {
+        return json({ error: "medicine_dispensed requires actuator_confirmed=true from the physical dispenser controller" }, 400);
+      }
+    }
+    if (eventType === "lid_opened" || eventType === "lid_closed" || eventType === "door_closed") {
+      if (payload.sensor_confirmed !== true) {
+        return json({ error: eventType + " requires sensor_confirmed=true from a physical lid sensor" }, 400);
+      }
     }
 
     const now = new Date().toISOString();
@@ -150,6 +158,9 @@ Deno.serve(async (req: Request) => {
       occurred_at: occurredAt.toISOString(), battery_percent: batteryPercent, battery_voltage: batteryVoltage, payload,
     }, { onConflict: "device_id,event_id", ignoreDuplicates: true }).select("id").maybeSingle();
     if (eventError) return json({ error: "Could not store device event" }, 500);
+    if (!savedEvent) {
+      return json({ success: true, received: eventType, duplicate: true, medication_log_created: false });
+    }
 
     let medicationLogCreated = false;
     if (eventType === "compartment_opened" && matchedSchedule && scheduledFor) {
