@@ -2,6 +2,8 @@ name: Build and Deploy Medimate React v2 to GitHub Pages
 on:
   push:
     branches: [main]
+  pull_request:
+    branches: [main]
   workflow_dispatch:
 permissions:
   contents: read
@@ -27,6 +29,8 @@ jobs:
       - name: Run medication occurrence unit tests
         run: npm test
       - name: Build React Vite SPA
+        env:
+          VITE_MEDIMATE_VAPID_PUBLIC_KEY: ${{ vars.VITE_MEDIMATE_VAPID_PUBLIC_KEY }}
         run: |
           VITE_RELEASE_SHA="$GITHUB_SHA" npm run build
           cp dist/index.html "dist/app-${GITHUB_SHA:0:7}.html"
@@ -64,6 +68,7 @@ jobs:
         with:
           path: './dist'
   deploy:
+    if: github.event_name != 'pull_request'
     needs: build
     runs-on: ubuntu-latest
     environment:
