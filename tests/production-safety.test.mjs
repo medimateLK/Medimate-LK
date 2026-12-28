@@ -47,11 +47,21 @@ test("patients receive read-only access to their own dispenser status, not slot 
   assert.doesNotMatch(migration, /DISABLE ROW LEVEL SECURITY/i);
 });
 
+test("push snooze action is backed by an authenticated server-side reminder queue", () => {
+  const migration = read("supabase/migrations/20261228140000_medication_reminder_snooze_actions.sql");
+  assert.match(migration, /CREATE TABLE IF NOT EXISTS public\.medication_reminder_snoozes/);
+  assert.match(migration, /snooze_medication_reminder/);
+  assert.match(migration, /medimate-minute-snoozed-reminders/);
+  const app = read("src/App.jsx");
+  assert.match(app, /snooze_medication_reminder/);
+  assert.match(app, /confirm_medication_dose/);
+});
+
 test("push dispatcher uses a dedicated secret header and generic notification preview", () => {
   const edge = read("supabase/functions/medimate-push/index.ts");
-  assert.match(edge, /PUSH_DISPATCH_TOKEN/);
+  assert.match(edge, /get_medimate_push_config/);
   assert.match(edge, /x-medimate-dispatch-token/);
-  assert.match(edge, /VAPID_PRIVATE_KEY/);
+  assert.match(edge, /pushConfig\.vapid_private_key/);
   assert.match(edge, /Medi-Mate care update/);
   assert.match(edge, /statusCode === 404 \|\| statusCode === 410/);
   assert.match(edge, /next_attempt_at/);
