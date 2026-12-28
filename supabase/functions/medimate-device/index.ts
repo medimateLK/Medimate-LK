@@ -213,10 +213,7 @@ Deno.serve(async (req: Request) => {
         dedupe_key: "device-event:" + deviceId + ":" + dedupeSuffix + ":" + userId,
       }));
       if (records.length) {
-        const { error: notificationError } = await admin.from("notifications").upsert(records, {
-          onConflict: "dedupe_key",
-          ignoreDuplicates: true,
-        });
+        const { error: notificationError } = await admin.from("notifications").insert(records);
         if (notificationError) console.error("Device event notification insert failed", notificationError);
       }
     };
