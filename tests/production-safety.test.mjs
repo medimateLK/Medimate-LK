@@ -21,6 +21,9 @@ test("service worker displays a generic private notification and handles taps", 
   assert.match(worker, /Medi-Mate care update/);
   assert.match(worker, /Open Medi-Mate to review a new care notification/);
   assert.match(worker, /addEventListener\("notificationclick"/);
+  assert.match(worker, /mark-taken/);
+  assert.match(worker, /snooze/);
+  assert.match(worker, /notificationId/);
   assert.doesNotMatch(worker, /medicine_name|prescription|diagnosis|dose_amount/i);
 });
 
@@ -52,6 +55,9 @@ test("push dispatcher uses a dedicated secret header and generic notification pr
   assert.match(edge, /Medi-Mate care update/);
   assert.match(edge, /statusCode === 404 \|\| statusCode === 410/);
   assert.match(edge, /next_attempt_at/);
+  assert.match(edge, /notification_id/);
+  assert.match(edge, /mark-taken/);
+  assert.match(edge, /snooze/);
   assert.doesNotMatch(edge, /medicine_name|prescription|diagnosis|dose_amount/i);
 });
 
@@ -64,6 +70,10 @@ test("the app asks for push permission through an explicit action and provides f
   assert.match(runtime, /navigator\.vibrate/);
   assert.match(runtime, /confirm_medication_dose/);
   assert.match(runtime, /Snooze 5 min/);
+  assert.match(runtime, /medimate_push_action/);
+  assert.match(runtime, /medimate_notification_id/);
+  assert.match(runtime, /eq("recipient_user_id", user.id)/);
+  assert.match(runtime, /confirm_medication_dose/);
   assert.match(runtime, /Enable phone notifications/);
   assert.match(app, /NotificationRuntime onNavigate=\{setPage\}/);
 });
