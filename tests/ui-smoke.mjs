@@ -1,3 +1,4 @@
+import {verifyReminderFlow} from './reminder-smoke.mjs';
 import assert from 'node:assert/strict';
 import {chromium} from 'playwright';
 import {mkdir} from 'node:fs/promises';
@@ -41,6 +42,9 @@ try{
   await context.route('https://*.supabase.co/**',route=>route.abort());
   const page=await context.newPage(),errors=[];
   page.on('pageerror',e=>errors.push(e.message));
+  const clockTime=new Date();
+  await page.clock.install({time:clockTime});
+  await page.clock.pauseAt(new Date(clockTime.getTime()+5000));
   await page.goto(base,{waitUntil:'commit'});
   const splash=page.locator('.brand-loading .medimate-brand-logo img');
   await splash.waitFor({state:'visible'});
@@ -50,8 +54,10 @@ try{
   assert.equal(await page.evaluate(()=>document.documentElement.classList.contains('dark')),theme==='dark');
   await splash.evaluate(img=>img.decode());
   if(width===375||width===1440)await splash.screenshot({path:'ui-qa/logo-loading-'+width+'-'+theme+'.png',animations:'disabled'});
+  await page.clock.resume();
   await page.getByRole('heading',{name:'Welcome back'}).waitFor();const logo=page.locator(width>=1024?'.auth-brand img:visible':'.auth-mobile-brand .medimate-brand-logo img:visible').first();await checkBrand(logo,width>=1024?'dark':theme);if(width>=1024||theme==='dark')assert.equal(await logo.getAttribute('src'),splashSource,'Loading and navy login must use identical artwork');await logo.screenshot({path:'ui-qa/logo-login-'+width+'-'+theme+'.png'});for(const alt of ['Young adult caregivers','Older adult couple']){const art=page.getByRole('img',{name:alt});await art.evaluate(img=>img.decode());assert.ok(await art.evaluate(img=>img.naturalWidth>=400));}
   assert.equal(await page.locator('input[name=email]').inputValue(),'');
+  assert.ok(await page.getByText('Developed by DESMEN Solutions',{exact:true}).isVisible());
   assert.equal(await page.locator('input[name=password]').inputValue(),'');
   assert.equal(await page.locator('.auth-roles button').count(),3);
   await page.locator('.auth-roles button').filter({hasText:'Doctor'}).click();
@@ -177,7 +183,7 @@ try{
  assert.equal(await page.locator('.guide-page').getByText('(PVT) LTD',{exact:false}).count(),0);
  for(const width of [320,390,768,1440]){await page.setViewportSize({width,height:900});await fit(page);await page.locator('.guide-contact-grid').screenshot({path:'ui-qa/guide-contacts-'+width+'.png'});}await page.setViewportSize({width:390,height:844});
  assert.equal(await page.getByLabel('Select active patient').count(),0,'guide has no patient selector');
- await page.locator('#development-contact').getByRole('heading',{name:'Desmen Solutions',exact:true}).waitFor();
+ await page.locator('#development-contact').getByRole('heading',{name:'DESMEN Solutions',exact:true}).waitFor();
  await page.getByRole('searchbox',{name:'Find an answer'}).fill('zzzz-no-answer');await page.getByRole('button',{name:'Clear search'}).click();await page.getByRole('heading',{name:'Dashboard',exact:true}).waitFor();
  await fit(page);
  await page.getByRole('button',{name:'Open navigation'}).click();await page.getByRole('button',{name:'Go to dashboard'}).click();
@@ -253,5 +259,14 @@ try{
   }else assert.equal(await tab.getByRole('button',{name:'Emergency SOS'}).count(),0);
   await fit(tab);await ctx.close();console.log('PASS '+testRole+' role dashboard, linked contacts and SOS access');
  }
- const preview=await browser.newPage({viewport:{width:1440,height:900}});await preview.goto(siteBase+'dashboard-preview.html');await preview.getByRole('heading',{name:'Dashboard',exact:true}).waitFor();await preview.getByLabel('Demo patient').selectOption('1');await preview.getByText('25%',{exact:true}).waitFor();await preview.getByRole('button',{name:'Dark mode'}).click();assert.ok(await preview.locator('body.dark').count());await fit(preview);await preview.screenshot({path:'ui-qa/dashboard-preview-dark-1440.png'});await preview.setViewportSize({width:375,height:812});await fit(preview);await preview.screenshot({path:'ui-qa/dashboard-preview-dark-375.png',fullPage:true});await preview.close();console.log('PASS separate dashboard preview and responsive theme');
+ const clean=await browser.newContext({viewport:{width:375,height:812}});
+ await clean.route('https://*.supabase.co/**',r=>r.abort());
+ const preview=await clean.newPage();
+ await preview.goto(siteBase+'dashboard-preview.html');
+ await preview.getByRole('heading',{name:'Welcome back'}).waitFor();
+ assert.equal(await preview.getByLabel('Demo patient').count(),0);
+ assert.equal(new URL(preview.url()).pathname,'/Medimate-LK/');
+ await clean.close();
+ console.log('PASS retired demo opens the normal login page');
+ await verifyReminderFlow(browser,base);
 }finally{await browser.close()}

@@ -10,7 +10,7 @@ export function CareGuide(){const {role}=useCare();const [query,setQuery]=useSta
 <div><a className="guide-mail-fallback" href="https://mail.google.com/mail/?view=cm&amp;fs=1&amp;to=medimate.lk%40gmail.com&amp;su=Medimate%20Support" target="_blank" rel="noopener noreferrer">Compose in Gmail instead</a></div><p className="text-xs">For emergencies, contact emergency services. This email is not monitored for urgent medical requests. Do not share passwords or unnecessary medical information.</p>
 </section>
 <section className="panel guide-support guide-contact-card" id="development-contact" aria-labelledby="development-contact-title">
-<div><small>DEVELOPMENT PARTNER</small><h2 id="development-contact-title">Desmen Solutions</h2><p>The Medimate application and smart medicine dispenser device were developed by Desmen Solutions for the Medimate team.</p><p>For your own app development or device development project, contact Desmen Solutions directly.</p></div>
+<div><small>DEVELOPMENT PARTNER</small><h2 id="development-contact-title">DESMEN Solutions</h2><p>The Medimate application and smart medicine dispenser device were developed by DESMEN Solutions for the Medimate team.</p><p>For your own app development or device development project, contact DESMEN Solutions directly.</p></div>
 <div className="developer-contact-links"><a className="secondary-btn" href="tel:+94764541664"><Phone size={17} aria-hidden="true"/> +94 76 45 41 664</a><a className="secondary-btn" href="tel:+94724545664"><Phone size={17} aria-hidden="true"/> +94 72 45 45 664</a></div>
 <p className="text-xs">Development inquiries only. For Medimate account or product support, use the Medimate email above.</p>
 </section>

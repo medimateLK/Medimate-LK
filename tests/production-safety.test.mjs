@@ -52,9 +52,9 @@ test("push snooze action is backed by an authenticated server-side reminder queu
   assert.match(migration, /CREATE TABLE IF NOT EXISTS public\.medication_reminder_snoozes/);
   assert.match(migration, /snooze_medication_reminder/);
   assert.match(migration, /medimate-minute-snoozed-reminders/);
-  const app = read("src/App.jsx");
-  assert.match(app, /snooze_medication_reminder/);
-  assert.match(app, /confirm_medication_dose/);
+  const runtime = read("src/components/NotificationRuntime.jsx");
+  assert.match(runtime, /snooze_medication_reminder/);
+  assert.match(runtime, /confirm_medication_dose/);
 });
 
 test("push dispatcher uses a dedicated secret header and generic notification preview", () => {
@@ -85,8 +85,9 @@ test("the app asks for push permission through an explicit action and provides f
   assert.match(app, /NotificationRuntime onNavigate=\{setPage\}/);
   assert.match(app, /medimate_push_action/);
   assert.match(app, /medimate_notification_id/);
-  assert.match(app, /eq\('recipient_user_id',user\.id\)/);
-  assert.match(app, /maybeSingle\(\)/);
-  assert.match(app, /snooze_medication_reminder/);
-  assert.match(app, /confirm_medication_dose/);
+  assert.match(runtime, /eq\('recipient_user_id', user\.id\)/);
+  assert.match(read('src/lib/data.js'), /eq\('recipient_user_id',user\.id\)/);
+  assert.match(app, /pushRequest=\{pushRequest\}/);
+  assert.doesNotMatch(app, /confirm_medication_dose|snooze_medication_reminder/);
+  assert.doesNotMatch(read('src/components/AppLayout.jsx'), /alarmNotification|confirm_medication_dose/);
 });

@@ -9,8 +9,14 @@ import CareAvatar from './CareAvatar';
 
 export function ChatDrawer({open,onClose,fullPage=false,target=null}){
  const {patientId,patient,data,role,setPatientId,refresh,busy}=useCare();
+ const consumed=useRef(null);
+ const current=target&&target.nonce!==consumed.current?target:null;
+ useEffect(()=>{
+   if(!open&&!fullPage)consumed.current=null;
+   else if(current?.patientId===patientId)consumed.current=current.nonce;
+ },[open,fullPage,current,patientId]);
  if(!open&&!fullPage)return null;
- return <Conversation key={patientId||'no-patient'} {...{patientId,patient,data,role,setPatientId,refresh,busy,onClose,fullPage,target}}/>;
+ return <Conversation key={patientId||'no-patient'} {...{patientId,patient,data,role,setPatientId,refresh,busy,onClose,fullPage,target:current}}/>;
 }
 function Conversation({patientId,patient,data,role,setPatientId,refresh,busy,onClose,fullPage,target}){
  const {user}=useAuth(),uid=user?.id;

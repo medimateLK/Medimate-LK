@@ -1,58 +1,72 @@
 import React, { useEffect, useRef, useState } from "react";
-import { BellRing, Volume2, X, CheckCircle2, Clock, ShieldAlert } from "lucide-react";
+import { BellRing, Volume2, X, CheckCircle2, Clock } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 import { useCare } from "../context/CareContext";
 import { supabase } from "../lib/supabase";
 import { enablePushNotifications, getPushDeviceState } from "../lib/pushNotifications";
 
-export default function NotificationRuntime({ onNavigate }) {
+import {resolveReminder, nextReminder, matchingNoticeIds, reminderFailure} from '../lib/reminderState';
+
+export default function NotificationRuntime({ onNavigate, pushRequest }) {
   const { user } = useAuth();
-  const { data, role, busy, refresh } = useCare();
+  const { data, busy, refresh, setPatientId, error: careError } = useCare();
   const [pushState, setPushState] = useState(null);
   const [pushBusy, setPushBusy] = useState(false);
   const [pushError, setPushError] = useState("");
   const [bannerDismissed, setBannerDismissed] = useState(false);
   const [soundEnabled, setSoundEnabled] = useState(false);
-  const [activeAlert, setActiveAlert] = useState(null);
-  const seenIds = useRef(new Set());
-  const initialized = useRef(false);
+  const [activeId, setActiveId] = useState(null);
+  const [actionError, setActionError] = useState('');
+  const [notice, setNotice] = useState('');
+  const dismissed = useRef(new Set());
+  const handledPush = useRef(null);
+  const saving = useRef(false);
+  const active = resolveReminder(data.notifications.find(n => n.id === activeId), data);
+  const activeAlert = active?.row;
   const audioContext = useRef(null);
-  const snoozeTimer = useRef(null);
+  const [actionBusy, setActionBusy] = useState(false);
 
   useEffect(() => {
     let alive = true;
     if (!user?.id) return () => { alive = false; };
-    getPushDeviceState()
+    const check = () => getPushDeviceState(user)
       .then((state) => { if (alive) setPushState(state); })
       .catch((error) => { if (alive) setPushError(error?.message || "Could not check phone notification support."); });
-    return () => { alive = false; };
+    check();
+    const onVisible = () => { if (!document.hidden) check(); };
+    window.addEventListener("focus", onVisible);
+    document.addEventListener("visibilitychange", onVisible);
+    return () => { alive = false; window.removeEventListener("focus", onVisible); document.removeEventListener("visibilitychange", onVisible); };
   }, [user?.id]);
 
   useEffect(() => {
-    if (!user?.id || busy) return;
-    const rows = data.notifications || [];
-    if (!initialized.current) {
-      rows.forEach((row) => seenIds.current.add(row.id));
-      initialized.current = true;
-      return;
+    if (!user?.id || busy || careError || actionBusy) return;
+    let next = null;
+    if (pushRequest?.uid === user.id && handledPush.current !== pushRequest) {
+      handledPush.current = pushRequest;
+      next = resolveReminder(data.notifications.find(row => row.id === pushRequest.id), data);
+      if (!next) {
+        setNotice('This alert is no longer current. Check Notifications or your latest schedule.');
+        onNavigate('notifications');
+      }
     }
-    const fresh = rows.filter((row) => row.id && !seenIds.current.has(row.id));
-    fresh.forEach((row) => seenIds.current.add(row.id));
-    const important = fresh.find((row) => ["medication", "device"].includes(row.category));
-    if (!important) return;
-    setActiveAlert(important);
+    if (!next && active) return;
+    next ||= nextReminder(data, dismissed.current);
+    if (next?.row.id === activeId) return;
+    setActiveId(next?.row.id || null);
+    setActionError('');
+    if (!next) return;
     try { navigator.vibrate?.([180, 90, 180]); } catch (_error) {}
     if (soundEnabled) playAlarm();
-  }, [data.notifications, busy, user?.id, soundEnabled]);
+  }, [data, busy, careError, actionBusy, user?.id, soundEnabled, activeId, pushRequest, onNavigate]);
 
   useEffect(() => () => {
-    if (snoozeTimer.current) window.clearTimeout(snoozeTimer.current);
     if (audioContext.current) audioContext.current.close().catch(() => {});
   }, []);
 
   async function refreshPush() {
     try {
-      setPushState(await getPushDeviceState());
+      setPushState(await getPushDeviceState(user));
     } catch (error) {
       setPushError(error?.message || "Could not refresh notification status.");
     }
@@ -63,7 +77,10 @@ export default function NotificationRuntime({ onNavigate }) {
     setPushBusy(true);
     setPushError("");
     try {
-      await enablePushNotifications(user);
+      // Both operations originate from the explicit tap. Start permission first.
+      const registration = enablePushNotifications(user);
+      const audio = enableSound();
+      await Promise.all([registration, audio]);
       await refreshPush();
       setBannerDismissed(true);
     } catch (error) {
@@ -105,34 +122,57 @@ export default function NotificationRuntime({ onNavigate }) {
     });
   }
 
-  function snooze() {
-    if (!activeAlert) return;
-    const pending = activeAlert;
-    setActiveAlert(null);
-    if (snoozeTimer.current) window.clearTimeout(snoozeTimer.current);
-    snoozeTimer.current = window.setTimeout(() => {
-      setActiveAlert(pending);
-      if (soundEnabled) playAlarm();
-    }, 5 * 60 * 1000);
+  function dismiss(alert) {
+    for (const id of matchingNoticeIds(data, alert)) dismissed.current.add(id);
+    setActionError('');
+    setActiveId(null);
   }
 
-  async function markTaken() {
-    const metadata = activeAlert?.metadata || {};
-    if (!metadata.schedule_id || !metadata.scheduled_for) {
-      onNavigate?.("schedule");
-      setActiveAlert(null);
+  function review() {
+    if (active.patient) setPatientId(active.patient.id);
+    dismiss(active);
+    onNavigate(active.row.category === 'device' ?
+      (data.profile.role === 'guardian' ? 'device' : 'notifications') : 'schedule');
+  }
+
+  async function act(kind) {
+    if (saving.current || busy || careError || !active?.dose) return;
+    const checked = resolveReminder(active.row, data);
+    if (!checked?.dose) {
+      dismiss(active);
+      setNotice('This reminder is no longer current. Review the latest schedule.');
       return;
     }
+    saving.current = true;
+    setActionBusy(true);
+    setActionError('');
+    setNotice('');
     try {
-      const { error } = await supabase.rpc("confirm_medication_dose", {
-        p_schedule_id: metadata.schedule_id,
-        p_scheduled_for: metadata.scheduled_for,
-      });
-      if (error) throw error;
-      setActiveAlert(null);
+      const params = {p_schedule_id: checked.dose.scheduleId, p_scheduled_for: checked.dose.scheduledFor};
+      const result = kind === 'taken'
+        ? await supabase.rpc('confirm_medication_dose', params)
+        : await supabase.rpc('snooze_medication_reminder', {...params, p_minutes: 5});
+      if (result.error) throw result.error;
+      dismiss(checked);
+      const message = kind === 'taken' ?
+        (result.data === 0 ? 'This dose was already confirmed.' : 'Confirmation recorded.') :
+        'Reminder snoozed for five minutes.';
+      setNotice(message);
+      // A read-receipt failure must never suggest repeating a completed action.
+      try {
+        const {error} = await supabase.from('notifications').update({is_read: true})
+          .eq('recipient_user_id', user.id).in('id', matchingNoticeIds(data, checked));
+        if (error) throw error;
+      } catch {
+        setNotice(message + ' Some notifications may still appear unread.');
+      }
       await refresh();
-    } catch (error) {
-      setPushError(error?.message || "Could not record the confirmation. Open the schedule and try again.");
+    } catch (e) {
+      setActionError(reminderFailure(e));
+      await refresh();
+    } finally {
+      saving.current = false;
+      setActionBusy(false);
     }
   }
 
@@ -140,9 +180,12 @@ export default function NotificationRuntime({ onNavigate }) {
     pushState.permission !== "denied" && !pushState.subscribed;
   const showSetupBanner = pushState?.supported && pushState?.configured &&
     pushState.permission !== 'denied' && !pushState.subscribed && !bannerDismissed;
-  const metadata = activeAlert?.metadata || {};
 
-  return <>
+
+  return <div className="mb-3">
+    {notice && <div className="flex items-center justify-between gap-2 rounded-xl bg-slate-100 dark:bg-slate-800 p-3 text-sm" role="status">
+      {notice}<button type="button" aria-label="Dismiss status" onClick={()=>setNotice('')}><X size={16}/></button>
+    </div>}
     {showSetupBanner && <div className="mx-3 mt-2 rounded-xl border border-teal-200 dark:border-teal-800 bg-teal-50 dark:bg-teal-950 p-3 flex flex-col sm:flex-row sm:items-center gap-3" role="region" aria-label="Phone notification setup">
       <BellRing className="text-teal-800 dark:text-teal-200 shrink-0" size={20}/>
       <div className="min-w-0 flex-1">
@@ -170,24 +213,29 @@ export default function NotificationRuntime({ onNavigate }) {
     </div>}
     {pushError && <p className="mx-3 mt-2 text-xs text-rose-600 dark:text-rose-300" role="alert">{pushError}</p>}
     {activeAlert && <div className="fixed inset-0 z-[100] bg-slate-950/60 grid place-items-center p-4">
-      <section role="alertdialog" aria-modal="true" aria-labelledby="medimate-alert-title" className="panel w-full max-w-md space-y-4 shadow-2xl">
+      <section role="alertdialog" aria-modal="true" aria-labelledby="medimate-alert-title" className="panel w-full max-w-md max-h-[90dvh] overflow-y-auto space-y-4 shadow-2xl">
         <div className="flex items-start gap-3">
           <div className="rounded-xl bg-teal-100 text-teal-900 dark:bg-teal-900 dark:text-teal-100 p-3"><BellRing size={24}/></div>
-          <div className="min-w-0 flex-1">
+          <div className="min-w-0 flex-1 break-words">
             <h2 id="medimate-alert-title" className="font-bold text-base">{activeAlert.title || "Medi-Mate care alert"}</h2>
-            <p className="text-sm mt-1">{metadata.medicine_name ? metadata.medicine_name + (metadata.slot_number ? " · Slot " + metadata.slot_number : "") : activeAlert.body}</p>
-            {metadata.scheduled_for && <p className="text-xs text-slate-600 dark:text-slate-300 mt-1">Scheduled: {new Date(metadata.scheduled_for).toLocaleString("en-LK",{dateStyle:"medium",timeStyle:"short"})}</p>}
+            {active.patient && <p className="text-sm mt-2 font-semibold">{active.patient.full_name}</p>}
+            {active.dose ? <>
+              <p className="text-sm mt-1">{active.dose.items.map(i=>i.medicine.name).join(' + ')}</p>
+              <p className="text-xs mt-1">{new Date(active.dose.scheduledFor).toLocaleString('en-LK',{dateStyle:'medium', timeStyle:'short', timeZone:'Asia/Colombo'})} · Sri Lanka{active.slot ? ' · Slot '+active.slot : ''}</p>
+            </> : <p className="text-sm mt-1">{activeAlert.body}</p>}
           </div>
-          <button type="button" className="secondary-btn" onClick={()=>setActiveAlert(null)} aria-label="Dismiss alert"><X size={16}/></button>
+          <button type="button" disabled={actionBusy} className="secondary-btn" onClick={()=>dismiss(active)} aria-label="Dismiss alert"><X size={16}/></button>
         </div>
-        <p className="text-xs text-slate-600 dark:text-slate-300">A dispenser/lid event reports device activity only. It does not prove that medicine was swallowed.</p>
+        {active.dose && <p className="text-xs">Only mark this dose taken if the patient took all the medicines shown for this time.</p>}
+        {(actionError || careError) && <p className="text-sm text-rose-700 dark:text-rose-300" role="alert">{actionError || 'Unable to check the latest records. Refresh before confirming.'}</p>}
         <div className="flex flex-wrap gap-2">
-          {activeAlert.category==="medication" && role!=="doctor" && <button type="button" className="primary-btn" onClick={markTaken}><CheckCircle2 size={15}/> Mark taken</button>}
-          {activeAlert.category==="medication" && <button type="button" className="secondary-btn" onClick={snooze}><Clock size={15}/> Snooze 5 min</button>}
-          <button type="button" className="secondary-btn" onClick={()=>{setActiveAlert(null);onNavigate?.("schedule")}}>Review schedule</button>
+          {active.dose && <>
+            <button type="button" className="primary-btn" disabled={actionBusy||busy||!!careError} onClick={()=>act('taken')}><CheckCircle2 size={15}/> Mark taken</button>
+            <button type="button" className="secondary-btn" disabled={actionBusy||busy||!!careError} onClick={()=>act('snooze')}><Clock size={15}/> Snooze 5 min</button>
+          </>}
+          <button type="button" className="secondary-btn" disabled={actionBusy} onClick={review}>{activeAlert.category==='device'?'Review update':'Review schedule'}</button>
         </div>
-        <p className="text-[11px] text-slate-500 dark:text-slate-400">Snooze repeats only while this app remains open. Phone push and alarm delivery remain subject to device permissions and connectivity.</p>
       </section>
     </div>}
-  </>;
+  </div>;
 }
